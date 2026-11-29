@@ -7,14 +7,16 @@
 ; and loads through ow_cload() (or ow_run.s, which uses owc_look) everything
 ; but OW-SAVE, which changes.
 ;
-; Where things are in the REU is the build's decision (tools/mkowcache.py):
-; bank 1 holds a directory of 256 entries of 8 bytes, at 8 times a hash of
-; the name -- the REU address of the file's room (3 bytes), its length (2),
-; where it loads (2), and a check byte from the name whose bit 0 says the
-; file is there -- then the magic and the build's stamp at $0800, and the
-; files' rooms from $0900. The bootstrap lays it out (ow_cinit.s) when the
+; Where things are in the REU is the build's decision (tools/mkowcache.py,
+; and q4k/owcache.inc's OWC_*): bank 0 holds a directory of 256 entries of 8
+; bytes at OWC_DIR, at 8 times a hash of the name -- the REU address of the
+; file's room (3 bytes), its length (2), where it loads (2), and a check
+; byte from the name whose bit 0 says the file is there -- then the magic
+; and the build's stamp at OWC_HDR, and the files' rooms from OWC_DATA up,
+; past what the engine's scrolling keeps at the bottom of bank 0, and on
+; into the banks above. The bootstrap lays it out (ow_cinit.s) when the
 ; REU does not carry this build's stamp; here only the magic is looked at,
-; and with no REU it is never there. Bank 0 is the engine's scrolling's.
+; and with no REU it is never there.
 ; A name the build does not know (OW-SAVE, say) finds an entry whose check
 ; is not its own, and loads as it always did.
 ;
@@ -31,6 +33,7 @@
         .importzp ptr1
 
         .include "q4k/owcache.inc"
+        .assert (<OWC_DIR) = 0 && ((>OWC_DIR) & 7) = 0, error, "OWC_DIR: a page that is a multiple of 8"
 
 SETLFS  = $FFBA
 SETNAM  = $FFBD
@@ -39,8 +42,6 @@ REU_C64 = $DF02                 ; then the REU address, the length, the
 REU_CMD = $DF01                 ; interrupt mask and the address control
 FETCH   = $91                   ; execute now, no $FF00 trigger: REU to C64
 STASH   = $90                   ; C64 to REU
-OWC_BANK = 1
-OWC_HDR = $0800
 
         .segment "BSS"
 _cache_hits:    .res 2          ; (for --peek)
@@ -52,7 +53,7 @@ nlen:   .res 1                  ; the name's length
 h:      .res 1                  ; its entry
 ck:     .res 1                  ; its check
 endp:   .res 2
-owc_slot: .res 2                ; the entry, in bank 1
+owc_slot: .res 2                ; the entry, in OWC_BANK
 owc_ent: .res 8                 ; REU address, length, C64 address, check
 magic:  .res 2
 owc_xr: .res 9                  ; a transfer: C64, REU (3), length, mask,
@@ -199,6 +200,7 @@ owc_look:
 @end:   sty     nlen
         lda     #0
         sta     magic           ; (with no REU nothing comes)
+        lda     #(>OWC_DIR) >> 3        ; (rolled up to OWC_DIR's page)
         sta     owc_slot+1
         lda     h               ; the entry: 8 bytes each
         asl     a
@@ -250,7 +252,7 @@ owc_look:
 @no:    clc
         rts
 
-; A bytes from bank 1 at owc_xr+2/3 to Y:X.
+; A bytes from OWC_BANK at owc_xr+2/3 to Y:X.
 small:  stx     owc_xr
         sty     owc_xr+1
         sta     owc_xr+5

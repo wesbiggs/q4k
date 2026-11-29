@@ -55,8 +55,8 @@ classic game's.
   world, the fights, the shops and the conversations from it as they are
   wanted, so keep the disk in the drive. It is made for a fast drive that
   takes a D81 (a TeensyROM, an SD card drive); with an REU, everything
-  loaded is kept there after the first time, and the screen scrolls through
-  it. A save from 0.11.0 or before will not load.
+  loaded is kept there after the first time (all of it in a 256K REU or
+  bigger), and the screen scrolls through it. A save from 0.11.0 or before will not load.
 - The title picture takes `F1` for a new game and `F3` for the saved one,
   and a new game's world comes from how long the picture waited: `F5` no
   longer chooses it. Tam, the princess and the king are shown in a portrait

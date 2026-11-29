@@ -444,9 +444,11 @@ u_ow_keeper() {
     fi
 }
 
-# The REU load cache (src/lib/ow_cache.s): into Millford and out with an
-# REU that starts empty, so the world's overlay and its tile set come back
-# from the REU (cache_hits), on the screen openworld-out has; then OW-CPU
+# The REU load cache (src/lib/ow_cache.s): into Millford and out with a
+# 256K REU that starts empty (the smallest that holds every file, its rooms
+# running from bank 0 on through bank 3), so the world's overlay and its
+# tile set come back from the REU (cache_hits), on the screen openworld-out
+# has; then OW-CPU
 # with an REU (--cpu-engine) that starts full (--reucache, the image make
 # writes), which loads nothing from the disk at all (cache_misses 0).
 u_ow_cache() {
@@ -456,7 +458,7 @@ u_ow_cache() {
     # shellcheck disable=SC2046
     set -- $(sed 's/ow-cpu\.lbl/ow-reu.lbl/' tests/golden/openworld-out.cmd)
     cold=$(tools/screendump.py "$@" \
-               --vice=-reu --vice=-reusize --vice=512 --peek cache_hits:2 \
+               --vice=-reu --vice=-reusize --vice=256 --peek cache_hits:2 \
                2>"$log" | diff -q tests/golden/openworld-out.txt - >/dev/null \
            && echo same)
     hits=$(peek cache_hits)

@@ -9,6 +9,8 @@
         .import owc_look, owc_xr, owc_ent, owc_slot
         .importzp ptr1
 
+        .include "q4k/owcache.inc"
+
 ; The resident disk icon (ow_disk.s, in the bootstrap's OWDISK segment): the
 ; bootstrap copies it there once, and no program loaded over it reaches it.
 DISK_ON  = $CF14
@@ -173,8 +175,8 @@ cmode:  .byte   0               ; 0 load, 1 fetch, 2 load and stash
 cmark:  .byte   0
 cxr:    .res    7               ; the program: C64, REU (3), length
         .word   cmark           ; its mark, from cmark to its entry's last
-        .res    2               ; byte (bank 1), 1 byte
-        .byte   1
+        .res    2               ; byte (in OWC_BANK), 1 byte
+        .byte   OWC_BANK
         .word   1
         .reloc
 cstub_end:
