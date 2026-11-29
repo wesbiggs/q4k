@@ -176,49 +176,64 @@ def check_towns(seeds):
     return bad
 
 
-def peek(args, symbol, width):
-    out = subprocess.run(["tools/screendump.py", PRG, "--keys", "x",
-                          "--stage", "2"] + args
-                         + ["--peek", "%s:%d" % (symbol, width)],
-                         capture_output=True, text=True, timeout=300).stderr
-    m = re.search(r"%s\+0 @ \$[0-9A-F]+ = (?:\d+|-) \(\$([0-9A-F]+)\)" % symbol, out)
-    if not m:
-        sys.exit("checkisle: no answer from the emulator:\n" + out)
-    return bytes.fromhex(m.group(1))[::-1]
+# How long the emulator may take, in seconds of wall clock, to build one
+# batch of continents and towns. Sixteen seeds take about 35 s alone in warp,
+# but nearly a minute on CI's runners with three other cases beside it, which
+# is how screendump.py's own 60 s wait for the last stage used to run out now
+# and then. Generous, since a check that passes ends as soon as it is done.
+MACHINE_TIMEOUT = 600
+
+
+def peek(args, *wants):
+    """Run the C64 build once and read back each (symbol, width) of wants,
+    in order, as bytes."""
+    cmd = ["tools/screendump.py", PRG, "--keys", "x", "--stage", "2",
+           "--timeout", str(MACHINE_TIMEOUT)] + args
+    for symbol, width in wants:
+        cmd += ["--peek", "%s:%d" % (symbol, width)]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True,
+                             timeout=MACHINE_TIMEOUT + 120).stderr
+    except subprocess.TimeoutExpired:
+        sys.exit("checkisle: the emulator took over %d s" % MACHINE_TIMEOUT)
+    got = []
+    for symbol, _ in wants:
+        m = re.search(r"%s\+0 @ \$[0-9A-F]+ = (?:\d+|-) \(\$([0-9A-F]+)\)"
+                      % symbol, out)
+        if not m:
+            sys.exit("checkisle: no answer from the emulator:\n" + out)
+        got.append(bytes.fromhex(m.group(1))[::-1])
+    return got
 
 
 def check_machine(first, count):
+    # Each batch of sixteen seeds is built once, and both the continents'
+    # checksums and the towns' are read from that one run.
     bad = 0
-    for start in range(first, first + count, 16):
-        n = min(16, first + count - start)
-        raw = peek(["--poke", "first_seed=%d" % start,
-                    "--poke", "seed_count=%d" % n], "sums", 160)
-        for s in range(n):
-            for d in range(5):
-                want = checksum(ref.build(start + s, d,
-                                          story(start + s)).tiles)
-                got = raw[(s * 5 + d) * 2] | raw[(s * 5 + d) * 2 + 1] << 8
-                if got != want:
-                    print("  seed %3d, compass %d: the C64 built checksum "
-                          "$%04X, the model $%04X" % (start + s, d, got, want))
-                    bad += 1
-    print("machine: seeds %d-%d, four compass points and home each, %d differ"
-          % (first, first + count - 1, bad))
     tbad = 0
     for start in range(first, first + count, 16):
         n = min(16, first + count - start)
-        raw = peek(["--poke", "first_seed=%d" % start,
-                    "--poke", "seed_count=%d" % n], "town_sums", 160)
+        raw, traw = peek(["--poke", "first_seed=%d" % start,
+                          "--poke", "seed_count=%d" % n],
+                         ("sums", 160), ("town_sums", 160))
         for s in range(n):
             for d in range(5):
                 seed = start + s
+                want = checksum(ref.build(seed, d, story(seed)).tiles)
+                got = raw[(s * 5 + d) * 2] | raw[(s * 5 + d) * 2 + 1] << 8
+                if got != want:
+                    print("  seed %3d, compass %d: the C64 built checksum "
+                          "$%04X, the model $%04X" % (seed, d, got, want))
+                    bad += 1
                 tiles, ents, _, _ = townref.build(seed, d, (seed + d) % 5)
                 want = town_checksum(tiles, ents)
-                got = raw[(s * 5 + d) * 2] | raw[(s * 5 + d) * 2 + 1] << 8
+                got = traw[(s * 5 + d) * 2] | traw[(s * 5 + d) * 2 + 1] << 8
                 if got != want:
                     print("  seed %3d, land %d: the C64 built town checksum "
                           "$%04X, the model $%04X" % (seed, d, got, want))
                     tbad += 1
+    print("machine: seeds %d-%d, four compass points and home each, %d differ"
+          % (first, first + count - 1, bad))
     print("machine: the same seeds' towns, %d differ" % tbad)
     bad += tbad
 
@@ -227,10 +242,10 @@ def check_machine(first, count):
     diffs = 0
     for seed, d, y0 in ((7, 2, 0), (8, ref.HOME, 0), (8, ref.HOME, 31),
                         (8, ref.HOME, 33)):
-        local = peek(["--poke", "show_seed=%d" % seed,
-                      "--poke", "show_dir=%d" % d,
-                      "--poke", "home_y0=%d" % y0,
-                      "--poke", "seed_count=0"], "local", ref.W * ref.H)
+        local, = peek(["--poke", "show_seed=%d" % seed,
+                       "--poke", "show_dir=%d" % d,
+                       "--poke", "home_y0=%d" % y0,
+                       "--poke", "seed_count=0"], ("local", ref.W * ref.H))
         tiles = ref.build(seed, d, story(seed)).tiles[y0 * ref.W:]
         diff = sum(1 for a, b in zip(local, tiles) if a != b)
         print("machine: seed %d compass %d rows %d-%d read back whole, "
