@@ -476,9 +476,7 @@ static void __fastcall__ wf_grow(unsigned char t)
 {
     (void)t;
     box_grow(wf_box);           /* (the clouds' edges round it, and its own) */
-    if ((unsigned char)(gx + 10) <= 20 && (unsigned char)(gy + 7) <= 14) {
-        box_grow(wf_pbox);      /* (off the screen the scrolling draws it) */
-    }
+    box_grow(wf_pbox);          /* (wf_paint() keeps it to the screen) */
 }
 
 /* A square the look (wf_row(), wfog.s) has seen for the first time:
@@ -487,8 +485,6 @@ static void __fastcall__ wf_grow(unsigned char t)
 extern unsigned char *wf_at;     /* (wfog.s's) */
 extern signed char   wf_gx, wf_gy;
 extern unsigned char (*wf_hitv)(void);
-
-static signed char wf_ox, wf_oy;        /* the near look's, from the look's */
 
 /* The row of the look under way, as the world keeps it (wf_fill()), dx
    0 on from where it starts, if wf_lok: so that each square it shows is
@@ -525,8 +521,8 @@ unsigned char wf_hit(void)
     t = wf_show(wf_ux, wf_uy, wf_at);   /* (the near look's: wfog.s does
                                            the look's own) */
 
-    gx = wf_gx + wf_ox;
-    gy = wf_gy + wf_oy;
+    gx = wf_gx;
+    gy = wf_gy;
     wf_grow(t);
     return t;
 }
@@ -536,17 +532,20 @@ void __fastcall__ wf_row(unsigned char last);   /* (wfog.s) */
 /* Start again from where the hero is now. */
 static unsigned char wf_part = 15;     /* the quarters this look covers */
 
+/* (wfog.s) The look to start from engine square (hx, hy): what of the
+   last is still to be drawn moved to be from there too. */
+void __fastcall__ wf_from(unsigned int hxy);
+
 /* (Quarter q is bit q: bit 0 of q west, bit 1 north.) Walking, a look
    covers only the quarters the hero is going toward, whose squares are
    the new ones; standing, all four. */
 static void __fastcall__ wf_start(unsigned char part)
 {
+    wf_from(hx | (hy << 8));
     wf_part = part;
     wf_q = wf_dy = 0;
     wf_wx = wx;
     wf_wy = wy;
-    wf_hx = hx;
-    wf_hy = hy;
 }
 
 /* The next row, if there is one. Returns 0 once it has all been seen. */
@@ -684,12 +683,19 @@ static void wf_all(void)
 unsigned char wf_sync;
 
 /* Once a look is done, the next: from where the hero is, ahead of them
-   (the quarters toward where they last stepped). */
+   (the quarters toward where they last stepped). And one still going that
+   the hero has walked more than WF_LAG squares on from is given up for one
+   from here: its far side would be further off than the window keeps
+   (LOAD, behind the hero as well as ahead: wf_row() would show a square
+   of the world into the slot another has taken), and what it has still to
+   draw further than wf_paint() can reckon. */
+#define WF_LAG 16
 static void wf_ahead(void)
 {
     static unsigned char s;
 
-    if (wf_q >= 4) {
+    if (wf_q >= 4 || ((hx - wf_hx + WF_LAG) & 63) > 2 * WF_LAG
+        || ((hy - wf_hy + WF_LAG) & 63) > 2 * WF_LAG) {
         s = 0;
         if (dirdx[dir] > 0) s |= 0x5;
         if (dirdx[dir] < 0) s |= 0xA;
@@ -743,8 +749,6 @@ static void wf_step(void)
     ohy = wf_hy;
     owx = wf_wx;
     owy = wf_wy;
-    wf_ox = (signed char)(hx - ohx);
-    wf_oy = (signed char)(hy - ohy);
     wf_hx = hx;
     wf_hy = hy;
     wf_wx = wx;
@@ -759,8 +763,11 @@ static void wf_step(void)
             wf_row(1);
         }
     }
-    wf_queue();                 /* the near squares' edges, now */
+    wf_queue();                 /* the near squares' edges, now, and drawn:
+                                   both from the hero's square, which is
+                                   what their boxes were grown from */
     wf_flush();
+    wf_paint();
     memcpy(eq, eqs, 5);
     wf_q = q;
     wf_dy = d;
@@ -768,8 +775,6 @@ static void wf_step(void)
     wf_hy = ohy;
     wf_wx = owx;
     wf_wy = owy;
-    wf_ox = wf_oy = 0;
-    wf_paint();                 /* the near squares only, now */
     memcpy(wf_pbox, pb, 4);
 }
 
@@ -866,8 +871,11 @@ void w_idle(void)
             }
         }
     }
-    if (!moving && wf_q >= 4 && wf_part != 15) {
-        wf_start(15);           /* standing: all round */
+    if (!moving && wf_q >= 4
+        && (wf_part != 15 || wf_wx != wx || wf_wy != wy)) {
+        wf_start(15);           /* standing: all round, from here (the last
+                                   look may have been from a square the
+                                   hero has since walked on from) */
     }
     if (!moving && !eq_left && wf_px0 <= wf_px1 && sm_frame == frame) {
         wf_paint();

@@ -804,16 +804,29 @@ round it: the edges' (`sm_shores_rect()`, as a band worked through
 `EQ_CHUNK` squares at a time in `w_idle()`, before the look goes on: about
 fourteen raster lines a square, so a row of new land cannot be done at
 once; the deep sea's too since both have edges: skipping them left a
-cloud's old edge drawn in the sea), and, if on the screen, what to draw (`wf_draw()`, into the screen
+cloud's old edge drawn in the sea), and what to draw (`wf_draw()`, into the screen
 on show with its colour, as the dungeons' fog draws while the hero stands
-still, and `pre_dir` forgotten). The look runs in `w_idle()`, a row while
+still, and `pre_dir` forgotten; `wf_paint()` keeps it to the screen).
+That box is from where the look started, and a look started while walking
+is from a square or more on, so `wf_from()` (`wfog.s`) moves what is still
+to be drawn to the new look's square as it starts: kept only for what was
+on the screen when it was seen, the squares a lagging look showed close to
+a hero who had walked on were never drawn, and stayed cloud. The look runs
+in `w_idle()`, a row while
 the frame has the lines a row has taken (`wf_lines`, learned); one started
 while walking covers only the quarters ahead (`wf_ahead()` in `w_after()`),
-and standing, all four. At a step's end only the squares round the hero,
+and standing, all four, from the square the hero stands on: one all round
+that finished after the hero had walked on from where it started counts
+for nothing (at two pixels a frame a look can take a whole walk, and the
+hero stood among clouds a look from there would have cleared). At a step's end only the squares round the hero,
 and only if one is still dark (`wf_step()`: a step must be able to go
 onto them, and **nothing may be added to the frame a step ends in**: a
 few thousand cycles of bookkeeping there cost a missed frame a step), are
-seen there and then, their edges worked out and drawn. **What it costs**
+seen there and then, their edges worked out and drawn, both from the
+hero's own square (the near look's boxes were once grown from where the
+look under way started, and its edges worked out from the hero: a look a
+few squares behind left cloud edges on the squares round the hero, and
+the squares themselves undrawn). **What it costs**
 (`late` over `openworld-sail`'s 101 steps, all on land and sea never
 seen, PAL): about 36 on OW-CPU (1 without the fog) and 26 on OW-REU (1;
 27 and 22 before every square seen had its edges worked out),

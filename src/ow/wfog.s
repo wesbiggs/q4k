@@ -237,7 +237,8 @@ _wf_row:
 ; A square seen for the first time. In the look (wf_lok), from wf_line,
 ; which world.c's wf_fill() (through wf_fillv) fills at the row's first:
 ; into WORLD, its bit set, and the boxes grown round it (the edges', and
-; what to draw, if it is on the screen). Else (the near look,
+; what to draw: all of it, which wf_paint() keeps to the screen, since by
+; the time it is drawn the hero may have walked on toward it). Else (the near look,
 ; round the hero) world.c's wf_hit(), through wf_hitv. A: its tile.
         .export _wf_line, _wf_lok, _wf_fillv, _wf_box, _wf_pbox
 T_DEEP  = $95
@@ -295,22 +296,65 @@ hit:    lda     _wf_lok
         lda     #<_wf_box
         ldx     #>_wf_box
         jsr     _box_grow
-        lda     _gx             ; on the screen (10 across, 7 down)?
-        clc
-        adc     #10
-        cmp     #21
-        bcs     @done
-        lda     _gy
-        clc
-        adc     #7
-        cmp     #15
-        bcs     @done
         lda     #<_wf_pbox
         ldx     #>_wf_pbox
         jsr     _box_grow
 @done:  lda     tile
         rts
 @fill:  jmp     (_wf_fillv)
+
+; void __fastcall__ wf_from(unsigned int hxy) -- the look is to start
+; from engine square (A, X): what of the last is still to be drawn
+; (wf_pbox, from where that one started) moved to be from there too, so
+; that it is drawn where it is once the hero stands still, and kept to 24
+; squares each way (wf_paint() keeps it to the screen): a look started
+; while walking is a few squares on from the last, and what that showed has
+; not been drawn yet. A box that is none stays none (x0 > x1: the keeping
+; only raises x0 and lowers x1).
+        .export _wf_from
+        .importzp tmp3
+
+_wf_from:
+        pha
+        eor     #$FF            ; the old square less the new (& 63, signed)
+        sec
+        adc     _wf_hx
+        ldy     #0
+        jsr     @move
+        txa
+        eor     #$FF
+        sec
+        adc     _wf_hy
+        ldy     #2
+        jsr     @move
+        stx     _wf_hy
+        pla
+        sta     _wf_hx
+        rts
+@move:  clc                     ; -32 to 31
+        adc     #32
+        and     #63
+        sec
+        sbc     #32
+        sta     tmp3
+        clc
+        adc     _wf_pbox,y
+        eor     #$80
+        cmp     #$80 - 24
+        bcs     :+
+        lda     #$80 - 24
+:       eor     #$80
+        sta     _wf_pbox,y
+        lda     tmp3
+        clc
+        adc     _wf_pbox+1,y
+        eor     #$80
+        cmp     #$80 + 25
+        bcc     :+
+        lda     #$80 + 24
+:       eor     #$80
+        sta     _wf_pbox+1,y
+        rts
 
 ; void wf_dark(void) -- the run load_run() has just copied into the window,
 ; wf_n squares from wf_dp, along the row (wf_down 0) or down the column:
