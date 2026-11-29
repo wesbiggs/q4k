@@ -418,6 +418,18 @@ static unsigned char wf_show(unsigned int x, unsigned char y,
 }
 
 static void show_ships(void);
+#pragma code-name (push, "CODE")    /* (the world's overlay is full) */
+/* Whether the king's ship's square has been seen: WORLD holds every square
+   within sight, and one never seen is cloud. */
+static unsigned char ship_seen(void)
+{
+    return WORLD[((unsigned int)(ship_y[0] & 63) << 6) + (ship_x[0] & 63)]
+           != T_ODARK;
+}
+#pragma code-name (pop)
+/* The ship in sight but under cloud, left out until the look sees its
+   square (w_idle()). */
+static unsigned char ship_hid;
 
 /* The monsters that roam the overworld (roam.s, under the KERNAL, called
    through roamcall.s): what roam(op) is told, and what it says. */
@@ -808,6 +820,10 @@ void w_idle(void)
     unsigned char k;
 
     roam(R_IDLE);               /* the monsters about (or their fight) */
+    if (ship_hid && ship_seen()) {
+        show_ships();           /* its square seen: the ship out of the */
+        sm_npcs();              /* cloud */
+    }
     while (job_head != job_tail && sm_frame == frame) {
         r = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
         t = r <= 250 ? 250 - r : 250 + n - r;
@@ -902,17 +918,23 @@ static unsigned char ship_held(unsigned char s)
     return !(items & IT_SHIP);
 }
 
-/* The king's ship, if it is within sight and not sailed (sm_npcs places it). */
+/* The king's ship, if it is within sight, not sailed and on a square the
+   party has seen (sm_npcs places it): nothing shows on cloud. */
 static void show_ships(void)
 {
     sm_npc_n = 0;
+    ship_hid = 0;
     if (!boat && wrapx(ship_x[0] + WORLD_W + 12 - wx) <= 24
         && (unsigned char)(ship_y[0] - wy + 9) <= 18) {
         sm_npc_x[0] = ship_x[0] & 127;  /* (one ship: SHIPS) */
         sm_npc_y[0] = ship_y[0] & 127;
         sm_npc_ptr[0] = SHIP_FRAME + 1;
         sm_npc_col[0] = COLOR_BROWN;
-        sm_npc_n = 1;
+        if (ship_seen()) {
+            sm_npc_n = 1;
+        } else {
+            ship_hid = 1;
+        }
     }
     roam(R_SHOW);               /* and the monsters about */
 }

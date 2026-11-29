@@ -768,7 +768,12 @@ and with drawn edges of its own (`join dark`, `edges dark`: billows, their
 hollows in that blue, which is the deep sea itself and on land reads as
 shade) wherever it meets anything else. Every square seen for the first
 time has its edges worked out again, the clouds' round it among them, which is what is drawn and what
-`tile_at()` reads; the open sea between the lands is always seen. **What
+`tile_at()` reads; the open sea between the lands is always seen.
+Nothing shows on cloud: the monsters about never step onto it, and the
+king's ship is left out while its square is dark (`show_ships()`, in the
+walk and in `L`'s look alike), and put back by `w_idle()` once the look
+has seen it (`ship_seen()`, in the core's `CODE`: the world's overlay had
+no room). **What
 is seen is a bit a square**, home's 512 bytes and each continent's 248, at
 `OWG_WFOG` (`$F600`, under the KERNAL, written straight through), with a
 copy of home's and the kept continent's in the engine's BSS (`wf_ram`,
