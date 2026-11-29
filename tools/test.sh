@@ -114,12 +114,17 @@ u_checkmap() {
 # then the C64's own continents are held up against the model's.
 u_checkisle() {
     [ -f dist/isletest.prg ] || { result SKIP checkisle "no dist/isletest.prg"; return; }
-    if tools/checkisle.py --machine-seeds 16 >/dev/null 2>&1; then
+    # Its output is kept rather than the check run again on a failure: a
+    # second run is two minutes more, and one that passes hides why the
+    # first did not.
+    out=$(mktemp)
+    if tools/checkisle.py --machine-seeds 16 >"$out" 2>&1; then
         result PASS checkisle
     else
         result FAIL checkisle
-        tools/checkisle.py --machine-seeds 16 || true
+        cat "$out"
     fi
+    rm -f "$out"
 }
 
 # The open world's roads on home (src/lib/ow_roads.s) are laid by the
