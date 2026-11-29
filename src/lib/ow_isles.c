@@ -27,28 +27,14 @@ static const unsigned char second[8] = {
     T_FOREST, T_MOUNTAIN, T_GRASS, T_SHORE, T_SWAMP, T_FOREST, T_GRASS,
     T_MOUNTAIN
 };
-static const unsigned int bit[16] = {
-    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384,
-    32768u
-};
+static const unsigned char bit[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
 
-/* A random byte: an LFSR of its own (as isle_rnd.s's, taps $B400), which
-   touches neither rand() nor the land generator's. */
-static unsigned int r;
-
-static unsigned char rnd(void)
-{
-    static unsigned char i;
-
-    for (i = 0; i < 8; ++i) {
-        if (r & 1) {
-            r = (r >> 1) ^ 0xB400;
-        } else {
-            r >>= 1;
-        }
-    }
-    return (unsigned char)r;
-}
+/* A random byte: the land generator's LFSR (isle_rnd.s, taps $B400),
+   seeded here for each cell, so that it touches neither rand() nor the
+   land, which is built by now. */
+extern unsigned int isle_seed;
+unsigned char isle_rnd(void);
+#define rnd isle_rnd
 
 /* 1 to 6, at even odds. */
 static unsigned char one_to_six(void)
@@ -65,14 +51,13 @@ static unsigned char e[ISL_ENTRY];
 
 void isles_make(void)
 {
-    unsigned char c, n, i, j, b, t, x, y, k, d, steps;
-    unsigned int m;
+    unsigned char c, n, i, j, b, t, x, y, k, d, steps, q, mlo, mhi;
     unsigned char *p;
 
     for (c = 0; c < ISL_CELLS; ++c) {
         memset(e, 0, sizeof e);
-        if (!(has_land[c / 6] & (unsigned char)bit[c % 6])) {
-            r = ((unsigned int)lore_seed << 8) + c * 41 + 1;
+        if (!(has_land[c / 6] & bit[c % 6])) {
+            isle_seed = ((unsigned int)lore_seed << 8) + c * 41 + 1;
             rnd();
             rnd();
             n = 3 + (rnd() & 3);
@@ -97,7 +82,11 @@ void isles_make(void)
                     e[1] = rnd() & 1 ? T_TOWN : T_DUNGEON;
                     e[2] = x;           /* the place: k = 0 * 4 + x */
                 }
-                m = bit[x];
+                /* The 4 by 4's squares so far, a bit each: the top two
+                   rows in mlo, the bottom two in mhi (bytes, not an int,
+                   which cc65 makes slow work of). */
+                mlo = bit[x];
+                mhi = 0;
                 k = 1;
                 for (steps = 0; k < t && steps < 200; ++steps) {
                     d = rnd() & 3;
@@ -110,13 +99,19 @@ void isles_make(void)
                     } else if (y) {
                         --y;
                     }
-                    if (!(m & bit[y * 4 + x])) {
-                        m |= bit[y * 4 + x];
+                    q = bit[((y & 1) << 2) | x];
+                    if (y < 2) {
+                        if (!(mlo & q)) {
+                            mlo |= q;
+                            ++k;
+                        }
+                    } else if (!(mhi & q)) {
+                        mhi |= q;
                         ++k;
                     }
                 }
-                p[1] = (unsigned char)m;
-                p[2] = (unsigned char)(m >> 8);
+                p[1] = mlo;
+                p[2] = mhi;
                 p[3] = ground[rnd() & 7];
                 p[4] = second[rnd() & 7];
                 p[5] = rnd() & rnd();   /* a quarter of the squares */

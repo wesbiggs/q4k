@@ -269,34 +269,16 @@ bfs_pop:   lda qh
         lda nexttab,x
         sta nv
         ldx #0
-        ; North, unless on the top row.
-        lda athi
-        cmp #>GRID
-        bne bfs_n
-        lda atlo
-        cmp #64
-        bcc bfs_e
-bfs_n:     look OFF_N
-        ; East, unless on the right-hand edge.
-bfs_e:     lda atlo
-        and #63
-        cmp #63
-        beq bfs_s
+        ; North, east, south and west. Nothing on the queue is on the
+        ; map's edge, which is always the deep sea (BLOCK): the land
+        ; generator's walker keeps four columns and three rows in, its
+        ; stamp reaches one square past that and the shallows one more,
+        ; so no square here has a neighbour off the map.
+        look OFF_N
         look OFF_E
-        ; South, unless on the bottom row.
-bfs_s:     lda athi
-        cmp #>GRID + 15
-        bne bfs_s2
-        lda atlo
-        cmp #$C0
-        bcs bfs_w
-bfs_s2:    look OFF_S
-        ; West, unless on the left-hand edge.
-bfs_w:     lda atlo
-        and #63
-        beq bfs_next
+        look OFF_S
         look OFF_W
-bfs_next:  jmp bfs_pop
+        jmp bfs_pop
 
 ; The place at (p),y is the nearest not joined, seen from the square at
 ; p + 64. Out of the way back's reach until it is laid, then joined.
