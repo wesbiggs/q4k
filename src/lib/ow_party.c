@@ -3,8 +3,9 @@
  * Quest for the King -- the open world's party, made.
  *
  * F1 on the splash screen is a new game: the bootstrap builds the world and
- * then loads OWPARTY (src/owparty.c) over itself with OWB_NEW, which calls
- * this. It tells the story, and then shows who answered the king's letter:
+ * then loads OWINTRO (src/owintro.c), which tells the story and loads
+ * OWPARTY (src/owparty.c) over itself with OWB_NEW, which calls this. It
+ * shows who answered the king's letter:
  * a warrior, an archer and a wizard, each with a name picked from the title
  * screen's list. 1-3 opens one's page, with their figure (q4k/owfig.h), to
  * change their class, name, pronouns, skin or clothes, put them in another
@@ -39,7 +40,6 @@
 
 #define SCR_W     40
 #define SCREEN_RAM ((unsigned char *)0x0400)
-#define STORY_Y   5
 #define ROSTER_Y  5             /* the party's rows */
 #define ASK_Y    17
 #define ENTRY_Y  18
@@ -49,18 +49,6 @@
 
 #define KEY_RETURN 0x0D
 #define KEY_DEL    0x14
-
-static const char *const story[] = {
-    "The dragon Maldrath came over the",
-    "mountains three winters ago, and has",
-    "not left. Two armies went against him.",
-    "Neither came back.",
-    "",
-    "Letters go out under the king's seal",
-    "to strangers who have never met: meet",
-    "in Millford, then come to the castle.",
-};
-#define STORY_LINES (sizeof(story) / sizeof(story[0]))
 
 /* The party's names, picked for them: the title screen's. */
 static const char *const names[] = {
@@ -320,25 +308,19 @@ static void edit(unsigned char who)
     }
 }
 
-/* The story, then the party the letter found: a warrior, an archer and a
-   wizard, named for them, to change, send home or add to before the road
-   to Millford. */
+/* The party the letter found: a warrior, an archer and a wizard, named for
+   them, to change, send home or add to before the road to Millford. The
+   story was told before this was loaded (owintro), and the keys typed since
+   are this screen's. */
 static void make_party(void)
 {
     unsigned char i, key;
 
-    heading();
-    textcolor(COLOR_LIGHTGREEN);
-    for (i = 0; i < STORY_LINES; ++i) {
-        cputsxy(1, STORY_Y + i, story[i]);
-    }
-    hint(HINT_Y + 2, "Press any key");
+    /* The names picked for them, from how long the intro was watched: the
+       KERNAL's clock, which its interrupt and the loads kept counting. */
+    srand((PEEK(0xA2) | (PEEK(0xA1) << 8)) ^ (CIA1.ta_lo | (CIA1.ta_hi << 8)));
     VIC.ctrl1 |= 0x10;          /* the screen on: the loader left it off */
-    while (kbhit()) {
-        cgetc();
-    }
     probe_stage(1);
-    timed_key();
 
     party_count = 0;
     for (i = 0; i < MAX_MADE; ++i) {

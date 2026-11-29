@@ -3,8 +3,9 @@
  * Quest for the King -- the open world's party, made: a program of its own.
  *
  * F1 on the splash screen is a new game. The bootstrap (src/openworld.c)
- * builds the lands and then loads this over itself, with OWB_NEW in the
- * hand-off block (q4k/ow.h): it tells the story and asks who answered the
+ * builds the lands and then loads the intro (src/owintro.c), which tells
+ * the story and loads this over itself, with OWB_NEW in the hand-off block
+ * (q4k/ow.h): it asks who answered the
  * king's letter, as the game's title screen does (src/lib/ow_party.c),
  * puts the new game in the game block (q4k/owgame.h) at Millford's gate,
  * and loads the engine over itself (ow_back()), which starts there. Nothing
