@@ -937,11 +937,16 @@ an empty sprite name: the module links no cache, or its BSS would reach
 are is the build's decision: `tools/mkowcache.py` knows every cacheable
 file's name, address and length (`OWCACHE_FILES` in the Makefile, the most
 used first), and writes the bootstrap's table (`build/ow/owcdir.s`) and the
-build's stamp, a hash of them all. In the REU, bank 1 (bank 0 is the
-scrolling's): a directory of 256 entries of 8 bytes at 8 times a hash of the
+build's stamp, a hash of them all. In the REU, from bank 0, round what the
+scrolling keeps there (the screen at `$0000`, its colour at `$0400`, the
+overworld at `$2000-$3FFF`) and the REU check's 8 bytes at `$0800`: a
+directory of 256 entries of 8 bytes at `$1000` plus 8 times a hash of the
 name (the file's room, its length, its address, and a check byte from the
-name, bit 0 set once it is there), the magic and the stamp at `$0800`, the
-rooms from `$0900`. The hash's salt is `include/q4k/owcache.inc`'s, and
+name, bit 0 set once it is there), the magic and the stamp at `$1800`, the
+rooms from `$4000` on up through the banks, so that a 256K REU holds every
+file (`mkowcache.py dir` says the smallest that does; a 128K one holds the
+first 24). The layout is `include/q4k/owcache.inc`'s `OWC_*`, which the
+assembly and `mkowcache.py` both read. The hash's salt is that file's too, and
 `mkowcache.py` fails the build if two names share an entry (`mkowcache.py
 salt NAMES` lists the salts that work: 89, with the monsters' sprites
 numbered from 140 because no salt fits them from 0, and no name on the disk
@@ -2082,8 +2087,9 @@ waits), so `ow-cpu` runs, caching. `openworld-reu` and `openworld8-reu` use
 the full cache; `openworld-ale`, `-colour` and `-garrett` run `ow-cpu` with
 it; `openworld-dungeon-reu` and `openworld-town-reu` start empty, for the
 misses, and the rest have no REU, for the plain loads. `openworld-cache` in
-`tools/test.sh` goes into Millford and out with an empty cache (hits on the
-way out, `openworld-out`'s screen) and with `--reucache --cpu-engine` (no
+`tools/test.sh` goes into Millford and out with an empty cache in a 256K
+REU, the smallest that holds every file (hits on the way out,
+`openworld-out`'s screen) and with `--reucache --cpu-engine` (no
 misses). All the open world's goldens: 142 seconds before `--fastdisk`, 59
 after, 51 with the cache; what is left is mostly the bootstrap (the splash
 and building the lands) and the five that keep the drive.

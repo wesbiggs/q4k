@@ -17,10 +17,11 @@
         .import owc_xfer, owc_xr, owc_sig, owc_n, owc_tab
         .importzp ptr1
 
+        .include "q4k/owcache.inc"
+
 FETCH   = $91
 STASH   = $90
 OW_REU  = $02A8                 ; OW->reu (q4k/ow.h): 0 none
-OWC_BANK = 1
 SIGLEN  = 6
 
         .segment "BSS"
@@ -93,9 +94,11 @@ anew:   lda     #0              ; no magic until it is all there
         sta     owc_xr
         lda     #>probe
         sta     owc_xr+1
-        lda     #0
+        lda     #<OWC_DIR
         sta     owc_xr+2
+        lda     #>OWC_DIR
         sta     owc_xr+3
+        lda     #0
         sta     owc_xr+5
         lda     #OWC_BANK
         sta     owc_xr+4
@@ -104,9 +107,9 @@ anew:   lda     #0              ; no magic until it is all there
         lda     #$80            ; (the C64's address fixed)
         jsr     xfer_ctl
 
-        lda     #$00            ; the rooms, from $0900 of the bank
+        lda     #<OWC_DATA      ; the rooms, from OWC_DATA up
         sta     nxt
-        lda     #$09
+        lda     #>OWC_DATA
         sta     nxt+1
         lda     #OWC_BANK
         sta     nxt+2
@@ -155,8 +158,8 @@ anew:   lda     #0              ; no magic until it is all there
         lda     #>ent
         sta     owc_xr+1
         dey
-        lda     (ptr1),y        ; at 8 times its hash
-        ldx     #0
+        lda     (ptr1),y        ; at OWC_DIR + 8 times its hash
+        ldx     #(>OWC_DIR) >> 3        ; (rolled up to OWC_DIR's page)
         stx     owc_xr+3
         asl     a
         rol     owc_xr+3
@@ -200,14 +203,15 @@ anew:   lda     #0              ; no magic until it is all there
         lda     #STASH
         jmp     owc_xfer
 
-; owc_xr: A bytes between Y:X and the header ($0800 of bank 1).
+; owc_xr: A bytes between Y:X and the header (OWC_HDR).
 hdr:    stx     owc_xr
         sty     owc_xr+1
         sta     owc_xr+5
-        lda     #$00
+        lda     #<OWC_HDR
         sta     owc_xr+2
+        lda     #0
         sta     owc_xr+6
-        lda     #$08
+        lda     #>OWC_HDR
         sta     owc_xr+3
         lda     #OWC_BANK
         sta     owc_xr+4

@@ -3,3 +3,15 @@
 ; (src/lib/ow_cache.s, ow_cinit.s; the tool checks no two of the disk's
 ; cacheable names share an entry at every build).
 OWC_SALT = 89
+
+; Where the cache is in the REU (ow_cache.s, ow_cinit.s, ow_run.s, and
+; tools/mkowcache.py, which reads these lines): all of it from bank 0,
+; round what the engine's scrolling keeps there (smooth.s: the screen at
+; $0000, its colour at $0400, the overworld at $2000-$3FFF) and the REU
+; check's 8 bytes at $0800 (ow_boot.s). The directory, 256 entries of 8
+; bytes; the magic and the stamp; and the files' rooms, from there to the
+; REU's end, across the banks.
+OWC_BANK = 0
+OWC_DIR  = $1000
+OWC_HDR  = $1800
+OWC_DATA = $4000

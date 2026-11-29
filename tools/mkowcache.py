@@ -5,11 +5,13 @@
 Every file the open world loads through the cache (the engines, their
 overlays and .hi files, OW-DATA, owtown, owparty, the tile sets, the fight
 module and its fields and sprites, the tunes) has a place in the REU decided
-here: a directory entry in bank 1, at 8 times a hash of its name, and room
-for the file itself after the directory, in the order given. The bootstrap
-(ow_cinit.s) lays that directory out when the REU's does not carry this
-build's stamp; the loader fills a file's room the first time it loads it,
-and fetches it from there every time after.
+here: a directory entry in bank 0, at OWC_DIR plus 8 times a hash of its
+name, and room for the file itself from OWC_DATA up, in the order given
+(include/q4k/owcache.inc's OWC_*, which this reads, as the assembly does).
+The bootstrap (ow_cinit.s) lays that directory out when the REU's does not
+carry this build's stamp; the loader fills a file's room the first time it
+loads it, and fetches it from there every time after. dir also says the
+smallest REU that holds every file.
 
     mkowcache.py salt NAME...           which salts give NAMEs no collision
     mkowcache.py dir OUT.s FILE=NAME... [--glob PATTERN]...
@@ -36,16 +38,25 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INC = os.path.join(ROOT, "include", "q4k", "owcache.inc")
 
-BANK = 1                # the directory's bank (bank 0 is the engine's)
-DIR = 0x0000            # 256 entries of 8 bytes
-HDR = 0x0800            # the magic and the stamp
-DATA = 0x0900           # the files, from here up
 MAGIC = bytes([0x51, 0x43])
 
 
+def owc(name):
+    """One of owcache.inc's OWC_* (decimal, or hex with a $)."""
+    m = re.search(r"^OWC_%s\s*=\s*(\$[0-9A-Fa-f]+|\d+)" % name,
+                  open(INC).read(), re.M)
+    v = m.group(1)
+    return int(v[1:], 16) if v.startswith("$") else int(v)
+
+
 def salt():
-    m = re.search(r"OWC_SALT\s*=\s*(\d+)", open(INC).read())
-    return int(m.group(1))
+    return owc("SALT")
+
+
+BANK = owc("BANK")      # the directory's bank
+DIR = owc("DIR")        # 256 entries of 8 bytes
+HDR = owc("HDR")        # the magic and the stamp
+DATA = owc("DATA")      # the files, from here up, across the banks
 
 
 def pet(name):
@@ -141,8 +152,11 @@ def write_dir(out, args):
                  % (h, ck, start & 255, start >> 8, n & 255, n >> 8, name))
     w.append("")
     open(out, "w").write("\n".join(w))
-    print("mkowcache: %d files, %d bytes, stamp %s -> %s"
-          % (len(ents), total, stamp.hex(), os.path.relpath(out, ROOT)))
+    kb = 64
+    while (BANK << 16) + DATA + total >= kb * 1024:
+        kb *= 2
+    print("mkowcache: %d files, %d bytes, stamp %s, all in a %dK REU -> %s"
+          % (len(ents), total, stamp.hex(), kb, os.path.relpath(out, ROOT)))
 
 
 def write_image(out, kb, args):
@@ -154,7 +168,7 @@ def write_image(out, kb, args):
     nxt = base + DATA
     for name, h, ck, start, body in ents:
         n = len(body)
-        if nxt + n > banks << 16:
+        if nxt + n >= banks << 16:
             continue                    # (ow_cinit.s leaves it out too)
         img[nxt:nxt + n] = body
         e = base + DIR + h * 8
