@@ -474,7 +474,9 @@ static void arrow_to(unsigned char dir)
     }
 }
 
-/* Something flies from square (x,y), `flew` squares the way of `dir`. */
+#ifdef FIGHT_BOT
+/* Something flies from square (x,y), `flew` squares the way of `dir`: the
+   autoplayer's own shots, eight ways (the monsters' fly(), aimed). */
 static void shoot(unsigned char x, unsigned char y, unsigned char dir,
                   unsigned char flew, unsigned char kind)
 {
@@ -492,6 +494,7 @@ static void shoot(unsigned char x, unsigned char y, unsigned char dir,
     }
     vs_y[V_SHOT] = 0;
 }
+#endif
 
 /* --- the panel ------------------------------------------------------------ */
 
@@ -1389,6 +1392,123 @@ static unsigned char pinched(unsigned char px, unsigned char py,
         && (flag_at(x, py) & FF_KIND) == FF_BLOCK && (flag_at(px, y) & FF_KIND) == FF_BLOCK;
 }
 
+/* --- lines: a shot flies from (ox, oy) along the straight line to the
+   square aimed at, Bresenham's, eight-connected, counted as steps are, and
+   stops at the first one there (a foe or one of the party, whichever side
+   loosed it: no shot flies over anyone) or at a wall, a boulder or a tree,
+   or two corners of wall a step would squeeze between. The same for both
+   sides: the party's aimed shots (choose()) and the monsters' (aim()). */
+
+static unsigned char ox, oy;            /* where the line starts */
+static unsigned char lx, ly, path_n;    /* whom it meets, and in how many */
+#define HIT_MEMBER 0x80                 /* trace(): one of the party, | i */
+
+/* The line from (ox, oy) to (tx, ty), at most `range` steps: whom it meets
+   first (lx, ly the square, path_n the steps), a foe's index or a member's
+   | HIT_MEMBER, or NONE if anything else stops it, or it is out of reach. */
+static unsigned char trace(unsigned char tx, unsigned char ty,
+                           unsigned char range)
+{
+    static unsigned char x, y, nx, ny, ax, ay, n, e, k, t;
+    static signed char sx, sy;
+
+    x = ox;
+    y = oy;
+    sx = tx < x ? -1 : tx > x;
+    sy = ty < y ? -1 : ty > y;
+    ax = tx < x ? x - tx : tx - x;
+    ay = ty < y ? y - ty : ty - y;
+    n = ax > ay ? ax : ay;
+    if (!n || n > range) {
+        return NONE;
+    }
+    e = n >> 1;
+    for (k = 1; k <= n; ++k) {
+        nx = x;
+        ny = y;
+        if (ax == n) {
+            nx += sx;
+            e += ay;
+            if (e >= n) {
+                e -= n;
+                ny += sy;
+            }
+        } else {
+            ny += sy;
+            e += ax;
+            if (e >= n) {
+                e -= n;
+                nx += sx;
+            }
+        }
+        if (pinched(x, y, nx, ny)) {
+            break;
+        }
+        x = nx;
+        y = ny;
+        /* (nested: cc65 can get a chain of || and && wrong) */
+        t = foe_at(x, y);
+        if (t == NONE) {
+            t = member_at(x, y);
+            if (t != NONE) {
+                t |= HIT_MEMBER;
+            }
+        }
+        if (t != NONE) {
+            lx = x;
+            ly = y;
+            path_n = k;
+            return t;
+        }
+        if ((flag_at(x, y) & FF_KIND) == FF_BLOCK) {
+            break;
+        }
+    }
+    return NONE;
+}
+
+/* The shot glides straight from (ox, oy) to where the line met someone
+   (lx, ly), two frames a step: the arrow's picture the nearest of its
+   eight. FIGHTBOT, which no one watches, has no room for it (it would pull
+   in the C library's multiply and divide), so its monsters' shots land
+   unseen. */
+#ifdef FIGHT_BOT
+#define fly(kind)
+#else
+static void fly(unsigned char kind)
+{
+    static int dx, dy;
+    static unsigned int px;
+    static unsigned char k, n, ax, ay, py;
+    static signed char sx, sy;
+
+    dx = ((int)lx - ox) << 4;
+    dy = ((int)ly - oy) << 4;
+    ax = lx < ox ? ox - lx : lx - ox;
+    ay = ly < oy ? oy - ly : ly - oy;
+    sx = (ax << 1) < ay ? 0 : lx < ox ? -1 : 1;
+    sy = (ay << 1) < ax ? 0 : ly < oy ? -1 : 1;
+    v_put(V_SHOT, ox, oy);
+    if (kind == SHOT_ARROW) {
+        arrow_to(dir_of(sx, sy));
+        vs_ptr[V_SHOT] = SPR_ARROW;
+    } else {
+        vs_ptr[V_SHOT] = SPR_FIRE - 1 + kind;
+    }
+    vs_col[V_SHOT] = shot_colour[kind];
+    py = vs_y[V_SHOT];
+    px = 24 + ((unsigned int)ox << 4);
+    n = path_n << 1;
+    for (k = 1; k <= n; ++k) {
+        vs_x[V_SHOT]  = (unsigned char)(px + dx * k / n);
+        vs_xh[V_SHOT] = (unsigned char)((px + dx * k / n) >> 8) & 1;
+        vs_y[V_SHOT]  = py + (signed char)(dy * k / n);
+        frame();
+    }
+    vs_y[V_SHOT] = 0;
+}
+#endif
+
 #ifdef FIGHT_BOT
 /* Something flies from the member whose turn it is: battle.c's loose(),
    eight ways. The autoplayer's (FIGHTBOT has no room for the aiming, and
@@ -1466,70 +1586,14 @@ static unsigned char which_way(const char *put_down)
    party (no shot flies over them) or another foe. */
 
 static unsigned char aim_n, aim_t[MAX_FOES], aim_x[MAX_FOES], aim_y[MAX_FOES];
-static unsigned char lx, ly, path_n;    /* where the line meets the foe */
-
-/* The line from the member whose turn it is to (tx, ty), at most `range`
-   steps: the foe it reaches (lx, ly the square, path_n the steps), or
-   NONE if anything else stops it first. Bresenham's, eight ways. */
-static unsigned char trace(unsigned char tx, unsigned char ty,
-                           unsigned char range)
-{
-    static unsigned char x, y, nx, ny, ax, ay, n, e, k, t;
-    static signed char sx, sy;
-
-    x = hx;
-    y = hy;
-    sx = tx < x ? -1 : tx > x;
-    sy = ty < y ? -1 : ty > y;
-    ax = tx < x ? x - tx : tx - x;
-    ay = ty < y ? y - ty : ty - y;
-    n = ax > ay ? ax : ay;
-    if (!n || n > range) {
-        return NONE;
-    }
-    e = n >> 1;
-    for (k = 1; k <= n; ++k) {
-        nx = x;
-        ny = y;
-        if (ax == n) {
-            nx += sx;
-            e += ay;
-            if (e >= n) {
-                e -= n;
-                ny += sy;
-            }
-        } else {
-            ny += sy;
-            e += ax;
-            if (e >= n) {
-                e -= n;
-                nx += sx;
-            }
-        }
-        if (pinched(x, y, nx, ny)) {
-            break;
-        }
-        x = nx;
-        y = ny;
-        if ((t = foe_at(x, y)) != NONE) {
-            lx = x;
-            ly = y;
-            path_n = k;
-            return t;
-        }
-        if (member_at(x, y) != NONE || (flag_at(x, y) & FF_KIND) == FF_BLOCK) {
-            break;
-        }
-    }
-    return NONE;
-}
-
 /* What can be shot at, from left to right. */
 static void targets(unsigned char range)
 {
     static unsigned char i, q, j;
 
     aim_n = 0;
+    ox = hx;
+    oy = hy;
     for (i = 0; i < foes; ++i) {
         if (!foe_hp[i]) {
             continue;
@@ -1611,42 +1675,14 @@ static unsigned char choose(unsigned char range, const char *put_down)
     return target = trace(aim_x[c], aim_y[c], range);
 }
 
-/* The shot flies straight from the one whose turn it is to where the line
-   meets the foe picked (choose()), two frames a step, and lands: battle.c's
-   loose(), aimed. The arrow points the nearest of the eight ways. */
+/* The shot flies to the foe picked (choose()) and lands: battle.c's
+   loose(), aimed. */
 static unsigned char loose(unsigned char atk, unsigned char kind,
                            const char *what)
 {
-    static int dx, dy;
-    static unsigned int px;
-    static unsigned char k, n, ax, ay, py;
-    static signed char sx, sy;
+    unsigned char k;
 
-    dx = ((int)lx - hx) << 4;
-    dy = ((int)ly - hy) << 4;
-    ax = lx < hx ? hx - lx : lx - hx;
-    ay = ly < hy ? hy - ly : ly - hy;
-    sx = (ax << 1) < ay ? 0 : lx < hx ? -1 : 1;
-    sy = (ay << 1) < ax ? 0 : ly < hy ? -1 : 1;
-    v_put(V_SHOT, hx, hy);
-    if (kind == SHOT_ARROW) {
-        arrow_to(dir_of(sx, sy));
-        vs_ptr[V_SHOT] = SPR_ARROW;
-    } else {
-        vs_ptr[V_SHOT] = SPR_FIRE - 1 + kind;
-    }
-    vs_col[V_SHOT] = shot_colour[kind];
-    py = vs_y[V_SHOT];
-    px = 24 + ((unsigned int)hx << 4);
-    n = path_n << 1;
-    for (k = 1; k <= n; ++k) {
-        vs_x[V_SHOT]  = (unsigned char)(px + dx * k / n);
-        vs_xh[V_SHOT] = (unsigned char)((px + dx * k / n) >> 8) & 1;
-        vs_y[V_SHOT]  = py + (signed char)(dy * k / n);
-        frame();
-    }
-    vs_y[V_SHOT] = 0;
-
+    fly(kind);
     strcpy(msg, what);
     sfx_play(SFX_BOW);
     strcat(msg, " hits for ");
@@ -1658,61 +1694,34 @@ static unsigned char loose(unsigned char atk, unsigned char kind,
 #endif
 
 
-/* The monster's own shot: battle.c's aim_at() and aim(). */
-static unsigned char sx, sy, flew, victim;
-
-static unsigned char aim_at(unsigned char tx, unsigned char ty)
-{
-    signed char dx, dy;
-    unsigned char dir, x, y, ax, ay;
-
-    /* Which way they are from the body, and the square of it the shot
-       leaves from: level with them, or the corner toward them. */
-    dx = tx < mx ? -1 : tx >= mx + size;
-    dy = ty < my ? -1 : ty >= my + size;
-    sx = dx < 0 ? mx : dx ? mx + size - 1 : tx;
-    sy = dy < 0 ? my : dy ? my + size - 1 : ty;
-    if (dx && dy) {                     /* a diagonal, or not in line */
-        ax = dx > 0 ? tx - sx : sx - tx;
-        ay = dy > 0 ? ty - sy : sy - ty;
-        if (ax != ay) {
-            return NONE;
-        }
-    }
-    dir = dir_of(dx, dy);
-
-    x = sx;
-    y = sy;
-    for (flew = 1; flew <= fq_reach; ++flew) {
-        x += dir_dx[dir];
-        y += dir_dy[dir];
-        if (x >= FW || y >= FH
-            || pinched(x - dir_dx[dir], y - dir_dy[dir], x, y)) {
-            break;
-        }
-        if ((victim = member_at(x, y)) != NONE) {
-            return dir;
-        }
-        if ((flag_at(x, y) & FF_KIND) == FF_BLOCK || foe_at(x, y) != NONE) {
-            break;
-        }
-    }
-    return NONE;                             /* out of reach, or blocked */
-}
+/* The monster's own shot: battle.c's aim(), along the same lines as the
+   party's, from the square of its body nearest them (a big one's corner,
+   or level with them). Whoever of the party the line meets first is hit
+   (victim), and a foe in the way, or anything else that stops a shot,
+   spoils it. */
+static unsigned char victim;
 
 static unsigned char aim(void)
 {
-    unsigned char i, dir;
+    unsigned char i, t, x, y;
 
     if (!fq_reach) {
-        return NONE;
+        return 0;
     }
     for (i = 0; i < party_count; ++i) {
-        if (here(i) && (dir = aim_at(mem_x[i], mem_y[i])) != NONE) {
-            return dir;
+        if (!here(i)) {
+            continue;
+        }
+        x = mem_x[i];
+        y = mem_y[i];
+        ox = x < mx ? mx : x >= mx + size ? mx + size - 1 : x;
+        oy = y < my ? my : y >= my + size ? my + size - 1 : y;
+        if ((t = trace(x, y, fq_reach)) != NONE && (t & HIT_MEMBER)) {
+            victim = t & ~HIT_MEMBER;
+            return 1;
         }
     }
-    return NONE;
+    return 0;
 }
 
 /* --- the ground ----------------------------------------------------------- */
@@ -2009,8 +2018,8 @@ static unsigned char their_turn(void)
                 if (bitten(i, fq_atk + fury)) {
                     return 1;
                 }
-            } else if ((dir = aim()) != NONE) {
-                shoot(sx, sy, dir, flew, fq_kind);
+            } else if (aim()) {
+                fly(fq_kind);
                 sfx_delay();
                 sfx_play(SFX_BOW);
                 strcpy(msg, shot_hits[fq_kind]);
