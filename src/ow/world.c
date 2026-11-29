@@ -979,26 +979,37 @@ void w_after(void)
 
 /* --- The overworld --------------------------------------------------------- */
 
+/* Whether the step being judged boards a ship: world_ok() sets it, on the
+   step's own square, for its corners. */
+static unsigned char boards;
+
 /* On the overworld, the square dx, dy from the hero: on foot, land, or a
-   ship to board; in a ship, open water, or land to step off onto. */
+   ship to board; in a ship, open water, or land to step off onto. A corner
+   of a step that boards is judged as from the ship, which is how the same
+   step back off it is judged. */
 static unsigned char world_ok(signed char dx, signed char dy)
 {
     unsigned int x = wrapx(wx + WORLD_W + dx);
     unsigned char y = wy + dy, t = tile_at(x, y);
 
-    if ((t == T_WATER || t == T_DEEP) && ship_at(x, y) != NONE) {
-        /* Board it (a ship cannot sail into one), if it may sail: the
-           king's, once he has lent it (ship_held()). */
-        return !boat && !ship_held(ship_at(x, y));
-    }
-    if (boat && (t == T_WATER || t == T_DEEP)) {
-        return 1;
+    if (t == T_WATER || t == T_DEEP) {
+        if (ship_at(x, y) != NONE) {
+            /* Board it (a ship cannot sail into one), if it may sail: the
+               king's, once he has lent it (ship_held()). */
+            return boards = !boat && !ship_held(ship_at(x, y));
+        }
+        if (boat | boards) {
+            return 1;
+        }
     }
     return ow_pass[(t - 0x60) & 63];
 }
 
 /* Whether a step that way can be taken: onto open ground, and on a
-   diagonal not squeezing between two corners, of sea or of mountain. */
+   diagonal not squeezing between two corners, of sea or of mountain. A
+   diagonal on to the ship takes the corners a ship would, sea or open
+   land, so the diagonal that put the party ashore always takes it back
+   aboard: off beside a mountain, they were stranded. */
 unsigned char __fastcall__ w_can_step(unsigned char d)
 {
     signed char dx = dirdx[d], dy = dirdy[d];
@@ -1008,6 +1019,7 @@ unsigned char __fastcall__ w_can_step(unsigned char d)
     if (!roam(R_CAN + d)) {
         return 0;
     }
+    boards = 0;
     if (!world_ok(dx, dy)) {
         return 0;
     }
