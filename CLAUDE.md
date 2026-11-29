@@ -669,11 +669,11 @@ out in the open, with
 no fixed count: after each step on foot or by ship, one roll (`roam.s`'s
 odds, by the ground) for a square one in from the edge the step brought
 into view (a diagonal step, one of its two edges at random), and on the
-way out of a town or a dungeon one for every square on the screen but the
-hero's and the eight round it (`screen` in `roam.s`: the 20 by 11 visited
-73 apart from a random start, so that when four are found first they are
-anywhere on it; how many a screen of land holds at the usual odds is
-`roam.s`'s to say);
+way out of a town or a dungeon one for half the squares on the screen,
+never the hero's or the eight round it (`screen` in `roam.s`: the 20 by 11
+visited 73 apart from a random start, `SCREEN_ROLLS` of them, so that when
+four are found first they are anywhere on it; how many a screen of land
+holds at the usual odds is `roam.s`'s to say);
 a hit puts a monster there, as `battle_wander()` would choose it (or
 `sea_wanderers[]` on the deep sea), if it is not dark, and is the right
 water or land (not dark: a square never seen). Up to four at once,

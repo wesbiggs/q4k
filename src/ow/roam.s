@@ -18,8 +18,9 @@
 ;
 ;   R_ENTER   back on the overworld, the screen off: the monsters kept if
 ;             this is the square a fight with one of them started on, else
-;             none, and then a roll for every square on the screen but the
-;             hero's and those beside it (the R_SHOW after it shows them)
+;             none, and then a roll for half the squares on the screen,
+;             never the hero's or those beside it (the R_SHOW after it
+;             shows them)
 ;   R_CLEAR   into a town or a dungeon: none
 ;   R_ROLL    the end of a step that can meet one (as the old roll had it:
 ;             not onto a place, nor in a ship off the deep sea): the turn
@@ -105,6 +106,7 @@ R_MOVE  = 3
 R_SHOW  = 4
 R_IDLE  = 5
 R_CAN   = 8
+SCREEN_ROLLS = 110            ; R_ENTER's: of the screen's 220 squares
 
         .segment "ROAMHEAD"
 ; First, where a dungeon's fog clears it: that this is here (roamcall.s).
@@ -256,16 +258,18 @@ enter:  jsr     init
 @done:  inc     changed         ; (shown by the R_SHOW after it)
         rts
 
-; R_ENTER's rolls: every square of the screen, 20 by 11 (220), 73 on each
-; time from anywhere, so that with four the most those it finds first are
-; anywhere on it (ax across, ay down); not the hero's, nor beside it.
+; R_ENTER's rolls: half the squares of the screen, 20 by 11 (220), 73 on
+; each time from anywhere, so that with four the most those it finds first
+; are anywhere on it (ax across, ay down); not the hero's, nor beside it.
+; Half: at the odds a step's roll has, every square of a screen of grass
+; would fill all four records nearly every time a town is left.
 screen: jsr     calm
         bcs     @rts
         jsr     _rand
         and     #7
         sta     ax
         sta     ay
-        lda     #220
+        lda     #SCREEN_ROLLS
         sta     e
 @sq:    lda     ax              ; not the hero's square, nor beside it: a
         sec                     ; step first, at least
@@ -1074,7 +1078,7 @@ unpack: lda     r_art,x
 tiles:  .byte   T_DEEP, $96, $60, T_SHORE, T_FOREST, T_SWAMP, T_FLOOR
         .byte   $63, $6A                ; (the road, grass; a pass, a bridge)
 NTILES = * - tiles
-odds:   .byte   2, 2, 4, 3, 5, 7, 2, 0, 0
+odds:   .byte   6, 4, 8, 7, 12, 16, 5, 0, 0
 edge_x: .byte   9, $F8, 0, 0
 edge_y: .byte   0, 0, 4, $FC
 ; ow_fight.c's: the level each wanderer is met from (bestiary.c's), and the
