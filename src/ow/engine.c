@@ -28,6 +28,8 @@
  *   cursor keys, WASD or a joystick in port 2   walk
  *   Q, E, Z, X (or the stick's diagonals)       walk diagonally
  *   1 / 2                                        one or two pixels a frame
+ *                                                (two: one on new land while
+ *                                                the look is behind)
  *   M                                            the music off and on
  *   SHIFT+M                                      the sound effects off and on
  *   I                                            the party, what they carry
@@ -211,7 +213,9 @@ static const char s_newtask[] = "You have a new task! (? for help)";
 
 /* Poke-able. */
 unsigned char seed;             /* lore_seed for the land (the bootstrap's) */
-unsigned char speed     = 2;    /* pixels a frame: 1 or 2 */
+unsigned char walk      = 2;    /* pixels a frame, as chosen: 1 or 2 */
+unsigned char speed     = 2;    /* this step's: walk, or 1 (lag) */
+unsigned char lag;              /* the world's look, at a step's end (LAG_) */
 unsigned char freeze_at = 0;    /* stop this many pixels into a step ... */
 unsigned char freeze_after = 0; /* ... once this many steps are done */
 unsigned char still     = 0;    /* 1: the water does not flow, nobody bobs */
@@ -860,6 +864,7 @@ static void ov_switch(void)
         fetch(ov_want == OV_TOWN ? town_file :
               ov_want == OV_DUNGEON ? dungeon_file : world_file);
         ov_have = ov_want;
+        lag = 0;
         ov_enter();
     }
 }
@@ -969,8 +974,8 @@ static unsigned char typed(void)
         return NONE;
     }
     switch (k) {
-    case '1': speed = 1; break;
-    case '2': speed = 2; break;
+    case '1': walk = 1; break;
+    case '2': walk = 2; break;
     case 'm':                   /* the music */
     case 'M':                   /* SHIFT+M: the effects */
         toggles(k);
@@ -1405,6 +1410,19 @@ int main(void)
                     dir = d;
                     moving = 1;
                     moved = 0;
+                    /* On new land, a step at a pixel a frame while the
+                       world's look is behind: so that the fog clears in
+                       time, and the monsters' rolls at the edge of the
+                       screen find land, not cloud. It is behind if it is
+                       not done, or it is done but started three or more
+                       steps back (it reaches 12 squares out, and the next
+                       roll is 10 past where the hero stands). */
+                    speed = walk;
+                    if ((lag & (LAG_NEW | LAG_WAS_NEW))
+                        && ((lag & LAG_BUSY) || (lag & LAG_STEPS) >= 3)
+                        && !looking) {
+                        speed = 1;
+                    }
                     camx0 = (unsigned int)sm_ox * 8 + sm_fx;
                     camy0 = (unsigned int)sm_oy * 8 + sm_fy;
                     if (dir == pre_dir) {
