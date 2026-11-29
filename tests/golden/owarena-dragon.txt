@@ -1,13 +1,13 @@
     +----------------------------------------+
   0 |aaaaaaadfgigigigigigigigigigigiklaaaaaaa|
   1 |aaabcccefhjhjhjhjhjhjhjhjhjhjhjkmcccnaaa|
-  2 |aaadopqqtgiguviguvigiguviguvigiwqqpxlaaa|
+  2 |aaadopqqtgi@u@iguvigiguviguvigiwqqpxlaaa|
   3 |abcefhrsjhjhrsjhrsjhjhrsjhrsjhjhrsjkmcna|
-  4 |adoptguvuvigi@i@uvuvigigiguvuvigigiwqxla|
+  4 |adoptguvuvi@i@iguvuvigigiguvuvigigiwqxla|
   5 |adfhjhrsrsjhjhjhrsrsjhjhjhrsrsjhjhjhrkla|
-  6 |adyvuvigigigu@u@igigiguvuvigigiguvuvikla|
+  6 |adyvuvigigiguvuvigigiguvuvigigiguvuvikla|
   7 |adfsrsjhjhjhrsrsjhjhjhrsrsjhjhjhrsrsjkla|
-  8 |adfguviguvigiguvigu@igiguviguvigiguvikla|
+  8 |adfguviguvigiguviguvigiguviguvigiguvikla|
   9 |adfhrsjhrsjhjhrsjhrsjhjhrsjhrsjhjhrsjkla|
  10 |adfgigigigigigi@igigigigigigigigigigikla|
  11 |adz[£hjhjhjhjhjhjhjhjhjhjhjhjhjhjhj][^la|
@@ -18,10 +18,10 @@
  16 |aaaaa_   !fguvuvigigiguvuvigik"   #aaaaa|
  17 |aaaaaaaaadfhrsrsjhjhjhrsrsjhjklaaaaaaaaa|
  18 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
- 19 |Mg@srgtQ███████████KP█605███████████████|
- 20 |>A@grRb████MRrg██████ZOs██████DrgudQt█3█|
- 21 |█85/85█████2/63██████61/61█31█ArrYxs█39█|
- 22 |ARv:█SPACE█Yr█WRrO█@YYsOs.██████████████|
- 23 |TQO█szgrU█QRts█WYr█15.██████████████████|
- 24 |F@gvO█sOgrs█MRrg█WYr█21.████████████████|
+ 19 |Mg@srgtQ███████████KP█607███████████████|
+ 20 |█A@grRb███>MRrg██████ZOs██████DrgudQt█3█|
+ 21 |█0/85██████63/63█████61/61█31█ArrYxs█39█|
+ 22 |TQO█szgrU█QRts█WYr█15.██████████████████|
+ 23 |F@gvO█sOgrs█A@grRb█WYr█22.██████████████|
+ 24 |A@grRb█Wg@@s!███████████████████████████|
     +----------------------------------------+

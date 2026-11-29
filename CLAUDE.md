@@ -1745,24 +1745,34 @@ mean less), and **it is eight ways**, as the open world walks: Q, E, Z and X (or
 stick's diagonals) step and strike diagonally; the flood goes
 eight ways, a monster strikes from any of the eight squares round someone
 (a big one from twelve places), and neither side squeezes diagonally
-between two corners of wall. The monsters' shots fly eight ways too (a
-big one shoots diagonally from its corner), and stop where they would pass
-between two corners of wall (`pinched()`). **The party's shots are
-aimed**: `^` (or the stick's button), or a Spark or Bolt, shows the
+between two corners of wall. **Shots fly along lines, both sides'**:
+`trace()` is Bresenham's line from `(ox, oy)`, eight-connected, counted
+as steps are, and stopped at the first one it meets (a foe or one of the
+party, whichever side loosed it: no shot flies over anyone, and none can
+be aimed through anyone), or by a block, or by two corners of wall
+(`pinched()`); `fly()` glides the shot there in pixels, two frames a
+step, the arrow's picture the nearest of its eight. **The party's shots
+are aimed**: `^` (or the stick's button), or a Spark or Bolt, shows the
 cursor (`V_CUR`, solid yellow while `aiming`) on the nearest foe the line
-reaches within the range (`choose()`, `targets()`: Bresenham's line,
-eight-connected, `trace()`, counted as steps are, and stopped by a block,
-two corners of wall, one of the party or another foe, so no shot flies
-over the party and none can be aimed through one); the direction keys go
+reaches within the range (`choose()`, `targets()`); the direction keys go
 through the others left to right, SPACE, `^` or `*` looses, and any other
 key puts it down with no turn spent ("Nothing is in reach." when there is
-none). The shot glides straight there in pixels, two frames a step, the
-arrow's picture the nearest of its eight (`loose()`). **FIGHTBOT keeps
-the eight ways** (`#ifdef FIGHT_BOT`: `which_way()` and the old `loose()`,
-where a shot that meets one of the party hits them, at the attack it
-would have had, and the autoplayer will not shoot through one), for room,
-and because `balance.py`'s figures are for it: the aimed shots are kinder
-to the party than those, which a sweep has not yet measured. **Ground is slow**: each square's flag has a cost in
+none), and `loose()` flies it. **A monster shoots any way it has a clear
+line** (`aim()`): from the square of its body nearest each member in turn
+(a big one's corner, or level with them), within its `reach`, at the
+first member it has a line to, and whoever of the party the line meets
+first is hit; with none, it closes in (`foe_step()`). It shoots rather
+than steps whenever it can, so a ranged monster that has a line never
+needs to come closer: at sea, where the party cannot leave the deck, one
+member with nothing ranged cannot reach a monster that spits (the
+`openworld-seafight` case gives Alaric a bow). **FIGHTBOT keeps the eight
+ways for the party** (`#ifdef FIGHT_BOT`: `which_way()` and the old
+`loose()`, where a shot that meets one of the party hits them, at the
+attack it would have had, and the autoplayer will not shoot through one),
+for room, and because `balance.py`'s figures are for it: the aimed shots
+are kinder to the party than those, which a sweep has not yet measured.
+Its monsters aim as the game's do, but their shots land unseen (`fly()`
+is nothing there: the multiply and divide it needs did not fit). **Ground is slow**: each square's flag has a cost in
 bits 2-3 (`FF_COST`: 10 tenths for grass, forest and floors, 15 for
 sand, 20 for swamp, from `SLOW` in `mkfields.py`; the forest was 15 until
 it was asked to be no slower, and the `thicket` scatter went with it); a monster spends it

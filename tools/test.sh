@@ -328,23 +328,27 @@ u_ow_roam_out() {
 # A fight at sea: enc_always=3 makes every roll in the deep sea a fight
 # (and nothing on land, OWG_CALM's), so walking to the king's ship and
 # sailing east off the shallows meets a sea snake, which the seafight
-# module (SEA_FIGHT) puts in the water round the ship's deck. Alaric
-# steps to the rail and stands firm until it has swum up beside him, up
-# and to his left, then strikes that way until it is over; the engine is
-# back with him still aboard: 5 health, 6 experience, 15 marks, boat 1.
-# (The keys follow the dice and where the shallows end: a change to the
-# generator can need them worked out again, with --vicshot.)
+# module (SEA_FIGHT) puts in the water round the ship's deck. It spits
+# water from wherever it has a clear line (it never needs to swim up beside
+# anyone, so a lone warrior with nothing to shoot could not reach it):
+# Alaric is given a hunting bow and 20 arrows (party+16, party+95), steps
+# to the rail and shoots (^, SPACE) until it is over, "Nothing is in
+# reach." costing no turn; the engine is back with him still aboard: 17
+# health, 6 experience, 15 marks, boat 1. (The keys follow the dice and
+# where the shallows end: a change to the generator can need them worked
+# out again, with --vicshot.)
 u_ow_seafight() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=3 \
-        --keys "dddddddddddddddeddddddddxxxxxdddddddddddddd$(printf 'j%.0s' $(seq 20))w      qqqqqqqqqq$(printf 'j%.0s' $(seq 20))" \
-        --settle 40 --until-peek area=0 --until-peek party+2=5 \
+        --poke party+16=1 --poke party+95=20 \
+        --keys "dddddddddddddddeddddddddxxxxxdddddddddddddd$(printf 'j%.0s' $(seq 20))w$(printf '\\x5e %.0s' $(seq 10))$(printf 'j%.0s' $(seq 20))" \
+        --settle 40 --until-peek area=0 --until-peek party+88:2=6 \
         --peek party+2 --peek party+88:2 --peek party+90:2 --peek boat \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "5 6 15 1 " ]; then
+    if [ "$got" = "17 6 15 1 " ]; then
         result PASS openworld-seafight
     else
-        result FAIL openworld-seafight "health, experience, gold, boat: ${got:-?}; not 5 6 15 1"
+        result FAIL openworld-seafight "health, experience, gold, boat: ${got:-?}; not 17 6 15 1"
     fi
 }
 
