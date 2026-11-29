@@ -615,7 +615,8 @@ after each link and fails it if anything else calls into an overlay's code,
 or anything but the engine into its start-up (`OWSTART`, in the slot until
 the first overlay loads: the `.hi` file's, below).
 `owslots.py` knows the generators' copies by name (`part_of()`), and
-`isle_rnd`, which both use, stays in the core (`MAPCODE`, 25 bytes).
+`isle_rnd`, which both use, stays in the core (`MAPCODE`, 48 bytes: a
+step's eight shifts of the LFSR in one, closed form).
 One link makes them all, so `ow-data` (COMMON) is still one file for both
 engines. A new overlay is a file in `OWPARTS`, a code segment and a memory
 area in the cfg, a table in `ovl.s` and a line in `owslots.py`'s `SEGS`.
@@ -1218,9 +1219,11 @@ street that runs across.
 the C64 builds the same towns. The ground and the scenery in the lots follow the
 land's biome. Home's biome is `home_biome`.
 
-The bootstrap builds home into the vault and each continent once, for where
-its places and its landing are; the engine builds a continent again into the
-continent it keeps when it comes near (below).
+The bootstrap builds home into the vault and each continent once, only as
+far as its places and its landing (`isle_places()`: all but its
+shallows and its tiles); the engine builds a continent again, whole, into the continent it
+keeps when it comes near (below). With a fast disk (VICE's virtual one, warp),
+F3 to the game takes about 20 s, 12 of them building (2026-11: 43 and 32).
 
 ## The open world
 
@@ -1341,8 +1344,8 @@ counts it (`start-up`). The slot was chosen over the character set's
 (and the REU engine's file `HIGH`'s free bytes, as filler). The overlays are 9.0K (world), 7.7K
 (town) and 7.4K (dungeon, its monsters' pictures at the end, and after them
 192 bytes of the fog's scratch, in no file) of the slot's
-9.25K (`make`'s `owslots:` lines). Free, OW-CPU's (OW-REU's where it differs), measured from the maps: 866
-bytes in MAIN (1399 in OW-REU's), which has to stop four short of `$4000`, since cc65's startup pushes `main()`'s arguments there before `sm_stack()` moves the stack (smooth.s asserts it; 2026-11 a MAIN that reached them crashed OW-CPU into BASIC as it started) (the generators went to their overlays, and the REU cache's
+9.25K (`make`'s `owslots:` lines). Free, OW-CPU's (OW-REU's where it differs), measured from the maps: 843
+bytes in MAIN (1376 in OW-REU's), which has to stop four short of `$4000`, since cc65's startup pushes `main()`'s arguments there before `sm_stack()` moves the stack (smooth.s asserts it; 2026-11 a MAIN that reached them crashed OW-CPU into BASIC as it started) (the generators went to their overlays, and the REU cache's
 loader came in, and then the corners' multiplexer, 1.4K; the engine no longer links cc65's `conio`: its one message is
 written to the text screen's top row, and the keyboard's buffer is emptied
 with a poke of `$C6`), 29 in OWLO (`$0430-$07F7`, below the BASIC stub: `stlow.s`), 15 in

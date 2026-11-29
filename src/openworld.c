@@ -274,12 +274,13 @@ int main(void)
         OW->tune = ow_cload(tune_name[d], 0) ? d : OW_NO_TUNE;
     }
 
-    /* Each continent, for where its places and its landing are. It is not
-       kept: an engine builds the one it needs (ow_gen.s). */
+    /* Each continent, for where its places and its landing are, and only
+       so far. It is not kept: an engine builds the one it needs, whole
+       (ow_gen.s). */
     for (d = 0; d < 4; ++d) {
         OW->slot[d] = slot_of(d);
         isle_story = OW->slot[d] & 1;
-        isle_build(d);
+        isle_places(d);
         OW->ipx[d][0] = isle_fx[0];
         OW->ipy[d][0] = isle_fy[0];
         OW->ipx[d][1] = isle_fx[1];

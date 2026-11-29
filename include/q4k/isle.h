@@ -54,6 +54,11 @@ void isle_build(unsigned char dir);
 void          isle_begin(unsigned char dir);
 unsigned char isle_work(void);
 
+/* A continent built only as far as its places (isle_fx/fy, isle_biome and
+   the landing): what the bootstrap wants of the four, sooner. local[] is
+   left half made. Not in the engines. */
+void          isle_places(unsigned char dir);
+
 /* Where a ship sailing in heading `dir` comes in at the map's edge, and the
    landing it makes: the first land along that row or column, a port. */
 extern unsigned char isle_sx, isle_sy;

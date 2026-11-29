@@ -29,6 +29,9 @@
         .include "q4k/tiles.inc"
 
         .export _isle_build, _isle_begin, _isle_work
+.ifndef OW_WORLD
+        .export _isle_places
+.endif
         .export _isle_sx, _isle_sy, _isle_dock_x, _isle_dock_y, _isle_biome
         .export _isle_story, _isle_port_x, _isle_port_y, _isle_fx, _isle_fy
         .import isle_rnd, isle_seed        ; (isle_rnd.s: the towns' too)
@@ -54,8 +57,12 @@ G_TOWN       = $0C
 G_CASTLE     = $0E
 G_DUNGEON    = $10
 G_LAIR       = $12
-G_SHOAL      = $14      ; the shallows round the land (shoal, below) ...
-G_NEW        = $16      ; ... while a pass is marking them
+G_SHOAL      = $14      ; the shallows round the land (shoal, below), marked
+                        ; by each pass with a value of its own: G_SHOAL, the
+                        ; clean-up's, or that plus $20 times the passes to go
+                        ; (5 at most), which FINAL reads the same without
+                        ; the top three bits, since no other G_ value has them
+                        ; but PROT
 SHOAL_PASSES = 5
 T_DEEP       = $95      ; the open sea: the overworld set's own code
 PROT         = $40      ; added to the land beside a landing: no obstacle takes it
@@ -89,6 +96,7 @@ _isle_biome:    .res 1
 _isle_story:    .res 1          ; a continent's first place: 0 a town, 1 a dungeon
 home:           .res 1
 base:           .res 2          ; the map: local[], or home's place under the I/O
+basenw:         .res 2          ; base - W - 1: the stamp's (arm)
 rowend:         .res 2          ; the offset of the first row the walker may not use
 centre:         .res 2
 ymask:          .res 1
@@ -120,6 +128,7 @@ code:           .res 1
 len:            .res 1
 nn:             .res 1
 ee:             .res 1
+mark:           .res 1  ; what this pass of the shallows marks with
 b:              .res 18 ; the ring's walkability, at twice its index
 
 .ifdef OW_WORLD                 ; the open world's engines: in OW-DATA
@@ -150,6 +159,12 @@ happart: .byte 0, 24, 12, 12, 10
         .segment "OVWCODE"
 .else
         .segment "MAPCODE"           ; an engine of its own: engine.h
+.endif
+
+.ifdef OW_WORLD
+; The walker's stamp, from the square NW of the middle: the plus (the
+; middle, N, E, S, W) and then the corners.
+stamp:  .byte W+1, 1, W+2, 2*W+1, W, 0, 2, 2*W+2, 2*W
 .endif
 
 rnd = isle_rnd                  ; A = a random byte; clobbers X
@@ -237,18 +252,51 @@ arm:    lda centre
 @pick:  asl
         ora #G_LAND
         sta lay
-@stamp: jsr setp
-        ldx #16                 ; nine squares...
-        lda r
+@stamp: clc                     ; ptr2: the square NW of it
+        lda at
+        adc basenw
+        sta ptr2
+        lda at+1
+        adc basenw+1
+        sta ptr2+1
+.ifdef OW_WORLD
+        ldx #8                  ; nine squares... (a loop: the engine's
+        lda r                   ; slot is full)
         and #$0C
-        bne @cell
-        ldx #8                  ; ...or five
-@cell:  jsr nbr
-        lda lay
+        bne @go
+        ldx #4                  ; ...or five
+@go:    lda lay
+@cell:  ldy stamp,x
         sta (ptr2),y
         dex
-        dex
         bpl @cell
+.else
+        lda lay                 ; the plus...
+        ldy #W+1
+        sta (ptr2),y
+        ldy #1
+        sta (ptr2),y
+        ldy #W+2
+        sta (ptr2),y
+        ldy #2*W+1
+        sta (ptr2),y
+        ldy #W
+        sta (ptr2),y
+        tax
+        lda r                   ; ...and its corners, three times in four
+        and #$0C
+        beq @five
+        txa
+        ldy #0
+        sta (ptr2),y
+        ldy #2
+        sta (ptr2),y
+        ldy #2*W+2
+        sta (ptr2),y
+        ldy #2*W
+        sta (ptr2),y
+@five:
+.endif
         dec inner
         bne @step
         rts
@@ -625,6 +673,13 @@ _isle_begin:
         lda #INNER_HOME & $FF
         sta innerlen
 @mapped:
+        lda base                ; (the stamp's corner)
+        sec
+        sbc #W+1
+        sta basenw
+        lda base+1
+        sbc #0
+        sta basenw+1
         lda base                ; all sea
         sta ptr1
         lda base+1
@@ -784,11 +839,20 @@ _isle_work:
         beq @first
         inx
 @first: stx code
+        asl                     ; its marks: G_SHOAL + $20 * the passes to go
+        asl
+        asl
+        asl
+        asl
+        ora #G_SHOAL
+        sta mark
         jsr scan
         dec count
         bne @pmore
         lda #2                  ; and then the clean-up
         sta code
+        lda #G_SHOAL
+        sta mark
         jsr scan
         lda #6
         sta phase
@@ -804,7 +868,8 @@ _isle_work:
         sta count
         ldy #0
 @fin:   lda (ptr1),y
-        and #$3F                ; without the mark that kept an obstacle off
+        and #$1F                ; without the mark that kept an obstacle off,
+                                ; or the shallows' pass
         tax
         lda final,x
         sta (ptr1),y
@@ -818,12 +883,15 @@ _isle_work:
         rts
 
 ; The shallows (isleref.py's shoal()): one pass over rows 1 to two from the
-; bottom, columns 1-62, making a square of sea G_NEW if one of its eight
-; neighbours is held -- not sea, nor marked by this pass -- (code 0: the
-; first pass, always; 1: a later one, three times in four), or (code 2, the
-; clean-up) if it has them west and east of it or north and south; then the
-; pass's marks are made G_SHOAL. ptr2, ptr1 and at are the rows above, on and
+; bottom, columns 1-62, marking a square of sea with the pass's `mark` if one
+; of its eight neighbours is held -- not sea, nor marked by this pass --
+; (code 0: the first pass, always; 1: a later one, three times in four), or
+; (code 2, the clean-up) if it has them west and east of it or north and
+; south. Each pass marks with a value of its own, so that a pass's marks
+; count as held in the next with nothing to do in between, and FINAL makes
+; them all shallow water. ptr2, ptr1 and at are the rows above, on and
 ; below (the generator thread keeps those, ow_gen.s); tmp the column.
+; Out at sea the eight are mostly all sea, which one OR of them says.
 scan:   lda base
         sta ptr2
         clc
@@ -852,6 +920,21 @@ scan:   lda base
         cmp #2
         beq @clean
         dey
+.ifndef OW_WORLD                ; (the engine's slot is full)
+        lda (ptr2),y            ; all sea about it: nothing held
+        ora (ptr1),y
+        ora (at),y
+        iny
+        ora (ptr2),y
+        ora (at),y
+        iny
+        ora (ptr2),y
+        ora (ptr1),y
+        ora (at),y
+        beq @next
+        dey
+        dey
+.endif
         jsr col3
         bcs @hit
         iny
@@ -866,7 +949,7 @@ scan:   lda base
         and #3
         beq @next
 @set:   ldy tmp
-        lda #G_NEW
+        lda mark
         sta (ptr1),y
 @next:  ldy tmp
         iny
@@ -882,7 +965,7 @@ scan:   lda base
         sta ptr1+1
         dec len
         bne @row
-        jmp promote
+        rts
 @clean: dey
         lda (ptr1),y
         jsr held
@@ -914,31 +997,11 @@ col3:   lda (ptr2),y
 
 ; Carry set if the square A is held: neither sea nor this pass's mark.
 held:   beq @no
-        cmp #G_NEW
+        cmp mark
         beq @no
         sec
         rts
 @no:    clc
-        rts
-
-; This pass's marks, made shallows.
-promote:
-        lda base
-        sta ptr1
-        lda base+1
-        sta ptr1+1
-        ldx pages
-        ldy #0
-@p:     lda (ptr1),y
-        cmp #G_NEW
-        bne @pn
-        lda #G_SHOAL
-        sta (ptr1),y
-@pn:    iny
-        bne @p
-        inc ptr1+1
-        dex
-        bne @p
         rts
 
 ; void isle_build(unsigned char dir): all of it at once. Home is built where
@@ -958,3 +1021,17 @@ _isle_build:
 @hgo:   jsr _isle_work
         bne @hgo
         jmp vault_leave
+
+.ifndef OW_WORLD
+; void isle_places(unsigned char dir): a continent only as far as its
+; places, for where they are (the bootstrap's look at the four, which an
+; engine builds whole when it needs one): not its shallows, nor its tiles,
+; which draw nothing that the places or the landing are made of.
+_isle_places:
+        jsr _isle_begin
+@go:    jsr _isle_work
+        lda phase
+        cmp #5
+        bcc @go
+        rts
+.endif
