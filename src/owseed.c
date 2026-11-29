@@ -68,6 +68,6 @@ int main(void)
         OWB->mode = OWB_NONE;           /* (that world, then owparty) */
         ow_run("openworld");
     }
-    ow_run("owparty");                  /* OWB_NEW, as the bootstrap left */
+    ow_run("owintro");                  /* OWB_NEW, as the bootstrap left */
     return 0;
 }

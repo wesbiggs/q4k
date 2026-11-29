@@ -51,7 +51,7 @@ LDFLAGS  := -t $(TARGET)
 # system headers. Each header also gets an empty rule, so deleting one does
 # not break the build.
 DEPFLAGS  = -Wc --create-full-dep,$(@:.o=.d) -Wc --dep-target,$@
-LDCFG     = cfg/c64-$(if $(filter isletest,$*),flat,$(if $(filter owtown owtalk,$*),$*,$(if $(filter openworld,$*),owboot,$(if $(filter owarena,$*),owarena,tool)))).cfg
+LDCFG     = cfg/c64-$(if $(filter isletest,$*),flat,$(if $(filter owtown owtalk,$*),$*,$(if $(filter openworld,$*),owboot,$(if $(filter owarena,$*),owarena,$(if $(filter owintro,$*),owintro,tool))))).cfg
 
 MAINS    := $(wildcard src/*.c)
 PRGS     := $(patsubst src/%.c,$(DIST)/%.prg,$(MAINS))
@@ -420,7 +420,7 @@ $(DIST)/ow-save.prg: tools/mkowsave.py tools/isleref.py tools/mktowns.py
 # the talk's files (tools/mktalk.py); and the fights (src/lib/ow_fight.c):
 # the module and its fields and sprites, as the arena's disk has them.
 $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
-	    $(DIST)/owparty.prg $(DIST)/owseed.prg \
+	    $(DIST)/owparty.prg $(DIST)/owseed.prg $(DIST)/owintro.prg \
 	    $(BUILD)/music/.stamp $(BUILD)/talk/.stamp $(DIST)/fight.prg $(DIST)/seafight.prg \
 	    $(BUILD)/fight/disk/.stamp $(OWSETS)
 	$(C1541) -format "openworld,01" d81 $@ >/dev/null
@@ -434,6 +434,7 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 	    $$(for p in $(PORTRAITS); do n=$(call NPC_NUM,$$p); \
 	        for s in n p; do printf ' -write %s v.%s%s' $(BUILD)/portraits/$$p-$$s $$n $$s; done; done) \
 	    -write $(DIST)/owparty.prg owparty -write $(DIST)/owseed.prg owseed \
+	    -write $(DIST)/owintro.prg owintro \
 	    -write $(DIST)/fight.prg fight -write $(DIST)/seafight.prg seafight \
 	    $$(for f in $(BUILD)/ow/sets/t.*; do printf ' -write %s %s' $$f $${f##*/}; done) \
 	    $$(for f in $(BUILD)/fight/disk/[fs].*; do printf ' -write %s %s' $$f $${f##*/}; done) \
@@ -460,7 +461,7 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
-    --glob '$(BUILD)/talk/[0-9]*' --uncached owseed \
+    --glob '$(BUILD)/talk/[0-9]*' --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
 OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
     $(DIST)/fight.prg $(DIST)/seafight.prg $(DIST)/owparty.prg $(OWSETS) $(BUILD)/music/.stamp \
@@ -510,6 +511,22 @@ $(BUILD)/ow/talkpic.o: src/ow/talkpic.c include/q4k/town_data.h Makefile
 $(BUILD)/ow/picshow.o: src/ow/picshow.s src/ow/vic2/font.inc assets/vic2/lib/v2i.inc assets/vic2/lib/v2t.inc
 	@mkdir -p $(dir $@)
 	ca65 -t none -I assets/vic2/lib -I src/ow/vic2 -o $@ $<
+
+# The intro (src/owintro.c): the story scrolled up the screen before the
+# party is made, with vic2orious's v2t.inc round src/ow/intro.s (made from
+# vic2orious's scroll demo), -t none as picshow.s is. tools/mkintro.py lays
+# out assets/intro.txt in the game's letters (build/intro/font.inc).
+INTRO_INC := $(BUILD)/intro/intro.inc $(BUILD)/intro/font.inc
+$(INTRO_INC) &: assets/intro.txt tools/mkintro.py tools/mkcvt.py src/lib/font_data.c
+	tools/mkintro.py --out $(BUILD)/intro
+$(BUILD)/ow/intro.o: src/ow/intro.s $(INTRO_INC) assets/vic2/lib/v2t.inc
+	@mkdir -p $(dir $@)
+	ca65 -t none -I assets/vic2/lib -I $(BUILD)/intro -o $@ $<
+$(DIST)/owintro.prg: $(BUILD)/owintro.o $(BUILD)/ow/intro.o $(LIB) cfg/c64-owintro.cfg
+	@mkdir -p $(DIST)
+	$(CL65) $(LDFLAGS) -C cfg/c64-owintro.cfg -m $(BUILD)/owintro.map \
+	    -Wl -Ln,$(BUILD)/owintro.lbl -o $@ $< $(BUILD)/ow/intro.o $(LIB)
+	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
 PORTRAITS := tam princess king
 # A person's NPC_* number, in a recipe's shell: $(call NPC_NUM,ID).

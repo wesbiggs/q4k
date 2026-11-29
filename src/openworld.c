@@ -175,7 +175,7 @@ static unsigned char save_version(void)
 /* The splash's key, which main() reads too: F2 runs owseed before
    owparty. 0 when the bootstrap is run again (BSS), as N or owseed do. */
 static unsigned char key;
-static const char run_names[] = "owparty\0owseed";
+static const char run_names[] = "owintro\0owseed";
 
 static void splash(void)
 {
