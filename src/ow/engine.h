@@ -128,7 +128,12 @@ extern unsigned char phase;     /* the back screen's build: PHASE_BUILT
                                    once it is ready for the next flip */
 #define PHASE_BUILT 0
 #define PHASE_SHIFT 1           /* (not yet shifted from the front) */
-extern unsigned char speed;     /* pixels a frame: 1 or 2 */
+extern unsigned char speed;     /* this step's pixels a frame: 1 or 2 */
+extern unsigned char lag;       /* the overworld's look, at a step's end: */
+#define LAG_BUSY    0x80        /* not done */
+#define LAG_NEW     0x40        /* it has found land never seen */
+#define LAG_WAS_NEW 0x20        /* the one before it did */
+#define LAG_STEPS   0x1F        /* steps since it started */
 extern unsigned char enc_always;    /* tests: 1 every roll a fight, and 1
                                        or 2 a dungeon's monsters even with
                                        OWG_CALM; 3 every roll at sea; 4

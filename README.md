@@ -70,7 +70,7 @@ and you start at Millford's gate.
 | `F1` / `F3` | save / restore (each asks `Y` first) |
 | `?` | keys, and what you are supposed to be doing next |
 | `M` / `SHIFT+M` | the music / the sound effects off and on |
-| `1` / `2` | walk one or two pixels a frame |
+| `1` / `2` | walk one or two pixels a frame (two slows to one on new land while the fog catches up) |
 | `RUN/STOP` | quit to the title (asks `Y` first) |
 
 What is said is said in the two lines under the map, where the party's health

@@ -818,7 +818,19 @@ while walking covers only the quarters ahead (`wf_ahead()` in `w_after()`),
 and standing, all four, from the square the hero stands on: one all round
 that finished after the hero had walked on from where it started counts
 for nothing (at two pixels a frame a look can take a whole walk, and the
-hero stood among clouds a look from there would have cleared). At a step's end only the squares round the hero,
+hero stood among clouds a look from there would have cleared). **Keeping up**: at two pixels a frame the look
+falls behind on new land (about 80% of the squares the monsters' roll
+looks at were still cloud, and `spawn` skips cloud), so on new land a
+step is taken at one pixel a frame while the look is behind: `lag`
+(engine.h's `LAG_` bits, set in `w_arrived()`, `wf_start()` and
+`wf_next()`) says whether the look is still going, whether it or the one
+before found land never seen on the screen's rows, and how many steps
+since it started; the step goes slow if there was new land and the look
+is not done or started three or more steps back (it reaches 12 squares
+out; the next roll is 10 past the hero). `speed` is the step's and `walk`
+the player's choice (`1`/`2`); roam.s and foes.s glide the monsters by
+`speed`, so it changes only as a step starts. Over land already seen the
+walk stays at two. At a step's end only the squares round the hero,
 and only if one is still dark (`wf_step()`: a step must be able to go
 onto them, and **nothing may be added to the frame a step ends in**: a
 few thousand cycles of bookkeeping there cost a missed frame a step), are

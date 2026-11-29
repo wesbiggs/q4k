@@ -544,6 +544,8 @@ static void __fastcall__ wf_start(unsigned char part)
     wf_from(hx | (hy << 8));
     wf_part = part;
     wf_q = wf_dy = 0;
+    lag = (lag >> 1) & LAG_WAS_NEW;     /* (the engine's: LAG_NEW, now the last
+                                           look's, and no steps) */
     wf_wx = wx;
     wf_wy = wy;
 }
@@ -621,6 +623,10 @@ static unsigned char wf_next(void)
     }
     wf_lok = 1;                 /* (wf_line filled when it is wanted) */
     wf_look_row(WF_X);
+    if (wf_lok == 2 && wf_dy < 6) {
+        lag |= LAG_NEW;         /* (the row found land never seen, on the
+                                   screen's rows) */
+    }
     wf_lok = 0;
     if (++wf_dy > WF_Y) {
         wf_dy = 0;
@@ -1379,6 +1385,10 @@ void w_arrived(void)
 
     step_world();
     wf_step();
+    /* Where the look is, for the engine, which takes the next step at a
+       pixel a frame if it is behind on new land (engine.h's LAG_). (A
+       look 32 steps long would carry into LAG_WAS_NEW: a slow step.) */
+    lag = ((lag & ~LAG_BUSY) + 1) | (wf_q < 4 || eq_left ? LAG_BUSY : 0);
     if (tile_at(hx, hy) == T_LAIR && grid[wy >> 6][wx >> 6] == CELL_HOME) {
         /* Maldrath: with Dragonbane, until he is banished. */
         if (quest_stage < Q_VICTORY) {
