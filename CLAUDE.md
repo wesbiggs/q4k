@@ -244,10 +244,12 @@ option). What to know before using it:
   splash's key (quick: a lone warrior outside Millford with every key and
   `OWG_CALM`, so nothing wanders out; `--poke enc_always=N` overrides, see
   `ow_fight.c`/`roam.s` for the values).
-- `--peek SYM[+OFF][:WIDTH]` / `--poke SYM=VALUE` use the ld65 label file;
-  prefer them to debug hooks. **Never `--poke` an engine label in a test
-  that starts in `owtown`**: pokes land on the first stage, over its code.
-  `--poke seed=N` lands after the first land is built.
+- `--peek SYM[+OFF][:WIDTH]` / `--poke SYM=VALUE` use the ld65 label file
+  (either takes `$ADDR` for an address, as `openworld-board` pokes a
+  mountain into the window); prefer them to debug hooks. **Never `--poke`
+  an engine label in a test that starts in `owtown`**: pokes land on the
+  first stage, over its code. `--poke seed=N` lands after the first land
+  is built.
 - Sprites are shown as `@` in the text dump (which is also character 0:
   compare, don't count); `--raw`/`--hex` show plain screen RAM. `--shot`
   draws from memory; `--vicshot` is VICE's own frame, the only way to see
