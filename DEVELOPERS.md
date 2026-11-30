@@ -163,6 +163,19 @@ plus five a level (`potion_price()` in `src/lib/shop.c`): the dozen or so
 needed for the dragon come to about what the best armour costs, so the last
 shopping trip is a decision rather than small change.
 
+The fight's constants (`LONE_HP`, `LONE_ATK`, `ARCHER_EYE`, `WIZ_GUARD`)
+are at the top of `src/fight/fight.c`. Measure again with
+`tools/balance.py` (40 runs a fight, about two minutes each) after touching
+any of them, a monster or the arms. The target is the mixed party of three
+matching the classic game's fight; the extremes (three archers, three
+wizards) and smaller parties are meant to be harder. Last measured, with
+the fanned-out start (`party_start()`) and `ARCHER_EYE` at `5 + level / 2`:
+warrior+archer+wizard drank 2.6, 3.1, 6.5 and 5.0 draughts at the Gaoler,
+the Drowned King, the Warden and Maldrath and won every time (the classic
+game: 2.1, 1.5, 4.9, 4.6); three archers 6.0, 8.8, 7.7, 5.7. Wanderers are
+no threat (ogres the worst: 1.4 draughts for the mixed party). FIGHTBOT
+still uses the older eight-way shots, so its figures are for that.
+
 ## Saved games
 
 F1 in the engine saves the game block (`include/q4k/owgame.h`, 201 bytes) to
