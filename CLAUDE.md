@@ -1407,7 +1407,11 @@ or row it brings within `LOAD` (16) squares, copied out of the vault by
 `sm_vcopy` (or sea), and the edges of the column or row it brings within
 `EDGE_X`/`EDGE_Y` (14, 10; the view needs 11 by 7), in thirds. `jobs()` runs
 them in whatever is left of a frame, by the raster, and learns what each
-kind costs (`job_lines[]`); a full queue (32) runs one on the spot. Leaving
+kind costs (`job_lines[]`). Once 8 are waiting (`JOBS_BEHIND`) the oldest
+runs even if it makes the frame late: the costs only ever rise, and on NTSC
+they outgrow any frame (a column reaches about 246 lines), so without this
+the queue sat 28 deep, seven steps behind, and a voyage drew stale land and
+shallows at the leading edge. A full queue (32) runs one on the spot. Leaving
 for a place finishes the queue first. **Ships**: one, the king's (`SHIPS` is 1; the game block
 and the hand-off keep room for eight: `ship_x/ship_y`),
 moored by the bootstrap beside whichever of home's four ports is nearest

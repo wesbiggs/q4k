@@ -322,6 +322,7 @@ static void fill_window(void)
 #define J_ECOL   2              /* edges down column a, from row b: in */
 #define J_EROW   5              /* thirds; along row a, from column b */
 #define JOBS     32
+#define JOBS_BEHIND 8           /* queued, at most, before one runs late */
 #define EDGE_X   14             /* the edges are kept this far round the */
 #define EDGE_Y   10             /* hero; the view needs 11 by 7 */
 static unsigned char job_kind[JOBS];
@@ -839,10 +840,11 @@ void w_idle(void)
         r = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
         t = r <= 250 ? 250 - r : 250 + n - r;
         k = job_kind[job_head];
-        if (t < job_lines[k]) {
+        if (t < job_lines[k]
+            && (unsigned char)(job_tail - job_head) % JOBS < JOBS_BEHIND) {
             return;
         }
-            job_run();
+        job_run();
         /* What it took, if the interrupt did not come in the middle: the
            most yet is what that kind is given from now on. */
         t = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
