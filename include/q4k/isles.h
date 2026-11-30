@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Quest for the King -- the small islands of the open sea.
 
-   Every cell of the world with no land of its own (the open sea between
-   Keldmarch and the four continents: src/ow/world.c's grid) has three to
+   Every cell of the three by three round Keldmarch with no land of its
+   own (the four corners between Keldmarch's neighbours: src/ow/world.c's
+   grid; the last column and row are open sea only) has three to
    six small islands, each of 1 to 15 squares, and on one of them a town
    or a dungeon. The bootstrap makes them from lore_seed
    (src/lib/ow_isles.c, isles_make()) into a table under the KERNAL, with
@@ -18,7 +19,7 @@
 #ifndef Q4K_ISLES_H
 #define Q4K_ISLES_H
 
-#define ISL_CELLS   24          /* 6 by 4, row by row (world.c's grid) */
+#define ISL_CELLS   16          /* 4 by 4, row by row (world.c's grid) */
 #define ISL_MAX     6
 #define ISL_ENTRY   (4 + 7 * ISL_MAX)   /* a cell's: count, the place's
                                    tile and square (k: 0-3, the top row of
@@ -29,7 +30,7 @@
                                    have that */
 #define ISL_AREA    0xF000      /* under the KERNAL, past the music's */
 #define ISL_TABLE   ISL_AREA
-#define ISL_PARAMS  (ISL_TABLE + ISL_CELLS * ISL_ENTRY)    /* $F450 */
+#define ISL_PARAMS  (ISL_TABLE + ISL_CELLS * ISL_ENTRY)    /* $F2E0 */
 #define ISL_CODE    0xF460      /* isl_draw */
 #define ISL_END     0xF600      /* the land's fog (owgame.h's OWG_WFOG) */
 
@@ -65,7 +66,7 @@
    land the party last left. ISL_GONE: the party has climbed out of the
    sea cave and its mouth fell in behind them: it cannot be gone into
    again, and is drawn as the island's ground. */
-#define ISL_STATE   0xFBE0      /* to $FBF7: free to $FBFF, OWG_FOG is next */
+#define ISL_STATE   0xFBE0      /* to $FBEF: free to $FBFF, OWG_FOG is next */
 #define ISL_LEVEL   0x0F
 #define ISL_GONE    0x80
 

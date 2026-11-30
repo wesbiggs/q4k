@@ -38,15 +38,18 @@ void isl_run(void);             /* the islands in the run just loaded (wfog.s) *
 
 /* --- The world -----------------------------------------------------------
 
-   Six cells across and four down, 64 squares each way, wrapping east to
-   west and north to south: 384 by 256 squares. Keldmarch fills its cell;
+   Four cells across and four down, 64 squares each way, wrapping east to
+   west and north to south: 256 by 256 squares. Keldmarch fills its cell;
    the four continents across the sea (64 by 31) lie across the middle of
-   theirs; the rest is open sea.
+   theirs, in the cells beside it; the four cells between those have the
+   open sea's small islands (q4k/isles.h). The last column and row are
+   deep sea and nothing else, so that what wraps round is 64 squares of
+   open water, as if a border of 32 lay all round the three by three.
 
-        . . N . . .
-        W . K . E .
-        . . S . . .
-        . . . . . .
+        . . N .
+        . W K E
+        . . S .
+        . . . .
 
    Keldmarch is built once, by the bootstrap, and kept in the RAM under the
    I/O area, at $D000, where the game keeps it. Under the KERNAL there is
@@ -56,20 +59,20 @@ void isl_run(void);             /* the islands in the run just loaded (wfog.s) *
    WORLD is a window of 64
    by 64 squares round the hero, which wraps: square (X, Y) of the world is
    at WORLD[(Y & 63) * 64 + (X & 63)]. The engine's coordinates are the
-   world's taken round 128 squares, which 384 and 256 both divide, so a
+   world's taken round 128 squares, which 256 divides, so a
    square has the same coordinates, and the same variant, wherever it is
    seen from. A step east brings in the column 32 squares ahead, over the
    one now 33 behind, and works out the edges a column back: a column or a
    row a step, done in frames with time to spare (the jobs, below). */
 
-#define WORLD_W   384u
+#define WORLD_W   256u
 #define grid world_grid
 #define CELL_HOME 5
-const unsigned char world_grid[4][6] = {   /* (wfog.s reads it too) */
-    { 0, 0, 1, 0, 0, 0 },       /* the continents are d + 1, by compass */
-    { 4, 0, CELL_HOME, 0, 2, 0 },
-    { 0, 0, 3, 0, 0, 0 },
-    { 0, 0, 0, 0, 0, 0 },
+const unsigned char world_grid[4][4] = {   /* (wfog.s reads it too) */
+    { 0, 0, 1, 0 },             /* the continents are d + 1, by compass */
+    { 0, 4, CELL_HOME, 2 },
+    { 0, 0, 3, 0 },
+    { 0, 0, 0, 0 },
 };
 #define ISLE_TOP 16             /* a continent's first row in its cell */
 
@@ -86,24 +89,26 @@ static unsigned char taken, fresh;
 /* --- The continent that is kept ------------------------------------------
 
    One, in the slot under the KERNAL: `kept`. The window reaches LOAD (16)
-   squares from the hero and no two continents are within 65 of each other,
-   so only one is ever in reach, and when another becomes the nearest the
-   one kept is 33 squares away at least. That is when the other's build
-   starts (seek(), after every step), in the frames' spare time
+   squares from the hero and no two continents are within 33 of each other
+   (the nearest two, north and east say, are 34 apart, corner to corner),
+   so only one is ever in reach. When another becomes the nearest, its
+   build starts (seek(), after every step), in the frames' spare time
    (ow_gen.s), and it goes into the slot when it is done. If the window
-   comes to need it sooner -- the continents north and south are only 17
-   squares off Keldmarch's coasts -- need_isle() runs the build to its end
-   there and then, and the world stands still for what is left of it. */
+   comes to need it sooner -- the continents are only 17 squares off
+   Keldmarch's coasts north and south, and fewer east and west, and one
+   that becomes the nearest across the corner between two is in reach at
+   once -- need_isle() runs the build to its end there and then, and the
+   world stands still for what is left of it. */
 
 unsigned char kept = NONE;      /* the continent in the slot (wfog.s too) */
 static unsigned char want;              /* the one being built */
 
 /* The middle of each continent: half its column, and its row. */
-const unsigned char isle_mx[4] = { 80, 144, 80, 16 };
+const unsigned char isle_mx[4] = { 80, 112, 80, 48 };
 const unsigned char isle_my[4] = { 31, 95, 159, 95 };
 
 /* Which continent the hero is nearest, by the squares to its edge, across
-   or down, whichever is more (the world wraps: 192 half columns, and the
+   or down, whichever is more (the world wraps: 128 half columns, and the
    rows as a byte does). */
 unsigned char nearest(void);    /* (wfog.s, for the overlay's room) */
 
@@ -250,11 +255,11 @@ unsigned char * __fastcall__ kept_at(unsigned int x, unsigned char y,
                                      unsigned char down);
 #define run kept_run
 
-/* A column of the world, from one a world's width either side of it:
-   cheaper than %, which is a division. */
+/* A column of the world, from one up to a world's width past it (the
+   world is 256 across, a power of two). */
 static unsigned int wrapx(unsigned int x)
 {
-    return x >= WORLD_W * 2 ? x - WORLD_W * 2 : x >= WORLD_W ? x - WORLD_W : x;
+    return x & (WORLD_W - 1);
 }
 
 /* n squares of the world from (x, y), along the row or down the column,
@@ -1320,7 +1325,7 @@ static const char *place_here(void)
     if (t != T_TOWN && t != T_CASTLE && t != T_DUNGEON) {
         return 0;
     }
-    d = (wy >> 6) * 6 + (wx >> 6);
+    d = (wy >> 6) * 4 + (wx >> 6);
     k = grid[0][d];
     lx = wx & 63;
     ly = wy & 63;

@@ -104,7 +104,7 @@ cfg:
   overworld"), `$F000-$F5FF`, the open sea's
   islands ("The open sea's islands"), `$F600-$FBDF`, what the party
   has seen of the land (`OWG_WFOG`: "What the party sees of the land"),
-  `$FBE0-$FBF7`, where they have been on the islands (`ISL_STATE`, a byte a
+  `$FBE0-$FBEF`, where they have been on the islands (`ISL_STATE`, a byte a
   cell: "The open sea's islands"), and `$FC00-$FEFF`, what they have seen of each level of the dungeon they are
   in (`OWG_FOG`: "What the party sees underground"; out of a dungeon, the
   monsters' other half), `$FF00-$FFBF`, the loading icon's pictures
@@ -199,10 +199,12 @@ party sees of the land"; the whole of `$CE37-$CEFF`, so a new field must move th
 bound first, or find spare bits as the pronouns did (below) -- `OWG_ADDR`, the engines' cfg (`_party` and BSS), `foes.s`'s
 `FOE_A`, `stlow.s`'s base (its offsets are from the start, engine.c checks
 them), `mkowsave.py`, and `tools/test.sh`'s `party+N` peeks if a field
-moves; put a new one last, as the maps were, so that an older save loads
-as the start of it (the bootstrap loads a save at `OWG_ADDR`, not at the
-file's own address, and `save_version()` takes `OWG_MAGIC_V1` and `_V2`
-with no maps) -- and the engines' BSS ends well below it; it is what
+moves; put a new one last, as the maps were (the bootstrap loads a save
+at `OWG_ADDR`, not at the file's own address, and takes only
+`OWG_MAGIC`'s version: an older save is brought up to it off the machine,
+by `tools/owsaveconv.py`, which knows every version before and what
+changed, so a new version is a step there, not code in the bootstrap) --
+and the engines' BSS ends well below it; it is what
 `tools/mkowsave.py` writes too and the engine checks): F1 in an engine writes it, after Y to "Save over the saved game? (scratching the old file first; the border is light blue while the drive works, red
 for a second if it would not, and the text window says which), and
 F3 (after Y to its own question) goes back through the bootstrap with `OWB_LOAD`, which loads it and
@@ -282,7 +284,8 @@ stand). Golden
 walks out. The quick start and the disk's save are at `Q_HEART` with every
 key and stone and the king's ship, so that nothing is shut for the other
 goldens. Golden `openworld-sail` walks from Millford to the ship and sails
-east.
+south-east round the east continent's southern coast, then east toward
+the wrap.
 
 **Fights in the open world** are the multicolour arena's module (below),
 called by `owtown` (`OWB_FIGHT`, `src/lib/ow_fight.c`). The engine rolls
@@ -781,9 +784,9 @@ copy of home's and the kept continent's in the engine's BSS (`wf_ram`,
 fetched by `w_enter()` and `wf_take()` from `settle()`), from which the
 streaming darkens each run it copies in (`wf_dark_run()`, `wfog.s`'s
 `wf_dark`). Not in the game block, but **in the save, after it**: F1
-writes the block and then all 1504 bytes of bits, and the islands' 24
-(`ISL_STATE`, just after them), to `ow-save` (1731 bytes
-now; a 1707-byte save from before the islands' loads with none) with `wfog.s`'s `wf_save()` (in OW-DATA: KERNAL SAVE reads the ROM
+writes the block and then all 1504 bytes of bits, and the islands' 16
+(`ISL_STATE`, just after them), to `ow-save` (1723 bytes
+now) with `wfog.s`'s `wf_save()` (in OW-DATA: KERNAL SAVE reads the ROM
 over `$F600`, so this opens the file with `cbm_open` and sends each byte
 itself, the KERNAL out round each read), and the bootstrap loads a save at
 `$7000` (`load_save()`: at `OWG_ADDR` it would run over the probe page
@@ -1146,7 +1149,8 @@ continent's are `isle_fx/fy`; the bootstrap hands them to the engine in the
 hand-off block.
 
 **The open sea's islands** (`include/q4k/isles.h`). Every cell of the
-world with no land of its own (19 of the 24) has three to six small
+three by three round Keldmarch with no land of its own (the four
+corners: the world's last column and row have none) has three to six small
 islands, of 1 to 15 squares each, and on the first of them a town or a
 dungeon, on its top row, so always beside the sea. Each island stands in a
 block of its own (a cell is 8 by 8 blocks of 8 by 8 squares; only the 6
@@ -1356,8 +1360,8 @@ written to the text screen's top row, and the keyboard's buffer is emptied
 with a poke of `$C6`), 29 in OWLO (`$0430-$07F7`, below the BASIC stub: `stlow.s`), 15 in
 OWTOP (`$5280-$53FF`), 3 in HIGH (222 in OW-REU's; `$5400-$59FF`, where the text window's
 routines, stlow.s's helpers and the engine's words are), 11 in TAIL
-(`$CCC0-$CE36`, L's look: above), 100 beside the
-world's overlay (81 for OW-REU's; which has the land's fog and the way to
+(`$CCC0-$CE36`, L's look: above), 77 beside the
+world's overlay (58 for OW-REU's; which has the land's fog and the way to
 the monsters about: what more it needs goes in `ow-data`, as
 the fog's did, or TAIL, or under the KERNAL as the islands' drawing is), 1490 beside the town's (for its maps to grow into), 1536 beside the dungeon's (since the level as built went to WORLD's last rows), 32 in BSS (25 in OW-REU's; which TAIL could give back), and 94 in COMMON (`$8800-$9FFF`, past `OWCBSS`'s 164 bytes: the cache's scratch and the multiplexer's plans; the text window's font, 768 bytes, is there too). String
 literals go to RODATA, which is COMMON, whatever `#pragma rodata-name`
@@ -1365,16 +1369,27 @@ says: what the engine says is `static const char[]` under the pragma. Which
 part a function belongs in is which file it is in: the core's if more than
 one kind of area uses it.
 
-**The world** is a torus of 6 by 4 cells of 64x64 squares (`grid[]`):
-Keldmarch in the middle of the second row, the four continents (64x31, at
-rows 16-46 of their cells) north, east, south and west of it two cells
-away, the rest open sea; it wraps both ways. Home is built once, by
+**The world** is a torus of 4 by 4 cells of 64x64 squares, 256 by 256
+(`grid[]`): Keldmarch in the third column of the second row, the four
+continents (64x31, at rows 16-46 of their cells) in the cells north,
+east, south and west of it, the open sea's islands in the four corners
+of that three by three, and the last column and row deep sea and nothing
+else, which round the wrap is a border of 32 squares all round
+(`tools/worldmap.py SEED OUT.png` draws it so, to scale). It was 6 by 4,
+the continents two cells off, which was nine-tenths deep sea; Keldmarch,
+north and south kept their squares when it shrank, so the coordinates
+of home are as they were (`128 + x`, `64 + y`); the figures over
+`openworld-sail` in these notes are of its old voyage, due east from the
+port. It wraps both ways. Home is built once, by
 the bootstrap (a few seconds), and kept in the vault at `$D000`. **One
 continent is kept**, at `$E000-$E7BF`, because the rest under the KERNAL is
 the music's, as in the game: the one nearest the hero (`kept`, `seek()`,
 `nearest()` in `engine.c`). The window reaches 16 squares and no two
-continents are within 65 of each other, so only one is ever in reach, and
-when another becomes the nearest the one kept is at least 33 away. The
+continents are within 33 of each other (the nearest pairs, north and
+east say, are 34 apart, corner to corner), so only one is ever in reach;
+but one that becomes the nearest across that corner is in reach at once,
+so its build has no head start and `need_isle()` stands the world still
+for it (crossing between Keldmarch's neighbours; not measured). The
 other is then built by the game's generator into `local[]` (free on the
 overworld) and copied into the slot a row at a time, **as a second thread**
 (`src/lib/ow_gen.s`, the core's half: starting, running and preempting it;
@@ -1399,8 +1414,8 @@ cost NTSC a missed frame every other step. Measured over the 59 steps of
 `openworld-sail`: `late` 0 on PAL and with the REU, 4 on NTSC without (1
 before any of this; 2 with VICE 3.7.1 before the generators went into the
 world's overlay, 1 after). `wx`, `wy` are the hero's world
-square; the engine's coordinates are those mod 128 (384 and 256 are both
-multiples of it, so the wrap is seamless), and `WORLD` is a window indexed
+square; the engine's coordinates are those mod 128 (256 is a multiple
+of it, so the wrap is seamless), and `WORLD` is a window indexed
 `(Y & 63) * 64 + (X & 63)` (`sm_torus` makes `char_at` and the edges wrap
 the same way). **Streaming:** each step queues jobs (`stream()`): the column
 or row it brings within `LOAD` (16) squares, copied out of the vault by
@@ -1920,9 +1935,9 @@ member's are the top two bits of their `known` (`ACT_PRON()`, `PRON_*`:
 0 they/them, he/him, she/her, it), which the six spells leave free, so
 neither the game block nor the fight's grew; `party_make()` clears them, so
 set them after it. The save's version is `OWG_MAGIC` (`0x48` since then,
-`0x49` since the treasure maps): the bootstrap's `save_version()` takes a
-save of the one before (`OWG_MAGIC_V1`) as the same block, everyone
-they/them. A monster's are
+`0x49` since the treasure maps, `0x4A` since the world was 4 by 4); an
+older save is converted by `tools/owsaveconv.py`, which takes one from
+before the pronouns as everyone they/them. A monster's are
 the top two bits of its bestiary `kind` (`MP_*`, battle.h; `(kind >> 6) ^
 3` is a `PRON_*`, so left out is "it"): Maldrath, the Drowned King and the
 Gaoler he, the bog hag she, and the people (cutthroats, bandits, centaurs,

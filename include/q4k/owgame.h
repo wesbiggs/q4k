@@ -24,15 +24,10 @@
 #include <q4k/game.h>
 
 #define OWG_ADDR  0xCE37
-#define OWG_MAGIC 0x49          /* a game is made: the party, the rest; the
-                                   save's version, too */
-#define OWG_MAGIC_V2 0x48       /* a save from before the treasure maps: the
-                                   block without them (193 bytes), which the
-                                   bootstrap takes with none */
-#define OWG_MAGIC_V1 0x47       /* a save from before the party's pronouns
-                                   (actor.h's PRON_*), which the bootstrap
-                                   takes as they/them for everyone, and
-                                   with no treasure maps */
+#define OWG_MAGIC 0x4A          /* a game is made: the party, the rest; the
+                                   save's version, too, which the bootstrap
+                                   takes no other of: tools/owsaveconv.py
+                                   brings an older one up to it */
 #define OWG_SHIPS 8
 #define OWG_FOES  6           /* monsters a dungeon level */
 #define OWG_MAPS  4           /* treasure maps carried */
@@ -101,8 +96,7 @@ typedef struct {
     /* The treasure maps carried (src/lib/ow_tmap.c): each the square of a
        land where something is buried, OWG_TMAP(land, x, y), or 0 for none.
        x and y are the land's own (home's 64 by 64, a continent's 64 by 31),
-       not the world's. Last, so that a save from before them (OWG_MAGIC_V2)
-       loads as the rest of the block. */
+       not the world's. Last, as they came last. */
     unsigned int  tmap[OWG_MAPS];
 } OwGame;
 

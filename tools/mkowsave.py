@@ -28,7 +28,7 @@ import mktiles
 import mktowns
 
 ADDR = 0xCE37           # OWG_ADDR
-MAGIC = 0x49            # OWG_MAGIC
+MAGIC = 0x4A            # OWG_MAGIC
 HOME_X, HOME_Y = 128, 64
 CASTLE = 1              # home's places: Millford, the castle, ...
 ACTOR = 21              # sizeof(Actor), include/q4k/actor.h
