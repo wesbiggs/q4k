@@ -352,6 +352,30 @@ u_ow_seafight() {
     fi
 }
 
+# Back aboard by the diagonal that put the party ashore (w_can_step()). The
+# king's ship is poked into the shallows at 138,93, west of Millford, and a
+# mountain on to 139,93 in the window (WORLD, $B000: row 93 & 63, column 139
+# & 63), so the shore square 139,94 has the mountain at its north corner
+# and sea at its west one. Alaric walks west along the road to 138,92,
+# steps south aboard, steps off south-east to 139,94 (a ship passes a
+# corner of sea), and back north-west: he is aboard at 138,93, boat 1,
+# after 12 steps. Judging that step's corners as the party on foot does
+# left him stranded ashore at 139,94. (The squares are the quick start's
+# world: a change to the generator can move this shore.)
+u_ow_board() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl \
+        --poke ship_x=138 --poke ship_y=93 --poke '$B74B=98' \
+        --keys "aaaaaaaaasxq" --stage 2 \
+        --peek wx:2 --peek wy --peek boat --peek steps:2 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "138 93 1 12 " ]; then
+        result PASS openworld-board
+    else
+        result FAIL openworld-board "x, y, boat, steps: ${got:-?}; not 138 93 1 12"
+    fi
+}
+
 # Spoils: openworld-fight's goblin, with loot_always (OWF_LOOT) so that the
 # win leaves all it can: its arms, a short sword, which Alaric takes up
 # over his dagger, and a treasure map of Keldmarch (the game block's
@@ -550,7 +574,7 @@ run_unit() {
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-quaff|openworld-recolour|openworld-fight|\
         openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-cache|openworld-roads|\
-        openworld-portrait|openworld-seafight|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
+        openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
                 openworld-save) u_ow_save ;;
@@ -565,6 +589,7 @@ run_unit() {
                 openworld-roads) u_ow_roads ;;
                 openworld-portrait) u_ow_portrait ;;
                 openworld-seafight) u_ow_seafight ;;
+                openworld-board) u_ow_board ;;
                 openworld-look) u_ow_look ;;
                 openworld-isle) u_ow_isle ;;
                 openworld-roam) u_ow_roam ;;
@@ -585,7 +610,7 @@ all_units() {
     echo openworld-save checkisle openworld-foes openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper openworld-cache \
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper openworld-cache \
         openworld-roads owarena-arrow-ul checkmap
 }
 

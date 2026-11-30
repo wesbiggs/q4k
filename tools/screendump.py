@@ -223,14 +223,18 @@ def apply_pokes(mon, syms, pokes):
         # "party+1=16" addresses into an array or struct.
         name, _, offset = name.partition("+")
         offset = int(offset, 0) if offset else 0
-        if name not in syms:
+        if name[:1] == "$":     # an address, not a symbol: $B74B
+            base = int(name[1:], 16)
+        elif name not in syms:
             raise SystemExit("screendump: no symbol %r (is it referenced by "
                              "the program?)" % name)
+        else:
+            base = syms[name]
         v = int(value, 0)
         data = bytes([v & 0xFF]) if v < 256 else bytes([v & 0xFF, v >> 8])
-        mon.mem_set(syms[name] + offset, data)
+        mon.mem_set(base + offset, data)
         print("screendump: poked %s+%d=%d at $%04X"
-              % (name, offset, v, syms[name] + offset), file=sys.stderr)
+              % (name, offset, v, base + offset), file=sys.stderr)
 
 
 def peek_at(syms, spec):
@@ -669,9 +673,10 @@ def main():
     ap.add_argument("--cpu-engine", action="store_true",
                     help="with --splash and an REU: the open world runs "
                          "OW-CPU, with the REU for its load cache only")
-    ap.add_argument("--poke", action="append", metavar="SYM=VALUE",
+    ap.add_argument("--poke", action="append", metavar="SYM|$ADDR[+OFF]=VALUE",
                     default=[],
-                    help="set a global by name once the program is running")
+                    help="set a global by name (or a byte by address) once "
+                         "the program is running")
     ap.add_argument("--lbl", metavar="FILE",
                     help="the label file for --poke and --peek, when the "
                          "program that runs is not the one started (the "
