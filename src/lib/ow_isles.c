@@ -14,9 +14,11 @@
 
 extern unsigned char lore_seed;
 
-/* The cells with land (world.c's grid): home in the middle of the second
-   row, the continents two cells off it, a bit a column. */
-static const unsigned char has_land[4] = { 0x04, 0x15, 0x04, 0x00 };
+/* The cells with no islands (world.c's grid), a bit a column: home in
+   the second row's third, the continents beside it, and the last column
+   and row (the first column here: the grid's is the wrap's) the open sea
+   round the three by three. */
+static const unsigned char no_isles[4] = { 0x05, 0x0F, 0x05, 0x0F };
 
 /* The grounds an island is of, and the second one some of its squares
    are: mountains only among the second. */
@@ -56,7 +58,7 @@ void isles_make(void)
 
     for (c = 0; c < ISL_CELLS; ++c) {
         memset(e, 0, sizeof e);
-        if (!(has_land[c / 6] & bit[c % 6])) {
+        if (!(no_isles[c >> 2] & bit[c & 3])) {
             isle_seed = ((unsigned int)lore_seed << 8) + c * 41 + 1;
             rnd();
             rnd();

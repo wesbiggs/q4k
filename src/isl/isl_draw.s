@@ -18,12 +18,12 @@
 
 ISL_TABLE  = $F000
 ISL_ENTRY  = 46
-P_CELL     = $F450
-P_LX       = $F451
-P_LY       = $F452
-P_N        = $F453
-P_DOWN     = $F454
-P_DST      = $F455
+P_CELL     = $F2E0
+P_LX       = $F2E1
+P_LY       = $F2E2
+P_N        = $F2E3
+P_DOWN     = $F2E4
+P_DST      = $F2E5
 ISL_STATE  = $FBE0              ; a byte a cell: bit 7 a sea cave fallen in
 
 T_WATER    = $64
@@ -230,8 +230,8 @@ at:     cmp     #4
         rts
 
 ; The scratch: in the table, in the entry of a cell that has no islands
-; of its own (cell 8, home's), which the bootstrap fills with zeros.
-SCR     = ISL_TABLE + 8 * ISL_ENTRY
+; of its own (cell 6, home's), which the bootstrap fills with zeros.
+SCR     = ISL_TABLE + 6 * ISL_ENTRY
 lx      = SCR + 0
 ly      = SCR + 1
 n       = SCR + 2

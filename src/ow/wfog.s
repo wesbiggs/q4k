@@ -26,7 +26,7 @@
 WORLD   = $B000
 T_ODARK = $94                   ; assets/overworld.txt's code dark
 WF_ROW  = 13                    ; world.c's WF_X + 1
-WORLD_W = 384
+WORLD_W = 256
 
 ; Everything here but wf_draw() is in OW-DATA (COMMON: the file both
 ; engines load, and must be the same in both), off the world's overlay,
@@ -53,7 +53,7 @@ dx:     .byte 0
 sx:     .byte 0                 ; 1 east, $FF west
 sdy:    .byte 0                 ; dy, signed by the quarter
 col:    .byte 0                 ; WORLD's column (& 63 when read)
-ux:     .word 0                 ; the world's column, 0 to 383
+ux:     .word 0                 ; the world's column, 0 to 255
 rowp:   .word 0                 ; WORLD's row
 curp:   .word 0                 ; vis + dy * WF_ROW - WF_ROW - 1
 
@@ -555,7 +555,7 @@ _wf_draw:
         .import _kc, _kx, _ky, _vc_n, _vc_dstep, _sm_guard
         .import vault_enter, vault_leave
 
-ISL_PARAMS = $F450
+ISL_PARAMS = $F2E0
 ISL_CODE   = $F460
 
         .segment "OVWCODE"
@@ -627,22 +627,18 @@ _kept_at:
         iny
         lda     (sp),y
         sta     ka_k            ; (x's high byte, for now)
-        txa                     ; the cell's column: x >> 6 (x < 384)
+        txa                     ; the cell's column: x >> 6 (x < 256)
         asl     a
         rol     ka_k
         asl     a
         rol     ka_k
-        lda     ka_y            ; its row, times 6
+        lda     ka_y            ; its row, times 4
         lsr     a
         lsr     a
         lsr     a
         lsr     a
-        lsr     a
-        and     #$FE            ; row * 2
-        sta     ka_y
-        asl     a               ; row * 4
+        and     #$0C
         clc
-        adc     ka_y
         adc     ka_k
         sta     _kc
         tax
@@ -746,11 +742,11 @@ _nearest:
         bcs     :+
         eor     #$FF
         adc     #1
-:       cmp     #97
+:       cmp     #65
         bcc     :+
         eor     #$FF
         sec
-        adc     #192            ; 192 - dx
+        adc     #128            ; 128 - dx
 :       sec
         sbc     #16             ; past the box, twice over
         bcs     :+
@@ -822,18 +818,13 @@ _wf_byte_:
         lsr     a
         lsr     a
         sta     tmp1
-        lda     _wf_uy          ; ... and uy / 64 down, 6 a row
+        lda     _wf_uy          ; ... and uy / 64 down, 4 a row
         lsr     a
         lsr     a
         lsr     a
         lsr     a
-        lsr     a
-        lsr     a
-        tax
-        asl     a
-        sta     tmp2
-        asl     a
-        adc     tmp2            ; (carry clear) * 6
+        and     #$0C
+        clc
         adc     tmp1
         tay
         lda     _world_grid,y
@@ -936,7 +927,7 @@ _wf_byte_:
 
 OWG_ADDR  = $CE37
 OWG_SIZE  = 201
-WFOG_SIZE = 512 + 4 * 248 + 24 ; and ISL_STATE's ISL_CELLS, which follow
+WFOG_SIZE = 512 + 4 * 248 + 16 ; and ISL_STATE's ISL_CELLS, which follow
 CHKOUT  = $FFC9
 CHROUT  = $FFD2
 CLRCHN  = $FFCC

@@ -507,16 +507,16 @@ u_ow_look() {
     fi
 }
 
-# The open sea's islands (q4k/isles.h): with seed 7, the cell east of
-# home has a town on an island at 205,90 and the one west a sea cave at
-# 85,74 (src/lib/ow_isles.c). A save on each (mkowsave.py --world) on a
-# copy of the disk: F3, and the town's square is in the window as a town
-# ($67 at WORLD + 26 * 64 + 13); + goes in, and it is Thistledown, the
-# island's own (TOWN_PROC + 1 + its cell, 9); and the cave is dungeon
-# NUM_DUNGEONS + 7.
+# The open sea's islands (q4k/isles.h): with seed 7, the cell south-east
+# of home has a town on an island at 210,146 and the one north-east a sea
+# cave at 227,18 (src/lib/ow_isles.c; tools/worldmap.py lists them). A
+# save on each (mkowsave.py --world) on a copy of the disk: F3, and the
+# town's square is in the window as a town ($67 at WORLD + 18 * 64 + 18);
+# + goes in, and it is Stonebridge, the island's own (TOWN_PROC + 1 + its
+# cell, 11); and the cave is dungeon NUM_DUNGEONS + 3.
 u_ow_isle() {
     tmp=$(mktemp -d)
-    for k in t:205,90 d:85,74; do
+    for k in t:210,146 d:227,18; do
         tools/mkowsave.py "$tmp/${k%%:*}.prg" 7 --world "${k#*:}"
         cp dist/openworld.d81 "$tmp/${k%%:*}.d81"
         c1541 -attach "$tmp/${k%%:*}.d81" -delete ow-save \
@@ -524,21 +524,21 @@ u_ow_isle() {
     done
     ow="dist/openworld.prg --fastdisk --splash f3 --lbl build/ow-cpu.lbl"
     t=$(tools/screendump.py $ow --disk "$tmp/t.d81" --keys "+" --settle 30 \
-        --until 'Entering Thistledown' --peek town_index 2>&1 \
+        --until 'Entering Stonebridge' --peek town_index 2>&1 \
         | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p;s/.*\(Entering [A-Za-z ]*\).*/\1/p' \
         | tr '\n' ' ')
     w=$(tools/screendump.py $ow --disk "$tmp/t.d81" --settle 20 \
-        --until-peek '$B68D=103' --peek '$B68D' 2>&1 \
+        --until-peek '$B492=103' --peek '$B492' 2>&1 \
         | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
     d=$(tools/screendump.py $ow --disk "$tmp/d.d81" --keys "+" --settle 30 \
         --until 'Entering a sea cave' --peek dun_index 2>&1 \
         | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
     rm -rf "$tmp"
-    if [ "$t" = "14 Entering Thistledown " ] && [ "$w" = "103 " ] \
-        && [ "$d" = "10 " ]; then
+    if [ "$t" = "16 Entering Stonebridge " ] && [ "$w" = "103 " ] \
+        && [ "$d" = "6 " ]; then
         result PASS openworld-isle
     else
-        result FAIL openworld-isle "town: ${t:-?}; its square: ${w:-?} (103); cave: ${d:-?} (10)"
+        result FAIL openworld-isle "town: ${t:-?}; its square: ${w:-?} (103); cave: ${d:-?} (6)"
     fi
 }
 

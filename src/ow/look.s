@@ -74,7 +74,7 @@ _look_can:
 
 ; The party's figure, the last of the people, if the view is near enough
 ; to show it: the engine's squares repeat every 128 of the world's, and the
-; world is 384 by 256.
+; world is 256 by 256.
 mark:   ldy     lk_n
         lda     _area
         bne     @put

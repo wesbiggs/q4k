@@ -157,18 +157,10 @@ static unsigned char title_text(void)
     return k;
 }
 
-/* A save of this version, or of the two before: the one before the
-   treasure maps (OWG_MAGIC_V2), which is the block without them, and the
-   one before the party's pronouns, the same with them all they/them (0,
-   owgame.h's OWG_MAGIC_V1): made this version, with no maps. (A save is
-   loaded at the block's address, not the file's, which was 8 bytes higher
-   before the maps.) */
+/* A save of this version: older ones are brought up to it on the
+   machine that made them, by tools/owsaveconv.py. */
 static unsigned char save_version(void)
 {
-    if (G->magic == OWG_MAGIC_V1 || G->magic == OWG_MAGIC_V2) {
-        G->magic = OWG_MAGIC;
-        memset(G->tmap, 0, sizeof G->tmap);
-    }
     return G->magic == OWG_MAGIC;
 }
 
@@ -235,8 +227,8 @@ int main(void)
     if (again && OWB->mode == OWB_LOAD) {
         /* F3 in an engine: the saved game's world, if there is one. */
         OWB->mode = OWB_NONE;
-        load_save();            /* none: the game goes on as it was */
-        save_version();
+        load_save();            /* none: the game goes on as it was (and
+                                   one of another version starts anew) */
         lore_seed = G->seed;
         OW->saved = 1;
         disk_resident();

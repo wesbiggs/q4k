@@ -1,14 +1,14 @@
     +----------------------------------------+
-  0 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  1 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  2 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  3 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  4 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  5 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  6 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  7 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  8 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
-  9 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
+  0 |qrqruvuvqruvuvqrqr&wwwwwwwwwwwwwwwwwwwww|
+  1 |stopststopopopop,~%wwwwwwwwwwwwwwwwwwwww|
+  2 |uvqruvuvqrqrqrqr&wwwwwwwwwwwwwwwwwwwwwww|
+  3 |stst,~~~~~~~~~~~%wwwwwwwwwwwwwwwwwwwwwww|
+  4 |uvuv&wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
+  5 |stst&wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
+  6 |uvuv&wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
+  7 |,~~~%wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
+  8 |&wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
+  9 |%wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
  10 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
  11 |wwwwwwwwwwwwwwwwwwww@wwwwwwwwwwwwwwwwwww|
  12 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
