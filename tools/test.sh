@@ -475,7 +475,8 @@ u_ow_keeper() {
 
 # The Gaoler's talk itself (assets/talk.txt's [npc gaoler]), on the text
 # screen, as openworld-keeper's walk has it: his answer to topic 1, and the
-# hint that RUN/STOP goes on to the fight. And once met (OWG_MET(0) poked
+# hint that RUN/STOP goes on to the fight. His topic 6 ends the talk itself
+# (`ends`): a key after it, and the fight. And once met (OWG_MET(0) poked
 # into the game block's quiet with OWG_CALM: 20), no talk: the fight at once.
 u_ow_keeper_talk() {
     out=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
@@ -488,11 +489,17 @@ u_ow_keeper_talk() {
         --keys "${ow_enter}${ow_down}${ow_bump}$(printf 'j%.0s' $(seq 20))" \
         --stage 3 --peek '$02ED:3' \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p')
+    ended=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke still=1 --poke items=55 \
+        --keys "${ow_enter}${ow_down}${ow_bump}$(printf 'j%.0s' $(seq 20))6 " \
+        --stage 3 --peek '$02ED:3' --peek party+138 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
     if echo "$out" | grep -q 'The Gaoler' && echo "$out" | grep -q 'not one word of' \
-        && echo "$out" | grep -q 'RUN/STOP fights' && [ "$again" = 65545 ]; then
+        && echo "$out" | grep -q 'RUN/STOP fights' && [ "$again" = 65545 ] \
+        && [ "$ended" = "65545 20 " ]; then
         result PASS openworld-keeper-talk
     else
-        result FAIL openworld-keeper-talk "no talk screen with his answer and the hint, or met again talks (hand-off ${again:-?})"
+        result FAIL openworld-keeper-talk "no talk screen with his answer and the hint, met again talks (hand-off ${again:-?}), or his last topic does not end it (${ended:-?})"
     fi
 }
 

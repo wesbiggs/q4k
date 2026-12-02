@@ -35,6 +35,7 @@
 /* An entry in a file: flags, the stages as lo << 4 | hi, a topic's label,
    the text. tools/mktalk.py says more. */
 #define T_TOPIC  0x01
+#define T_ENDS   0x40   /* the talk is over once it is said */
 #define T_GIVE   0x80
 #define T_END    0xFF
 
@@ -201,6 +202,15 @@ unsigned char dialog_talk(unsigned char npc, const char *name,
             str_asc(str_lit(seg, "> "), (char *)e + 2);
             ts_ask(seg);
             say(e);
+            if (*e & T_ENDS) {
+                /* Theirs to end, not the player's: a key to read it by. */
+                ts_topic(TS_ALL, 0);
+                str_lit(seg, "Press a key");
+                ts_topic(0, seg);
+                ts_key();
+                ts_close();
+                return DIALOG_OK;
+            }
         }
     }
 }
