@@ -32,7 +32,10 @@ unsigned char ts_key(void);
 /* The talk is over: the machine back as ts_open() found it. */
 void ts_close(void);
 
-/* The text screen's, which the ts_* above are in the game. */
+/* The text screen's, which the ts_* above are in the game. tsc_open()
+   shows tsc_hint under the topics if it is set, or else how to ask and
+   leave (owtown's meet() says RUN/STOP fights). */
+extern const char *tsc_hint;
 void tsc_open(const char *name);
 void tsc_ask(const char *ascii);
 void tsc_say(const char *ascii, unsigned char color, unsigned char wrap);

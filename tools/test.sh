@@ -451,20 +451,48 @@ u_ow_foes() {
 # The keeper: down the Hollow Crown to the Gaoler, who stands on the
 # bottom level while the party has no Emberstone (the quick start has
 # every stone, so items=55 takes it away), and walk into him: the fight
-# is asked for (OWB: OWB_FIGHT, the dungeon, OWF_KEEPER). The keys come
-# from the levels' maps (dungeon_build() and the quick start's seed).
+# is asked for (OWB: OWB_FIGHT, the dungeon, OWF_KEEPER). The first time,
+# owtown has him talk first (meet()): topic 1, then RUN/STOP, and the fight
+# module is up (its stage 3) with the party now having met him (the game
+# block's quiet, party+138: OWG_CALM | OWG_MET(0), 20). The j's are padding
+# while owtown loads, which empties the keyboard's queue as it starts. The
+# keys come from the levels' maps (dungeon_build() and the quick start's
+# seed).
+ow_down=aaaaaaaaaaaaaaaaaaaazssssssssss+aaaaaaaaaaaaaaaaaaaaaaaazssssssss+
+ow_bump=dddddddewwwweeweddddddddddddddddxxxdddddewwwwwww
 u_ow_keeper() {
-    ow_down=aaaaaaaaaaaaaaaaaaaazssssssssss+aaaaaaaaaaaaaaaaaaaaaaaazssssssss+
-    ow_bump=dddddddewwwweeweddddddddddddddddxxxdddddewwwwwww
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke still=1 --poke items=55 \
+        --keys "${ow_enter}${ow_down}${ow_bump}$(printf 'j%.0s' $(seq 20))1\x03" \
+        --stage 3 --peek '$02ED:3' --peek party+138 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "65545 20 " ]; then     # $010009
+        result PASS openworld-keeper
+    else
+        result FAIL openworld-keeper "hand-off, quiet: ${got:-?}; not 65545 20 (\$010009, met)"
+    fi
+}
+
+# The Gaoler's talk itself (assets/talk.txt's [npc gaoler]), on the text
+# screen, as openworld-keeper's walk has it: his answer to topic 1, and the
+# hint that RUN/STOP goes on to the fight. And once met (OWG_MET(0) poked
+# into the game block's quiet with OWG_CALM: 20), no talk: the fight at once.
+u_ow_keeper_talk() {
+    out=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke still=1 --poke items=55 \
+        --keys "${ow_enter}${ow_down}${ow_bump}$(printf 'j%.0s' $(seq 20))1" \
+        --settle 60 --until 'not one word of' --until 'RUN/STOP fights' 2>&1)
+    again=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke still=1 --poke items=55 \
+        --poke party+138=20 \
         --keys "${ow_enter}${ow_down}${ow_bump}$(printf 'j%.0s' $(seq 20))" \
         --stage 3 --peek '$02ED:3' \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p')
-    if [ "$got" = 65545 ]; then     # $010009
-        result PASS openworld-keeper
+    if echo "$out" | grep -q 'The Gaoler' && echo "$out" | grep -q 'not one word of' \
+        && echo "$out" | grep -q 'RUN/STOP fights' && [ "$again" = 65545 ]; then
+        result PASS openworld-keeper-talk
     else
-        result FAIL openworld-keeper "hand-off ${got:-?}, not 65545: \$010009"
+        result FAIL openworld-keeper-talk "no talk screen with his answer and the hint, or met again talks (hand-off ${again:-?})"
     fi
 }
 
@@ -573,7 +601,7 @@ run_unit() {
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-quaff|openworld-recolour|openworld-fight|\
-        openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-cache|openworld-roads|\
+        openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -585,6 +613,7 @@ run_unit() {
                 openworld-dig) u_ow_dig ;;
                 openworld-foes) u_ow_foes ;;
                 openworld-keeper) u_ow_keeper ;;
+                openworld-keeper-talk) u_ow_keeper_talk ;;
                 openworld-cache) u_ow_cache ;;
                 openworld-roads) u_ow_roads ;;
                 openworld-portrait) u_ow_portrait ;;
@@ -610,7 +639,7 @@ all_units() {
     echo openworld-save checkisle openworld-foes openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper openworld-cache \
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-cache \
         openworld-roads owarena-arrow-ul checkmap
 }
 

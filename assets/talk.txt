@@ -246,3 +246,78 @@ topic 9-10  | Charcoal    | My stacks burn true again. Whatever was soaking
               them has stopped. I do not ask why.
 topic *     | Ashcombe    | Timber and charcoal, and forest on every side. We
               keep to ourselves. The forest keeps to itself. Mostly.
+
+# The keepers and Maldrath: what each says the first time the party meets
+# them, before the fight (owtown.c's meet()), which RUN/STOP goes on to.
+# Their files come after the inns' (tools/mktalk.py's FOES), and nothing
+# they say gives anything.
+
+[npc gaoler]  The Gaoler, the Hollow Crown
+greet *     | Down here? Nobody comes down here. Twenty years I kept the
+              king's cells, and nobody came down there either.
+topic *     | Who you are | I was the king's gaoler. Keys, chains and the dark
+              under Castle Matheson. Twenty years, and not one word of thanks
+              from upstairs.
+topic *     | The dungeon | Too long underground does things to a man. One
+              night I made the cells quiet. Every prisoner, every guard. Then
+              I ran.
+topic *     | Hollow Crown | The deepest hole in Keldmarch, and nobody in it to
+              give me orders. I keep it now. I was always good at keeping
+              things.
+topic *     | The king    | So Matheson sends you down to me. Of course he does.
+              He never once came down the stairs himself.
+topic *     | Emberstone  | It is warm. Nothing in that castle was ever warm.
+              You will have to take it off me.
+
+[npc drowned]  The Drowned King, the Drowned Stair
+greet *     | Who walks on my stair? Not my son. My son would never come. He
+              would not even send a ship.
+topic *     | Who you are | Ask Matheson about his father: the king who sailed
+              for the isles, and was wrecked within sight of this stair.
+topic *     | The wreck   | I clung to the rocks and watched for sails. A boat
+              took word home. My son said the crown could spare no more ships.
+              Then the tide came in.
+topic *     | The curse   | I drowned angry, and the sea keeps the angry ones.
+              It gave me back these bones and this crown, and twice a day it
+              lets me walk.
+topic *     | The lights  | The lights at low water are mine. I light them every
+              tide, for the ships. None has ever come.
+topic *     | Silver Tear | Cold as the night I drowned. The sea gave it to me,
+              and I have given nothing back since.
+topic *     | Your son    | One ship left to the crown, they say. So he could
+              spare one after all, for you.
+
+[npc warden]  The Pit Warden, Blackpit
+greet *     | Quiet, now. You will upset them. Every one of my pets down here
+              has seen what the king's men do to a beast.
+topic *     | Who you are | The warden of Blackpit. When the king's armies came
+              through the forests killing everything with teeth, I opened the
+              pit to whatever ran.
+topic *     | Your pets   | Wolves, ogres, wraiths, a drake or two. The armies
+              called them monsters and cut them down. Down here nobody does.
+              They are mine, and I am theirs.
+topic *     | The armies  | Two went against the dragon and never came back.
+              Before that they came through these woods, and nothing with four
+              legs was left alive behind them.
+topic *     | The heart   | The Dragon's Heart keeps the pit warm through the
+              winter. My pets sleep round it. You would take it, and leave them
+              the cold.
+topic *     | Ashcombe    | Mother Ash keeps her fires a mile off and her door
+              shut. Wise. My pets do not like smoke, and they do not like
+              strangers.
+
+[npc maldrath]  Maldrath, his lair
+greet *     | The gaoler, the drowned one, the warden: all three put down, and
+              now you climb up to me. You will find I do not go down so
+              easily.
+topic *     | Who you are | Ask your kings. They used to know. They sang of me,
+              and then they stopped, and forgot. Forgetting was their mistake.
+              Coming back is my right.
+topic *     | The keepers | The only ones in Keldmarch with the sense to hate
+              its kings. My allies. You killed them for three pretty stones.
+topic *     | The armies  | Two armies. Men are quick to make and quicker to
+              burn. I spared none of them, and I will spare none of you.
+topic *     | Dragonbane  | A knife glued back together out of three pebbles.
+              Hold it however you like. It means nothing to me. Nothing.
+topic *     | The birds   | The birds went quiet when I came. Birds remember.
+              Kings do not.

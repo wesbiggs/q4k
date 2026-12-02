@@ -454,6 +454,9 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 # its line in the table): --uncached makes sure no file takes it for theirs.
 # Nor are the overworld's roaming monsters' two halves (%O.rl, %O.rh), for
 # the same reason: the .rh is loaded once a game, the .rl after a dungeon.
+# Nor are the talks of the keepers and Maldrath (talk/12 to talk/15,
+# TALK_FOES in q4k/dialog.h), each loaded once a game at most, which keeps
+# every other file in a 256K REU.
 OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/ow-icon.prg=ow-icon \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
@@ -461,7 +464,8 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
-    --glob '$(BUILD)/talk/[0-9]*' --uncached owseed --uncached owintro \
+    --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
+    $(foreach t,12 13 14 15,--uncached $(t)) --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
 OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
     $(DIST)/fight.prg $(DIST)/seafight.prg $(DIST)/owparty.prg $(OWSETS) $(BUILD)/music/.stamp \
