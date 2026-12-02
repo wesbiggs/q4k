@@ -8,14 +8,15 @@
 #
 #   [npc ID]  Name, for the reader only (ID is towns.txt's)
 #   greet STAGES [give] | what they say when you walk up
-#   topic STAGES [give] | Menu label | what they say when you ask
+#   topic STAGES [give] [ends] | Menu label | what they say when you ask
 #
 # STAGES is the quest stage (Q_* in include/q4k/game.h, 0-10): one, a range
 # like 2-8, or * for all of them. A greeting is picked at random from those
 # that fit the stage, and every stage needs at least one. At most nine topics
 # may fit any one stage; Leave is always 0. `give` hands over whatever the
 # conversation has earned (quest_after_talk() in src/q4k.c) when the line is
-# said, and nothing else does. A line that starts with white space carries on
+# said, and nothing else does. `ends` ends the talk once the line is said and
+# a key pressed, without the player choosing to leave. A line that starts with white space carries on
 # the one before it. Plain ASCII only, and keep a line under about 200
 # characters: the transcript holds twelve rows. Give no directions -- the
 # land is made fresh every game.
@@ -250,7 +251,8 @@ topic *     | Ashcombe    | Timber and charcoal, and forest on every side. We
 # The keepers and Maldrath: what each says the first time the party meets
 # them, before the fight (owtown.c's meet()), which RUN/STOP goes on to.
 # Their files come after the inns' (tools/mktalk.py's FOES), and nothing
-# they say gives anything.
+# they say gives anything. Each has one topic that ends the talk, and the
+# fight starts.
 
 [npc gaoler]  The Gaoler, the Hollow Crown
 greet *     | Down here? Nobody comes down here. Twenty years I kept the
@@ -268,6 +270,8 @@ topic *     | The king    | So Matheson sends you down to me. Of course he does.
               He never once came down the stairs himself.
 topic *     | Emberstone  | It is warm. Nothing in that castle was ever warm.
               You will have to take it off me.
+topic * ends | Let us pass | Pass? Nobody passes. Nobody leaves. You are
+              making noise, and I made this place quiet. I can do it again.
 
 [npc drowned]  The Drowned King, the Drowned Stair
 greet *     | Who walks on my stair? Not my son. My son would never come. He
@@ -286,6 +290,8 @@ topic *     | Silver Tear | Cold as the night I drowned. The sea gave it to me,
               and I have given nothing back since.
 topic *     | Your son    | One ship left to the crown, they say. So he could
               spare one after all, for you.
+topic * ends | Rest now    | Rest? The sea does not let me rest. Come down to
+              the water with me, and see how you like it.
 
 [npc warden]  The Pit Warden, Blackpit
 greet *     | Quiet, now. You will upset them. Every one of my pets down here
@@ -305,6 +311,8 @@ topic *     | The heart   | The Dragon's Heart keeps the pit warm through the
 topic *     | Ashcombe    | Mother Ash keeps her fires a mile off and her door
               shut. Wise. My pets do not like smoke, and they do not like
               strangers.
+topic * ends | Call them off | Off? They have not eaten since the armies came.
+              Wake up, my pets. Somebody has come to play.
 
 [npc maldrath]  Maldrath, his lair
 greet *     | The gaoler, the drowned one, the warden: all three put down, and
@@ -321,3 +329,5 @@ topic *     | Dragonbane  | A knife glued back together out of three pebbles.
               Hold it however you like. It means nothing to me. Nothing.
 topic *     | The birds   | The birds went quiet when I came. Birds remember.
               Kings do not.
+topic * ends | Surrender   | To you? Enough talk. I have waited a hundred
+              years to be remembered. Burn, and remember me.

@@ -13,7 +13,8 @@ they give nothing). The Makefile puts them on the open world's d81 under
 those names, and src/lib/talk.c loads one into the talk's buffer
 (src/lib/talkbuf.s) when it is needed. Each is a PRG whose load address is ignored, then entries of
 
-    flags            0 a greeting or a rumour, 1 a topic; | 0x80: give
+    flags            0 a greeting or a rumour, 1 a topic; | 0x80: give,
+                     | 0x40: ends (the talk is over once it is said)
     lo << 4 | hi     the quest stages it fits, inclusive
     label, NUL       topics only
     text, NUL        ASCII
@@ -42,7 +43,7 @@ MAX_LABEL = 16       # two columns of 20: digit, space, label, gap
 MAX_TEXT = 200       # about six rows of the transcript's twelve
 PROC_INN = "wayside" # every inn town_gen makes; inn.c's proc_inn_id
 
-GREET, TOPIC, GIVE, END = 0x00, 0x01, 0x80, 0xFF
+GREET, TOPIC, ENDS, GIVE, END = 0x00, 0x01, 0x40, 0x80, 0xFF
 
 
 def die(where, msg):
@@ -129,14 +130,19 @@ def parse_talk(path=TALK):
         fields = [f.strip() for f in line.split("|")]
         head = fields[0].split()
         kind = head[0] if head else ""
-        if kind not in ("greet", "topic") or len(head) not in (2, 3) \
-                or (len(head) == 3 and head[2] != "give"):
-            die(where, "expected greet|topic STAGES [give] | ...")
+        marks = head[2:]
+        if kind not in ("greet", "topic") or len(head) < 2 \
+                or len(set(marks)) != len(marks) \
+                or any(m not in ("give", "ends") for m in marks):
+            die(where, "expected greet|topic STAGES [give] [ends] | ...")
+        if kind != "topic" and "ends" in marks:
+            die(where, "only a topic ends a talk")
         want = 3 if kind == "topic" else 2
         if len(fields) != want:
             die(where, "%s takes %d fields" % (kind, want))
         lo, hi = stages(head[1], where)
-        flags = (TOPIC if kind == "topic" else GREET) | (GIVE if len(head) == 3 else 0)
+        flags = (TOPIC if kind == "topic" else GREET) \
+            | (GIVE if "give" in marks else 0) | (ENDS if "ends" in marks else 0)
         label = fields[1] if kind == "topic" else None
         last = [flags, lo, hi, label, fields[-1], where]
         npcs[cur].append(last)
