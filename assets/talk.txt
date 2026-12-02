@@ -294,17 +294,17 @@ topic * ends | Rest now    | Rest? The sea does not let me rest. Come down to
               the water with me, and see how you like it.
 
 [npc warden]  The Pit Warden, Blackpit
-greet *     | Quiet, now. You will upset them. Every one of my pets down here
-              has seen what the king's men do to a beast.
-topic *     | Who you are | The warden of Blackpit. When the king's armies came
-              through the forests killing everything with teeth, I opened the
-              pit to whatever ran.
-topic *     | Your pets   | Wolves, ogres, wraiths, a drake or two. The armies
-              called them monsters and cut them down. Down here nobody does.
-              They are mine, and I am theirs.
-topic *     | The armies  | Two went against the dragon and never came back.
-              Before that they came through these woods, and nothing with four
-              legs was left alive behind them.
+greet *     | Quiet, now. You will upset them. Every one of my pets has seen
+              what people do to a thing that frightens them. So have I.
+topic *     | What you are | Half of me was born in a village. The other half
+              frightened it. They came with torches, and I ran into the dark,
+              and the dark let me stay.
+topic *     | Your pets   | Wolves, ogres, wraiths, a drake or two. Up there
+              they are monsters, and so am I. Down here nobody says so. They
+              are mine, and I am theirs.
+topic *     | The armies  | When the king's armies came through these woods,
+              killing everything with teeth, I opened the pit to whatever ran.
+              They are still afraid of the light.
 topic *     | The heart   | The Dragon's Heart keeps the pit warm through the
               winter. My pets sleep round it. You would take it, and leave them
               the cold.
