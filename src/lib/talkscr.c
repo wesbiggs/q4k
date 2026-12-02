@@ -25,6 +25,8 @@
 #define COL_W    20
 #define HINT_Y   23
 
+const char *tsc_hint;
+
 void tsc_open(const char *name)
 {
     sprite_hide();
@@ -35,7 +37,11 @@ void tsc_open(const char *name)
     chlinexy(0, 1, SCR_W);
     chlinexy(0, MENU_Y - 1, SCR_W);
     textcolor(COLOR_GRAY2);
-    cputsxy(0, HINT_Y, "Number to ask, RUN/STOP leaves");
+    name = tsc_hint;
+    if (!name) {
+        name = "Number to ask, RUN/STOP leaves";
+    }
+    cputsxy(0, HINT_Y, name);
     panel_begin(TR_Y, TR_H);
 }
 

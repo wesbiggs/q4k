@@ -1202,7 +1202,7 @@ void owg_where(void)
         G->x  = hx - BIAS;
         G->y  = hy - BIAS;
     }
-    G->quiet = (G->quiet & (OWG_CALM | OWG_HIDE)) | !music
+    G->quiet = (G->quiet & ~3) | !music
              | (sfx_on() ? 0 : 2);
 }
 

@@ -23,6 +23,11 @@
 #define GRANT_FORGE  5   /* Garrett's reforged Dragonbane */
 #define GRANT_OPEN   0xFF
 
+/* The talks of those met only before a fight (owtown.c's meet()): the
+   keepers' files are this plus the dungeon's index, and Maldrath's after
+   them, past the people's and the inns' (tools/mktalk.py checks it). */
+#define TALK_FOES       12
+
 /* Talk to NPC number `npc` (NPC_* in town_data.h), headed `name`, until the
    player leaves (RUN/STOP) or the NPC ends it.
 

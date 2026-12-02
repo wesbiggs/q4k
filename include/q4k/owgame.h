@@ -44,6 +44,11 @@
                                    quick start and the disk's save) */
 #define OWG_HIDE     8          /* quiet: SPACE hid the party's status
                                    under the map (src/ow/stlow.s) */
+/* And above them, not quiet but the byte's spare bits: whether the party
+   has met keeper i (0-2, the dungeon's index) or Maldrath (NUM_DUNGEONS),
+   who talk the first time (owtown.c's meet()) and fight every time.
+   Every program that writes quiet keeps them. */
+#define OWG_MET(i)   (0x10 << (i))
 
 typedef struct {
     Actor         party[MAX_PARTY];     /* first: the engines' cfg names it */
@@ -66,7 +71,8 @@ typedef struct {
     unsigned int  ship_x[OWG_SHIPS];    /* they were left; 0: moored */
     unsigned char ship_y[OWG_SHIPS];
     unsigned char quiet;                /* bit 0 music off, bit 1 effects,
-                                           OWG_CALM nothing wanders out */
+                                           OWG_CALM nothing wanders out,
+                                           OWG_HIDE, OWG_MET */
     unsigned char tunic[MAX_PARTY];     /* each member's colours: their
                                            clothes' in the low four bits
                                            (OWG_DRESS) and their skin's in

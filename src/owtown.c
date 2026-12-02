@@ -18,7 +18,9 @@
  *   OWB_HELP            ?: the open world's keys, and what to do next
  *   OWB_FIGHT           a fight (src/lib/ow_fight.c, with the multicolour
  *                       fight module, which loads over this program's code
- *                       above $4000: what runs after it is below)
+ *                       above $4000: what runs after it is below); a
+ *                       keeper's or Maldrath's has a talk first, the
+ *                       first time (meet())
  *   OWB_SPOILS          what a fight won left behind, arms or a treasure
  *                       map (src/lib/ow_tmap.c): this program again, loaded
  *                       by itself after the fight (ow_back()), since the
@@ -44,6 +46,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <q4k/battle.h>
 #include <q4k/charset.h>
 #include <q4k/dialog.h>
 #include <q4k/engine.h>
@@ -58,6 +61,7 @@
 #include <q4k/owtmap.h>
 #include <q4k/help.h>
 #include <q4k/shop.h>
+#include <q4k/talkscr.h>
 #include <q4k/text.h>
 #include <q4k/tiles.h>
 #include <q4k/town_data.h>
@@ -228,6 +232,53 @@ static void help(void)
     cgetc();
 }
 
+/* --- Before a keeper's fight, or Maldrath's ----------------------------------
+
+   The first time the party meets one of them, a talk first (talk.c, on the
+   text screen: assets/talk.txt's [npc gaoler] and the rest, the files from
+   TALK_FOES on), and then the fight all the same, which RUN/STOP goes on
+   to. Once only, lost or won: the game block's OWG_MET bits, which a save
+   keeps. Up in HIGH with the talk's code, which the fight module goes over
+   once it is done. */
+#pragma code-name (push, "HICODE")
+#pragma rodata-name (push, "HIDATA")
+
+static const char s_fights[] = "Number to ask, RUN/STOP fights";
+
+/* Their talks give nothing (tools/mktalk.py), so no gift.c here. */
+static const char *no_gift(unsigned char granted)
+{
+    (void)granted;
+    return 0;
+}
+
+static void meet(unsigned char kind, unsigned char arg)
+{
+    const Monster *m;
+
+    kind &= ~OWF_LOOT;
+    if (kind == OWF_DRAGON) {
+        arg = NUM_DUNGEONS;
+        m = &maldrath;
+    } else if (kind == OWF_KEEPER) {
+        m = &keepers[arg];
+    } else {
+        return;
+    }
+    kind = OWG_MET(arg);
+    if (G->quiet & kind) {
+        return;
+    }
+    G->quiet |= kind;
+    owt_music_on();             /* the engine's, carried on */
+    tsc_hint = s_fights;
+    dialog_talk(TALK_FOES + arg, m->name, no_gift);
+    owt_music_off();            /* paused again, for the fight to carry on */
+}
+
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+
 int main(void)
 {
     unsigned char mode = OWB->mode, stage;
@@ -276,6 +327,7 @@ int main(void)
         inn_open(OWB->arg);
         break;
     case OWB_FIGHT:             /* the fight module, over HIGH */
+        meet(OWB->arg, OWB->npc);
         ow_fight(OWB->arg, OWB->npc);
         break;
     case OWB_PARTY:             /* who they are and what they carry */

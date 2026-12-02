@@ -4,10 +4,13 @@
 
     tools/mktalk.py OUTDIR ROOM
 
-writes OUTDIR/0 .. OUTDIR/8, one per NPC (NPC_* in town_data.h), and
+writes OUTDIR/0 .. OUTDIR/8, one per NPC (NPC_* in town_data.h),
 OUTDIR/9 .. OUTDIR/11, the rumours of each inn (inn_ids[] in town_data.c, then
-every inn the town generator makes). The Makefile puts them on the open
-world's d81 under those names, and src/lib/talk.c loads one into the talk's buffer
+every inn the town generator makes), and from TALK_FOES (q4k/dialog.h) on,
+what the keepers and Maldrath say the first time the party meets them
+(FOES, in the order of the dungeons and then Maldrath: owtown.c's meet();
+they give nothing). The Makefile puts them on the open world's d81 under
+those names, and src/lib/talk.c loads one into the talk's buffer
 (src/lib/talkbuf.s) when it is needed. Each is a PRG whose load address is ignored, then entries of
 
     flags            0 a greeting or a rumour, 1 a topic; | 0x80: give
@@ -29,6 +32,8 @@ TALK = "assets/talk.txt"
 HINTS = "assets/hints.json"
 TOWN_H = "include/q4k/town_data.h"
 TOWN_C = "src/lib/town_data.c"
+DIALOG_H = "include/q4k/dialog.h"
+FOES = ["gaoler", "drowned", "warden", "maldrath"]
 
 LAST_STAGE = 10      # Q_REWARDED
 HOST_LAST = 9        # the host is sent 9 for 10, so its 9 means 9-10 here
@@ -196,12 +201,24 @@ def main():
     npcs = parse_talk()
     nums = npc_numbers()
     count = len(nums)
-    if sorted(npcs) != sorted(nums):
+    people = sorted(n for n in npcs if n not in FOES)
+    if people != sorted(nums):
         die(TALK, "has npcs %s, the towns have %s"
-            % (", ".join(sorted(npcs)), ", ".join(sorted(nums))))
-    files = {nums[n]: (npcs[n], n, False) for n in npcs}
-    for i, hints in parse_hints().items():
+            % (", ".join(people), ", ".join(sorted(nums))))
+    files = {nums[n]: (npcs[n], n, False) for n in people}
+    inns = parse_hints()
+    for i, hints in inns.items():
         files[count + i] = (hints, "inn %d" % i, True)
+    first = count + len(inns)
+    m = re.search(r"#define\s+TALK_FOES\s+(\d+)", open(DIALOG_H).read())
+    if not m or int(m.group(1)) != first:
+        die(DIALOG_H, "TALK_FOES should be %d, after the inns" % first)
+    for i, n in enumerate(FOES):
+        if n not in npcs:
+            die(TALK, "has no [npc %s]" % n)
+        if any(e[0] & GIVE for e in npcs[n]):
+            die(n, "gives, but a fight follows its talk (owtown.c's no_gift)")
+        files[first + i] = (npcs[n], n, False)
 
     for num, (entries, name, rumours) in sorted(files.items()):
         check(entries, name, rumours)
