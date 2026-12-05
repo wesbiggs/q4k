@@ -1,8 +1,8 @@
 # Fonts
 
-Nothing in this directory is checked in. `*.bin` is ignored on purpose: a
-character set is somebody's typeface, and most of the interesting ones are
-not ours to redistribute.
+Nothing in this directory is checked in but `puyallup.cvt` (below). `*.bin`
+is ignored on purpose: a character set is somebody's typeface, and most of
+the interesting ones are not ours to redistribute.
 
 The game builds its font with `tools/mkfont.py`, which reads either the
 machine's own character ROM or a C64 charset binary you supply here. The
@@ -39,3 +39,11 @@ picked up and ignored by git:
 
 It is a far better face than anything the ROM styles produce, so it is worth
 having locally. It is just not worth shipping.
+
+## puyallup.cvt — the intro's font
+
+**Puyallup**, a GEOS font in Convert format with 12- and 24-point sizes. The
+intro (`tools/mkintro.py`) uses the 12-point one. Its info block says: "ID
+789 ArtNouveau font from the "Upper LeftHand Corner" by MargeR2". It came to
+the project as a file from a GEOS font collection, with no terms of use
+attached. Before a release, check that it may be redistributed.

@@ -519,9 +519,10 @@ $(BUILD)/ow/picshow.o: src/ow/picshow.s src/ow/vic2/font.inc assets/vic2/lib/v2i
 # The intro (src/owintro.c): the story scrolled up the screen before the
 # party is made, with vic2orious's v2t.inc round src/ow/intro.s (made from
 # vic2orious's scroll demo), -t none as picshow.s is. tools/mkintro.py lays
-# out assets/intro.txt in the game's letters (build/intro/font.inc).
+# out assets/intro.txt in the GEOS font Puyallup, 12 point
+# (assets/fonts/puyallup.cvt, made into build/intro/font.inc).
 INTRO_INC := $(BUILD)/intro/intro.inc $(BUILD)/intro/font.inc
-$(INTRO_INC) &: assets/intro.txt tools/mkintro.py tools/mkcvt.py src/lib/font_data.c
+$(INTRO_INC) &: assets/intro.txt tools/mkintro.py tools/mkcvt.py assets/fonts/puyallup.cvt
 	tools/mkintro.py --out $(BUILD)/intro
 $(BUILD)/ow/intro.o: src/ow/intro.s $(INTRO_INC) assets/vic2/lib/v2t.inc
 	@mkdir -p $(dir $@)
