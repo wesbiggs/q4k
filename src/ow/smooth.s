@@ -119,6 +119,7 @@ MAPLEN   = MAPROWS * 40
 TEXTROW  = 22
 SPLITLINE = $DC                 ; ECM on, fine scroll 7: the map ends
 SPLIT_YS  = (SPLITLINE + 1) & 7 ; the fine scroll whose bad line is that write
+SPLIT_BAD = SPLITLINE & 7       ; and the one whose bad line is the split's
         .assert (SPLIT_YS & 2) = 0, error, "irq_text tells SPLIT_YS from 7 by bit 1"
 TEXTLINE  = $E4                 ; the text's interrupt: two lines early,
 TEXTWAIT  = $E5                 ; since it takes most of a line to get to
@@ -202,7 +203,8 @@ _sm_colend: .res 1              ; the raster line the last colour copy ended on
 _sm_irqline: .res 1             ; the line the interrupt began on
 _sm_irqend: .res 1              ; and ended on
 _sm_splitline: .res 1           ; the latest line a split's write came in
-irqstep:    .res 1              ; 0 the flip's next, 1 the split's, 2 the text's
+irqstep:    .res 1              ; 0 the flip's next, 1 the split's (4 a line
+                                ; early), 2 the text's, 3 the events'
 _sm_ink:    .res 1              ; sm_say's colour
 
 built_dir:  .res 1              ; the way the back screen was built
@@ -2074,15 +2076,22 @@ mx_next:
         bne     @flip
         lda     $D011           ; the split's first write: black, and the
         and     #7              ; fine scroll 7 -- or the map's own, if
-        cmp     #SPLIT_YS       ; that puts row 21's bad line where the
-        beq     :+              ; write lands (see "The text window")
+        tax                     ; that puts row 21's bad line where the
+        cmp     #SPLIT_YS       ; write lands (see "The text window")
+        beq     :+
         lda     #7
 :       ora     #$40 | $10      ; (den: the screen is on, or no split)
         sta     split11
-        lda     #SPLITLINE
-        sta     $D012
-        lda     #1
-        sta     irqstep
+        lda     #1              ; the split, on SPLITLINE -- or a line
+        ldy     #SPLITLINE      ; early if row 21's bad line is that line
+        cpx     #SPLIT_BAD      ; or the next, to be past its stolen cycles
+        beq     :+              ; and poll for the write (irqstep 4)
+        cpx     #SPLIT_YS
+        bne     :++
+:       lda     #4
+        dey
+:       sta     irqstep
+        sty     $D012
         sec
         rts
 @flip:  lda     #IRQLINE
@@ -2618,6 +2627,16 @@ irq:
 ; no later than it always did. Every other fine scroll's bad line is clear
 ; of $DD's left border.
 ;
+; Nor may a bad line hold the write up. The VIC takes the CPU for some 40
+; cycles of a bad line from cycle 15, and the interrupt at $DC is still on
+; its way in then if that line is row 21's (fine scroll 4), or reaches its
+; write just as it starts if that is $DD (fine scroll 5): the write came at
+; cycle 55 of $DD, and that line showed the map, its last line flickering
+; on below the bottom corners (VICE, walking north and south a pixel a
+; frame). So with fine scroll 4 or 5 the interrupt is asked for on $DB
+; (irqstep 4), lets the bad line go by in a loop on $D012, and writes at
+; the start of $DD as the other way does, before the cycles are taken.
+;
 ; The second write has to land at the end of line $E6, in the
 ; right border, after the last of its pixels and before $E7's bad line.
 ;
@@ -2629,10 +2648,10 @@ irq_text:
         sta     $D019
         lda     irqstep
         cmp     #2
-        beq     @text
+        bcs     @not1           ; (2 the text's, 4 the split a line early)
         ldx     split11         ; extended colour, multicolour: black; and
         stx     $D011           ; the fine scroll 7, 24 rows (mx_next)
-        lda     #0
+@split: lda     #0
         sta     $D021
         lda     #$18            ; text: no fine scroll, 40 columns
         sta     $D016
@@ -2653,8 +2672,16 @@ irq_text:
         bcs     @text           ; on NTSC), the text's interrupt would be
         lda     #TEXTLINE       ; missed: its work now instead
         sta     $D012
-        inc     irqstep
+        lda     #2
+        sta     irqstep
         jmp     $EA81
+@not1:  beq     @text           ; (2)
+        ldx     split11         ; 4: here on SPLITLINE - 1, through the bad
+        lda     #SPLITLINE      ; line on SPLITLINE to the start of the
+:       cmp     $D012           ; line after, and the write as the other
+        bcs     :-              ; way makes it (by cycle 13, a page crossed or not)
+        stx     $D011
+        jmp     @split
 @text:  lda     den             ; the text's, ready
         ora     #$07
         tax
