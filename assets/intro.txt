@@ -1,7 +1,15 @@
+The land of Keldmarch was once known for its tranquility and beauty, a kingdom of green fields and snowcapped mountains where travelers walked the roads without fear. But all that changed three years ago: the sky darkened and fire rained down, burning villages and crops. Those lucky enough to survive told tales of wings and scales, and a terrible sound that accompanied each fiery breath, the beast's name: Maldrath.
+
+The king sent for his most learned scholars, and in a dusty tome chronicling legends long forgotten, they found the name: the dragon Maldrath, a horror summoned by a reckless wizard, defeated by heroes of an ancient time who bound the monster's essence into three magical stones: the Emberstone, a gem containing pure fire from its breath; the Silver Tear, stolen from its eye; and the Dragon's Heart, created from a drop of its blood. Fearing a weapon forged with the stones - the Dragonbane, prophesied to bring about its destruction - Maldrath fled the kingdom.
+
+But over time the power of the stones was forgotten, and they were lost or given away as mere curiosities by kings and queens intent on impressing their neighbours. Some say they lie buried deep in the depths of the earth; others, that they are the prized possessions of sorcerors who channel their energies to bring forth monsters and reanimate the dead in their dark laboratories. And it was true that since the dragon had returned, more and more monsters had been seen roaming the deep forests and swamps, even emerging onto the roads, attacking anyone they found.
+
+King Matheson dismissed the scholars' reports as mere superstition, and did what kings have always done: he sent an army to the beast's lair, high in a mountain pass, and told them to bring back its head. When only scattered remnants of the army returned, burnt and terrified, he rounded up another legion of able-bodied men from every village and sent it out as well, but it was only to meet the same fate.
+
+Chastened, the king ordered the dead buried and retreated to his throne room, finally understanding that without the binding stones, there could be no Dragonbane, and without Dragonbane, no army, however large, could defeat Maldrath. He sent pages in all directions bearing letters under the royal seal, summoning any who would heed the call to seek the stones: meet in the village of Millford before taking the road together to see him at the castle.
+
+And thus the story begins:
+
 # Quest for the King
-
-The dragon Maldrath came over the mountains three winters ago, and has not left. Two armies went against him. Neither came back.
-
-Letters go out under the king's seal to strangers who have never met: meet in Millford, then come to the castle.
 
 ~ Press any key

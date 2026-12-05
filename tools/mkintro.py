@@ -3,7 +3,7 @@
 """The intro's page: the story, laid out for src/ow/intro.s.
 
     tools/mkintro.py [--text assets/intro.txt] [--font src/lib/font_data.c]
-                     [--out build/intro] [--cols 20] [--leading 2]
+                     [--out build/intro] [--cols 27] [--leading 2]
 
 The intro (owintro, src/owintro.c and src/ow/intro.s) scrolls the story up
 the screen smoothly before the party is made, as vic2orious's scroll demo
@@ -176,7 +176,7 @@ def main():
     ap.add_argument("--text", default="assets/intro.txt")
     ap.add_argument("--font", default="src/lib/font_data.c")
     ap.add_argument("--out", default="build/intro")
-    ap.add_argument("--cols", type=int, default=20)
+    ap.add_argument("--cols", type=int, default=27)
     ap.add_argument("--leading", type=int, default=2)
     a = ap.parse_args()
     if not 4 <= a.cols <= 38:
