@@ -39,6 +39,7 @@ in that tag's history.
 | Screens of text: shops, inns, party (`I`), help (`?`), spoils | `src/owtown.c`, `src/lib/shop.c`, `inn.c`, `help.c`, `ow_tmap.c` |
 | Conversations and portraits | `src/owtalk.c`, `src/lib/talk.c`, `gift.c`, `src/ow/talkpic.c`, `src/ow/picshow.s` |
 | Making the party, figures, pronouns, skin | `src/owparty.c`, `src/lib/ow_figure.c`, `ow_party.c`, `include/q4k/actor.h`, `tools/figures.py` |
+| Bitmap text in the intro's font (intro, party) | `src/ow/partytext.s`, `include/q4k/pgtext.h`, `tools/mkgeosfont.py`, `assets/fonts/puyallup.cvt` |
 | The story's gates and the quest | `src/lib/gift.c`, `src/lib/quest.c`, `refuse()` in the engine |
 | Fights: setting up, paying, spoils | `src/lib/ow_fight.c` |
 | The fight module, rules and balance constants | `src/fight/fight.c` (top), `include/q4k/fight.h`, `src/fight/head.s` |
@@ -103,7 +104,7 @@ to `ow-data` (COMMON), to TAIL, or under the KERNAL.
 - **`local[]` is the font image** (`src/lib/local.s`): install the charset
   (`charset_install()`) before anything writes a map. In an engine it is at
   `$8000` and in no file.
-- **The charset's spare glyphs** (`CHDATA1-3`, in owtown/owtalk/owparty) hold
+- **The charset's spare glyphs** (`CHDATA1-3`, in owtown/owtalk) hold
   read-only data via `#pragma rodata-name`; check `assets/tiles.txt` before
   drawing any glyph above `$91`.
 - **String literals go to RODATA (COMMON) whatever `#pragma rodata-name`

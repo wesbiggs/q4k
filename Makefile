@@ -42,7 +42,8 @@ ASFLAGS  := -t $(TARGET) -I include --asm-include-dir include \
             --asm-define TALK_SIZE=$(TALK_SIZE)
 # Every program has a memory map of its own (cfg/): the bootstrap's, the
 # engines', owtown's, owtalk's, the arena's; isletest has everything in one
-# load (cfg/c64-flat.cfg) and owparty and the small ones the lean tool map.
+# load (cfg/c64-flat.cfg); owintro and owparty have theirs (a bitmap each
+# above them), and the small ones the lean tool map.
 LDFLAGS  := -t $(TARGET)
 # Have the compiler write each object's header dependencies next to it, so
 # that editing a header -- or regenerating one from assets/, like tiles.h --
@@ -51,7 +52,7 @@ LDFLAGS  := -t $(TARGET)
 # system headers. Each header also gets an empty rule, so deleting one does
 # not break the build.
 DEPFLAGS  = -Wc --create-full-dep,$(@:.o=.d) -Wc --dep-target,$@
-LDCFG     = cfg/c64-$(if $(filter isletest,$*),flat,$(if $(filter owtown owtalk,$*),$*,$(if $(filter openworld,$*),owboot,$(if $(filter owarena,$*),owarena,$(if $(filter owintro,$*),owintro,tool))))).cfg
+LDCFG     = cfg/c64-$(if $(filter isletest,$*),flat,$(if $(filter owtown owtalk,$*),$*,$(if $(filter openworld,$*),owboot,$(if $(filter owarena,$*),owarena,$(if $(filter owintro,$*),owintro,$(if $(filter owparty,$*),owparty,tool)))))).cfg
 
 MAINS    := $(wildcard src/*.c)
 PRGS     := $(patsubst src/%.c,$(DIST)/%.prg,$(MAINS))
@@ -520,17 +521,32 @@ $(BUILD)/ow/picshow.o: src/ow/picshow.s src/ow/vic2/font.inc assets/vic2/lib/v2i
 # party is made, with vic2orious's v2t.inc round src/ow/intro.s (made from
 # vic2orious's scroll demo), -t none as picshow.s is. tools/mkintro.py lays
 # out assets/intro.txt in the GEOS font Puyallup, 12 point
-# (assets/fonts/puyallup.cvt, made into build/intro/font.inc).
-INTRO_INC := $(BUILD)/intro/intro.inc $(BUILD)/intro/font.inc
-$(INTRO_INC) &: assets/intro.txt tools/mkintro.py tools/mkcvt.py assets/fonts/puyallup.cvt
+# (assets/fonts/puyallup.cvt), which tools/mkgeosfont.py makes into v2t's
+# font.inc for the intro and the party's making (src/ow/ptext.s).
+V2T_FONT := $(BUILD)/v2t/font.inc
+$(V2T_FONT): assets/fonts/puyallup.cvt tools/mkgeosfont.py tools/mkcvt.py
+	tools/mkgeosfont.py --out $@
+INTRO_INC := $(BUILD)/intro/intro.inc
+$(INTRO_INC): assets/intro.txt tools/mkintro.py tools/mkgeosfont.py tools/mkcvt.py assets/fonts/puyallup.cvt
 	tools/mkintro.py --out $(BUILD)/intro
-$(BUILD)/ow/intro.o: src/ow/intro.s $(INTRO_INC) assets/vic2/lib/v2t.inc
+$(BUILD)/ow/intro.o: src/ow/intro.s $(INTRO_INC) $(V2T_FONT) assets/vic2/lib/v2t.inc
 	@mkdir -p $(dir $@)
-	ca65 -t none -I assets/vic2/lib -I $(BUILD)/intro -o $@ $<
+	ca65 -t none -I assets/vic2/lib -I $(BUILD)/v2t -I $(BUILD)/intro -o $@ $<
 $(DIST)/owintro.prg: $(BUILD)/owintro.o $(BUILD)/ow/intro.o $(LIB) cfg/c64-owintro.cfg
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C cfg/c64-owintro.cfg -m $(BUILD)/owintro.map \
 	    -Wl -Ln,$(BUILD)/owintro.lbl -o $@ $< $(BUILD)/ow/intro.o $(LIB)
+	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
+
+# The party's making (src/owparty.c, src/lib/ow_party.c) draws on a bitmap
+# with v2t.inc round src/ow/partytext.s, in the intro's font.
+$(BUILD)/ow/partytext.o: src/ow/partytext.s $(V2T_FONT) assets/vic2/lib/v2t.inc
+	@mkdir -p $(dir $@)
+	ca65 -t none -I assets/vic2/lib -I $(BUILD)/v2t -o $@ $<
+$(DIST)/owparty.prg: $(BUILD)/owparty.o $(BUILD)/ow/partytext.o $(LIB) cfg/c64-owparty.cfg
+	@mkdir -p $(DIST)
+	$(CL65) $(LDFLAGS) -C cfg/c64-owparty.cfg -m $(BUILD)/owparty.map \
+	    -Wl -Ln,$(BUILD)/owparty.lbl -o $@ $< $(BUILD)/ow/partytext.o $(LIB)
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
 PORTRAITS := tam princess king

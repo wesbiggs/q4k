@@ -19,6 +19,12 @@
  * warrior called Alaric without asking, with the keys to every dungeon and
  * the three stones (so every ship sails), on the overworld outside Millford:
  * where the prototype always began, with nothing shut.
+ *
+ * The pages are a bitmap (q4k/pgtext.h, src/ow/partytext.s), so that their
+ * words are in the intro's font, 12 pixels high: each line in character
+ * rows of its own where its colour changes (PG_ROW), lines of one colour
+ * PG_PITCH apart, and the hints at the foot in the game's own letters, a
+ * row each. owparty opens the bitmap before this and closes it after.
  */
 
 #include <c64.h>
@@ -29,21 +35,24 @@
 #include <string.h>
 
 #include <q4k/actor.h>
-#include <q4k/charset.h>
 #include <q4k/game.h>
 #include <q4k/ow.h>
 #include <q4k/owfig.h>
 #include <q4k/owgame.h>
+#include <q4k/pgtext.h>
 #include <q4k/probe.h>
 #include <q4k/tiles.h>
 #include <q4k/town_data.h>
 
-#define SCR_W     40
-#define SCREEN_RAM ((unsigned char *)0x0400)
-#define ROSTER_Y  5             /* the party's rows */
-#define ASK_Y    17
-#define ENTRY_Y  18
-#define HINT_Y   20
+#define AT(col)   ((col) * 8)  /* a cell's left, in pixels */
+#define ROSTER_R  6             /* the party's rows: four each */
+#define NAME_COL  3             /* on them: the name, */
+#define NAME_PX  64             /* as wide as a name may be, */
+#define CLASS_COL 12            /* the class, */
+#define HP_COL   20             /* the numbers */
+#define KEYS_R   18             /* the keys under them */
+#define MENU_R   12             /* a member's page: what may be changed */
+#define HINT_R   22             /* and the hints, rows 22-24 */
 #define FIG_COL  29             /* a member's figure, on their own page */
 #define FIG_ROW   5
 
@@ -86,22 +95,42 @@ static const unsigned char pron_next[4] = {
     PRON_IT, PRON_SHE, PRON_THEY, PRON_HE       /* after they, he, she, it */
 };
 
-static char entry[NAME_LEN];
+static char entry[NAME_LEN + 1];        /* (and the cursor) */
 static unsigned char picked;    /* the pronouns of the name pick_name() took */
+static char line[41];           /* a line put together */
 
 static unsigned char tunic(const char *name);
 
-static void hint(unsigned char y, const char *s)
+/* s at pixel x and line y, in `ink`, in the big font: the x after it. */
+static unsigned int say(unsigned int x, unsigned char y, unsigned char ink,
+                        const char *s)
 {
-    textcolor(COLOR_GRAY2);
-    cputsxy(1, y, s);
+    pg_x   = x;
+    pg_y   = y;
+    pg_ink = ink;
+    pg_w   = 0;
+    return pg_say(s);
 }
 
-static void ask(const char *s)
+/* A hint at the foot of a page, in the game's own letters: row `r`. */
+static void hint(unsigned char r, const char *s)
 {
-    textcolor(COLOR_YELLOW);
-    cclearxy(1, ASK_Y, SCR_W - 2);
-    cputsxy(1, ASK_Y, s);
+    pg_x   = AT(1);
+    pg_y   = r * 8;
+    pg_ink = COLOR_GRAY2;
+    pg_small(s);
+}
+
+/* v (0-99) on the end of line[]. */
+static void num(unsigned char v)
+{
+    char *e = line + strlen(line);
+
+    if (v > 9) {
+        *e++ = '0' + v / 10;
+    }
+    *e++ = '0' + v % 10;
+    *e = '\0';
 }
 
 /* A key, and the time the player took, stirred into rand(). */
@@ -117,13 +146,15 @@ static unsigned char timed_key(void)
 }
 
 /* The title, a rule under it, and nothing else. */
+static const char title[] = "Quest for the King";
+
 static void heading(void)
 {
-    clrscr();
-    textcolor(COLOR_YELLOW);
-    cputsxy(11, 1, "Quest for the King");
-    textcolor(COLOR_GRAY1);
-    chlinexy(0, 3, SCR_W);
+    pg_cls();
+    say((320 - pg_measure(title)) / 2, PG_ROW(1), COLOR_YELLOW, title);
+    pg_y   = 3 * 8 + 4;
+    pg_ink = COLOR_GRAY1;
+    pg_rule();
 }
 
 /* Member `who` called by a name nobody else in the party has, into
@@ -154,13 +185,14 @@ static void make(unsigned char who, unsigned char cls)
 }
 
 /* `pre`, member `who`'s pronoun from `table`, and `post`, at x, y. */
-static void pron_at(unsigned char x, unsigned char y, const char *pre,
-                    const char *const *table, unsigned char who,
-                    const char *post)
+static void pron_at(unsigned int x, unsigned char y, unsigned char ink,
+                    const char *pre, const char *const *table,
+                    unsigned char who, const char *post)
 {
-    cputsxy(x, y, pre);
-    cputs(table[ACT_PRON(party[who])]);
-    cputs(post);
+    strcpy(line, pre);
+    strcat(line, table[ACT_PRON(party[who])]);
+    strcat(line, post);
+    say(x, y, ink, line);
 }
 
 /* A name into entry[], starting from member `who`'s: typed over (DEL
@@ -171,16 +203,19 @@ static void read_name(unsigned char who)
 
     strcpy(entry, party[who].name);
     n = (unsigned char)strlen(entry);
-    ask("");
-    textcolor(COLOR_YELLOW);
-    pron_at(1, ASK_Y, "", p_poss, who, " name? (RETURN alone picks one)");
+    pg_y = PG_ROW(MENU_R) - 2;          /* the page's keys make way */
+    pg_clear(HINT_R - MENU_R);
+    pron_at(AT(1), PG_ROW(MENU_R), COLOR_YELLOW,
+            "", p_poss, who, " name? (RETURN alone picks one)");
     for (;;) {
-        textcolor(COLOR_WHITE);
-        cclearxy(1, ENTRY_Y, SCR_W - 2);
+        entry[n] = 0x7F;                /* the font's cursor */
+        entry[n + 1] = '\0';
+        pg_x   = AT(1);
+        pg_y   = PG_ROW(MENU_R + 2);
+        pg_ink = COLOR_WHITE;
+        pg_w   = 20;                    /* over what was there */
+        pg_say(entry);
         entry[n] = '\0';
-        cputsxy(1, ENTRY_Y, entry);
-        SCREEN_RAM[(unsigned int)ENTRY_Y * SCR_W + 1 + n] = 0xA0;
-        COLOR_RAM[(unsigned int)ENTRY_Y * SCR_W + 1 + n]  = COLOR_GRAY2;
 
         key = timed_key();
         if (key == KEY_RETURN) {
@@ -200,30 +235,35 @@ static void read_name(unsigned char who)
             || (key > 0x5A && key < 0xC1) || key > 0xDA) {
             continue;
         }
-        if (n < NAME_LEN - 1) {
-            entry[n++] = (char)key;
+        /* (Not if the font has no letter for it, or it would be wider
+           than the party's page has room for.) */
+        line[0] = (char)key;
+        line[1] = '\0';
+        if (n < NAME_LEN - 1 && pg_measure(line) > 1) {
+            entry[n] = (char)key;
+            entry[n + 1] = '\0';
+            if (pg_measure(entry) <= NAME_PX) {
+                ++n;
+            }
         }
     }
 }
 
-/* A label and a number of 0-99 at x, y. */
-static void stat(unsigned char x, unsigned char y, const char *s,
-                 unsigned char v)
+/* A label and a number of 0-99 at x, y, in `ink`. */
+static void stat(unsigned int x, unsigned char y, unsigned char ink,
+                 const char *s, unsigned char v)
 {
-    cputsxy(x, y, s);
-    if (v > 9) {
-        cputc('0' + v / 10);
-    }
-    cputc('0' + v % 10);
+    strcpy(line, s);
+    num(v);
+    say(x, y, ink, line);
 }
 
-/* Member `who`'s health and a wizard's magic, at x. */
-static void numbers(unsigned char who, unsigned char x, unsigned char y)
+/* Member `who`'s health and a wizard's magic, at cell `col`. */
+static void numbers(unsigned char who, unsigned char col, unsigned char y)
 {
-    textcolor(COLOR_GRAY3);
-    stat(x, y, "HP ", party[who].hp_max);
+    stat(AT(col), y, COLOR_GRAY3, "HP ", party[who].hp_max);
     if (party[who].mp_max) {
-        stat(x + 7, y, "MP ", party[who].mp_max);
+        stat(AT(col + 6), y, COLOR_GRAY3, "MP ", party[who].mp_max);
     }
 }
 
@@ -238,32 +278,29 @@ static void edit(unsigned char who)
     for (;;) {
         heading();
         if (party_count > 1) {
-            textcolor(COLOR_GRAY2);
-            gotoxy(34, 1);
-            cputc('1' + who);
-            cputs(" of ");
-            cputc('0' + party_count);
+            line[0] = '1' + who;
+            strcpy(line + 1, " of ");
+            line[5] = '0' + party_count;
+            line[6] = '\0';
+            say(AT(34), PG_ROW(1), COLOR_GRAY2, line);
         }
-        textcolor(COLOR_WHITE);
-        cputsxy(1, 5, party[who].name);
-        textcolor(COLOR_LIGHTBLUE);
-        cputsxy(1, 6, class_names[party[who].cls]);
-        textcolor(COLOR_GRAY3);
-        cputsxy(1, 7, pron_names[ACT_PRON(party[who])]);
-        numbers(who, 1, 9);
-        textcolor(COLOR_WHITE);
-        cputsxy(1, 11, "C  Class");
-        cputsxy(1, 12, "N  Name");
-        cputsxy(1, 13, "P  Pronouns");
-        cputsxy(1, 14, "S  Skin colour");
-        cputsxy(1, 15, "T  Tunic colour");
+        say(AT(1), PG_ROW(4), COLOR_WHITE, party[who].name);
+        say(AT(1), PG_ROW(6), COLOR_LIGHTBLUE, class_names[party[who].cls]);
+        say(AT(1), PG_ROW(8), COLOR_GRAY3, pron_names[ACT_PRON(party[who])]);
+        numbers(who, 1, PG_ROW(8) + PG_PITCH);
+        say(AT(1), PG_ROW(MENU_R), COLOR_WHITE, "C  Class");
+        say(AT(1), PG_ROW(MENU_R) + PG_PITCH, COLOR_WHITE, "N  Name");
+        say(AT(1), PG_ROW(MENU_R) + 2 * PG_PITCH, COLOR_WHITE, "P  Pronouns");
+        say(AT(1), PG_ROW(MENU_R) + 3 * PG_PITCH, COLOR_WHITE, "S  Skin colour");
+        say(AT(1), PG_ROW(MENU_R) + 4 * PG_PITCH, COLOR_WHITE, "T  Tunic colour");
         if (party_count > 1) {
-            pron_at(1, 16, "DEL  Send ", p_obj, who, " home");
-            hint(20, "Cursor left, right  the others");
-            hint(21, party_count > 2 ? "1-3  Change places"
-                                     : "1 2  Change places");
+            pron_at(AT(1), PG_ROW(MENU_R) + 5 * PG_PITCH, COLOR_WHITE,
+                    "DEL  Send ", p_obj, who, " home");
+            hint(HINT_R, "Cursor left, right  the others");
+            hint(HINT_R + 1, party_count > 2 ? "1-3  Change places"
+                                             : "1 2  Change places");
         }
-        hint(23, "RETURN  Back to the party");
+        hint(HINT_R + 2, "RETURN  Back to the party");
         fig_show(who, FIG_COL, FIG_ROW);
 
         key = fig_key(who);
@@ -314,7 +351,7 @@ static void edit(unsigned char who)
    are this screen's. */
 static void make_party(void)
 {
-    unsigned char i, key;
+    unsigned char i, key, y;
 
     /* The names picked for them, from how long the intro was watched: the
        KERNAL's clock, which its interrupt and the loads kept counting. */
@@ -330,31 +367,33 @@ static void make_party(void)
 
     for (;;) {
         heading();
-        textcolor(COLOR_LIGHTGREEN);
-        cputsxy(1, ROSTER_Y - 1, "These answered the king's letter:");
+        say(AT(1), PG_ROW(ROSTER_R - 2), COLOR_LIGHTGREEN,
+            "These answered the king's letter:");
         for (i = 0; i < party_count; ++i) {
-            textcolor(COLOR_YELLOW);
-            gotoxy(1, ROSTER_Y + 1 + i * 2);
-            cputc('1' + i);
-            textcolor(COLOR_WHITE);
-            cputsxy(4, ROSTER_Y + 1 + i * 2, party[i].name);
-            textcolor(COLOR_LIGHTBLUE);
-            cputsxy(14, ROSTER_Y + 1 + i * 2, class_names[party[i].cls]);
-            numbers(i, 23, ROSTER_Y + 1 + i * 2);
-            textcolor(COLOR_GRAY2);
-            cputsxy(4, ROSTER_Y + 2 + i * 2, pron_names[ACT_PRON(party[i])]);
+            y = PG_ROW(ROSTER_R + 4 * i);
+            line[0] = '1' + i;
+            line[1] = '\0';
+            say(AT(1), y, COLOR_YELLOW, line);
+            say(AT(NAME_COL), y, COLOR_WHITE, party[i].name);
+            say(AT(CLASS_COL), y, COLOR_LIGHTBLUE, class_names[party[i].cls]);
+            numbers(i, HP_COL, y);
+            say(AT(NAME_COL), y + 16, COLOR_GRAY2,
+                pron_names[ACT_PRON(party[i])]);
         }
-        textcolor(COLOR_WHITE);
+        y = PG_ROW(KEYS_R);
         if (party_count > 1) {
-            stat(1, 14, "1-", party_count);
-            cputs("  Change one");
+            strcpy(line, "1-");
+            num(party_count);
+            strcat(line, "  Change one");
+            say(AT(1), y, COLOR_WHITE, line);
         } else {
-            pron_at(1, 14, "1  Change ", p_obj, 0, "");
+            pron_at(AT(1), y, COLOR_WHITE, "1  Change ", p_obj, 0, "");
         }
         if (party_count < MAX_MADE) {
-            cputsxy(1, 15, "A  Add another");
+            say(AT(1), y + PG_PITCH, COLOR_WHITE, "A  Add another");
         }
-        cputsxy(1, 17, "RETURN  Begin the adventure");
+        say(AT(1), y + 2 * PG_PITCH, COLOR_WHITE,
+            "RETURN  Begin the adventure");
 
         key = timed_key();
         if (key == KEY_RETURN) {
@@ -381,8 +420,7 @@ static void make_party(void)
         }
     }
     heading();
-    textcolor(COLOR_YELLOW);
-    cputsxy(1, 5, "Then to Millford...");
+    say(AT(1), PG_ROW(5), COLOR_YELLOW, "Then to Millford...");
 }
 
 /* A member's colours from their name, as the game's sprite.c's tunic_of()
@@ -434,9 +472,8 @@ static void save_new(void)
     }
     VIC.bordercolor = COLOR_BLACK;
     if (!ok) {
-        textcolor(COLOR_LIGHTRED);
-        cputsxy(1, 7, "The game could not be saved.");
-        hint(9, "Press any key");
+        say(AT(1), PG_ROW(8), COLOR_LIGHTRED, "The game could not be saved.");
+        hint(11, "Press any key");
         cgetc();
     }
 }

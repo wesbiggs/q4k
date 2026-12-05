@@ -244,7 +244,9 @@ of spacing (a space is four wide), as vic2's own ROM font is; the ASCII codes
 the C64's set has no glyph for (`\ ^ _ ` { | } ~`) are spaces. Its info block
 is complete, so GEOS can use it too.
 
-The screens of text (owtown, owtalk, owparty) draw from this set. The
+The screens of text (owtown, owtalk) draw from this set; owparty's pages
+are a bitmap in the intro's font, Puyallup (`src/ow/partytext.s`), with
+their hints in these letters. The
 engine's map and the fight have character sets of their own, made from the
 tile sets, with the lowercase letters copied into their top half: the
 engine's are these (`tools/mkowfont.py` writes them, with a coin, a draught and

@@ -16,6 +16,12 @@ extern const unsigned char ow_figs[];
 
 static unsigned char fig_bob;
 
+/* Where the VIC's sprite pointers are, and what to add to ow_figs' block
+   number for the blocks it sees: the text screen's, in bank 0, unless the
+   program moved them (owparty's bitmap, src/ow/partytext.s). */
+unsigned char *fig_ptrs = (unsigned char *)0x07F8;
+unsigned char  fig_blk;
+
 void fig_colours(unsigned char who)
 {
     VIC.spr0_color = OWG_DRESS(G->tunic[who]);
@@ -45,16 +51,17 @@ unsigned char fig_key(unsigned char who)
 {
     unsigned char b;
 
-    while (!kbhit()) {
+    do {                        /* (once even with a key waiting: the
+                                   pointers are set here and nowhere else) */
         b = (PEEK(0xA2) >> 4) & 1;
         if (b != fig_bob) {
             fig_bob = b;
-            b += (unsigned char)((unsigned int)ow_figs >> 6)
+            b += (unsigned char)((unsigned int)ow_figs >> 6) + fig_blk
                  + (party[who].cls << 1);
-            POKE(0x07F8, b);
-            POKE(0x07F9, b + 6);        /* (the skins follow the figures) */
+            fig_ptrs[0] = b;
+            fig_ptrs[1] = b + 6;        /* (the skins follow the figures) */
         }
-    }
+    } while (!kbhit());
     return cgetc();
 }
 

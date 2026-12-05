@@ -6,7 +6,8 @@
  * OWG_SKIN), idling between the two while a key is awaited, as the map and
  * the fights show them. Sprite 0 is the figure, multicolour; sprite 1 their
  * skin, hi-res, over it. For the party screen (owtown's I) and the party's
- * making (owparty).
+ * making (owparty), whose bitmap is in another VIC bank: it copies the
+ * blocks there and says so in fig_ptrs and fig_blk.
  */
 
 #ifndef Q4K_OWFIG_H
@@ -17,6 +18,12 @@
 #define K_CRSR_DOWN  0x11
 #define K_CRSR_UP    0x91
 #define K_STOP       0x03
+
+/* The sprite pointers fig_key() sets, and what it adds to ow_figs' block
+   numbers: $07F8 and 0, the text screen's, unless a program shows the
+   figures from another bank (src/ow/partytext.s copies them). */
+extern unsigned char *fig_ptrs;
+extern unsigned char  fig_blk;
 
 /* Member `who`'s figure, its top left at character `col`, `row`. */
 void fig_show(unsigned char who, unsigned char col, unsigned char row);

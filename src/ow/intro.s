@@ -5,9 +5,10 @@
 ; Apache-2.0, by the same author), which this keeps the workings of: a page
 ; of text taller than the screen, scrolled smoothly a pixel at a time, drawn
 ; with vic2orious's v2t.inc (assets/vic2/lib) in the GEOS font Puyallup,
-; 12 point (assets/fonts/puyallup.cvt, as build/intro/font.inc). The page is tools/mkintro.py's (build/intro/
-; intro.inc, from assets/intro.txt): a column 20 cells wide in the middle of
-; the screen, each line centred in it.
+; 12 point (assets/fonts/puyallup.cvt, as build/v2t/font.inc, which
+; tools/mkgeosfont.py makes). The page is tools/mkintro.py's (build/intro/
+; intro.inc, from assets/intro.txt): a column (27 cells, its --cols) in the
+; middle of the screen, each line centred in it.
 ;
 ; Two bitmaps, A ($6000, colours $4000, VIC bank 1) and B ($A000, colours
 ; $8000, bank 2): one is shown (front), the other is prepared (back). The

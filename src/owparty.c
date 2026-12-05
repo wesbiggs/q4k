@@ -13,17 +13,19 @@
  * (screendump.py --splash quick), makes a lone warrior outside Millford
  * without asking.
  *
- * Linked with cfg/c64-tool.cfg, as the small tools are: it all fits below
- * the charset at $3800, and its BSS ($4000 on) is clear of the game block.
+ * Its pages are a bitmap in VIC bank 2 (src/ow/partytext.s), in the
+ * intro's font: opened here before they are asked and closed before the
+ * engine is loaded, which wants the text screen. Linked with
+ * cfg/c64-owparty.cfg: all of it below $8000, where the bank starts.
  */
 
 #include <conio.h>
 #include <c64.h>
 
-#include <q4k/charset.h>
 #include <q4k/game.h>
 #include <q4k/ow.h>
 #include <q4k/owgame.h>
+#include <q4k/pgtext.h>
 #include <q4k/tiles.h>
 
 /* What the game's modules here (actor.c, owgame.c, ow_party.c) read and
@@ -43,14 +45,18 @@ int main(void)
         for (;;) {
         }
     }
-    charset_install();          /* the character set, before any text */
     VIC.bordercolor = COLOR_BLACK;
     VIC.bgcolor0    = COLOR_BLACK;
-    VIC.addr        = CHARSET_D018;
     *(unsigned char *)0x0291 = 0x80;    /* C=+Shift keeps this set */
-    clrscr();
+    if (mode == OWB_NEW) {
+        pg_open();              /* (the screen stays off until it asks) */
+    }
 
     ow_new_game(mode == OWB_QUICK);     /* (turns the screen on to ask) */
+    if (mode == OWB_NEW) {
+        clrscr();               /* the text screen empty, then shown */
+        pg_close();
+    }
     ow_back();                  /* the engine, at Millford */
     return 0;
 }
