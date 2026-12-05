@@ -118,6 +118,8 @@ ALLROWS  = 25
 MAPLEN   = MAPROWS * 40
 TEXTROW  = 22
 SPLITLINE = $DC                 ; ECM on, fine scroll 7: the map ends
+SPLIT_YS  = (SPLITLINE + 1) & 7 ; the fine scroll whose bad line is that write
+        .assert (SPLIT_YS & 2) = 0, error, "irq_text tells SPLIT_YS from 7 by bit 1"
 TEXTLINE  = $E4                 ; the text's interrupt: two lines early,
 TEXTWAIT  = $E5                 ; since it takes most of a line to get to
                                 ; its write, which waits for $E5 to pass
@@ -1797,6 +1799,7 @@ PSZ      = 33
 
         .segment "OWCBSS"       ; (BSS is full: COMMON past OW-DATA)
 plan:       .res PSZ * 2
+split11:    .res 1              ; the split's first write to $D011
 _sm_npc_ptr: .res 7             ; each person's sprite pointer ...
 _sm_npc_col: .res 7             ; ... and colour (engine.h)
 _sm_vx:     .res 7              ; on the screen: x, low byte ...
@@ -2069,6 +2072,13 @@ mx_next:
         lda     _sm_rows
         cmp     #MAPROWS
         bne     @flip
+        lda     $D011           ; the split's first write: black, and the
+        and     #7              ; fine scroll 7 -- or the map's own, if
+        cmp     #SPLIT_YS       ; that puts row 21's bad line where the
+        beq     :+              ; write lands (see "The text window")
+        lda     #7
+:       ora     #$40 | $10      ; (den: the screen is on, or no split)
+        sta     split11
         lda     #SPLITLINE
         sta     $D012
         lda     #1
@@ -2592,7 +2602,23 @@ irq:
 ; sm_guard. Later is not much worse: row 22 then starts at $E0 and is drawn
 ; again from $E7, so the text is right and a few lines of the band show it
 ; early, for a frame. Measured over openworld-sail's 59 steps, with a
-; continent built on the way: $E1 on PAL, $E2 on NTSC and with the REU. The second write has to land at the end of line $E6, in the
+; continent built on the way: $E1 on PAL, $E2 on NTSC and with the REU.
+;
+; Nor may the first write land at the start of row 21's own bad line, as
+; the VIC decides it is one: there, changing the fine scroll makes the VIC
+; count a row too many, and row 23 shows in row 22's place for a frame. With
+; the map's fine scroll 5 that bad line is $DD, where the write lands at
+; about cycle 10-15 -- on NTSC, whose lines are two cycles longer, often
+; the first of those (VICE's -ntsc, walking north and south: one frame in
+; nine, the names' line flickering away). So with fine scroll 5 the first
+; write keeps the map's fine scroll (writing the same one changes nothing
+; for the VIC) and only turns the band black, and the fine scroll 7 waits
+; for $DE, past that bad line: the band starts where it does in every other
+; frame. mx_next works out the write (split11) beforehand, so that it lands
+; no later than it always did. Every other fine scroll's bad line is clear
+; of $DD's left border.
+;
+; The second write has to land at the end of line $E6, in the
 ; right border, after the last of its pixels and before $E7's bad line.
 ;
 ; The flip's interrupt at 250 puts the map's own scroll back for the next
@@ -2604,14 +2630,22 @@ irq_text:
         lda     irqstep
         cmp     #2
         beq     @text
-        lda     den             ; extended colour, multicolour: black; and
-        ora     #$40 | $07      ; the fine scroll 7, 24 rows
-        sta     $D011
+        ldx     split11         ; extended colour, multicolour: black; and
+        stx     $D011           ; the fine scroll 7, 24 rows (mx_next)
         lda     #0
         sta     $D021
         lda     #$18            ; text: no fine scroll, 40 columns
         sta     $D016
-        lda     $D012           ; (the latest yet, for --peek)
+        txa                     ; or the map's own fine scroll kept (5, not
+        and     #2              ; 7), row 21's bad line on this line: the
+        bne     :++             ; scroll once the line is past
+        lda     #SPLITLINE + 1
+:       cmp     $D012
+        bcs     :-
+        txa
+        ora     #7
+        sta     $D011
+:       lda     $D012           ; (the latest yet, for --peek)
         cmp     _sm_splitline
         bcc     :+
         sta     _sm_splitline
