@@ -5,9 +5,11 @@
 ; owparty's screens are a hires bitmap, not text, so that their words can
 ; be in the intro's font: Puyallup, 12 point (build/v2t/font.inc, made by
 ; tools/mkgeosfont.py from assets/fonts/puyallup.cvt). The hints at the
-; foot of a page are in the game's own letters instead, eight by eight on
-; the character cells (pg_small, from font_image), which is smaller and
-; plainer, and fits where the big font does not.
+; foot of a page are in the talk screens' letters instead (pg_small): the
+; character ROM's lowercase set, proportional and eight high, from
+; src/ow/vic2/font.inc (tools/mkv2tfont.py), whose tables are in scope rom::
+; so as not to meet the big font's. Smaller and plainer, it fits where the
+; big font does not.
 ;
 ; VIC bank 2: the screen (the cells' colours) at $8000, the figures'
 ; sprite blocks copied to $8400 (blocks 16-27 of the bank: q4k/owfig.h's
@@ -22,13 +24,13 @@
 ; share a character row (ow_party.c lays them out in rows of their own).
 ;
 ; Zero page: v2t.inc's 13 bytes at $1D (BASIC's, past cc65's), and cc65's
-; ptr1, ptr2 and tmp1. Assembled -t none, as intro.s is.
+; ptr1-4 and tmp1-4. Assembled -t none, as intro.s is.
 
         .export _pg_x, _pg_y, _pg_ink, _pg_w
         .export _pg_open, _pg_close, _pg_cls, _pg_clear
         .export _pg_say, _pg_measure, _pg_small, _pg_rule
-        .import _ow_figs, _fig_ptrs, _fig_blk, _font_image
-        .importzp ptr1, ptr2, tmp1
+        .import _ow_figs, _fig_ptrs, _fig_blk
+        .importzp ptr1, ptr2, ptr3, ptr4, tmp1, tmp2, tmp3, tmp4
 
 BITMAP  = $A000
 SCREEN  = $8000
@@ -43,6 +45,12 @@ _pg_y:  .res    1                       ; its top line
 _pg_ink: .res   1                       ; its colour, 0-15
 _pg_w:  .res    1                       ; cells pg_say clears and colours (0: the text's)
 buf:    .res    41                      ; the text as v2t's codes (ASCII)
+sx:     .res    2                       ; pg_small's x
+si:     .res    1                       ; and where it is in buf
+
+        .scope  rom                     ; the talk screens' font, for pg_small
+        .include "vic2/font.inc"
+        .endscope
 
         .code
 
@@ -197,82 +205,132 @@ _pg_say:
         ldx     v2t_xhi
         rts
 
-; void __fastcall__ pg_small(const char *s) -- s in the game's letters, one
-; to a cell, from cell pg_x / 8 of row pg_y / 8, in pg_ink.
+; unsigned int __fastcall__ pg_small(const char *s) -- s in the talk
+; screens' letters (the character ROM's lowercase set, proportional, 8
+; high: src/ow/vic2/font.inc, the rom:: tables here) at pg_x on character
+; row pg_y / 8, in pg_ink: ORed in, and the cells each glyph touches
+; coloured. Returns the x after it.
 _pg_small:
-        sta     ptr1
-        stx     ptr1+1
-        lda     _pg_y                   ; ptr2 = the first cell's bitmap bytes
+        jsr     conv
+        lda     _pg_y                   ; ptr2 = the row's bitmap, ptr1 its colours
         lsr
         lsr
         lsr
         tax
-        lda     _pg_x                   ; (x & ~7, below 320)
-        and     #$F8
-        clc
-        adc     v2t_r320lo,x
+        lda     v2t_r320lo,x
         sta     ptr2
-        lda     _pg_x+1
-        adc     v2t_r320hi,x
+        lda     v2t_r320hi,x
+        clc
         adc     #>BITMAP
         sta     ptr2+1
-        lda     _pg_x+1                 ; its colour: SCREEN + row * 40 + x / 8,
-        lsr                             ; in pgc's operand
-        lda     _pg_x
-        ror
-        lsr
-        lsr
-        clc
-        adc     v2t_r40lo,x
-        sta     pgc+1
+        lda     v2t_r40lo,x
+        sta     ptr1
         lda     v2t_r40hi,x
+        clc
         adc     #>SCREEN
-        sta     pgc+2
+        sta     ptr1+1
         lda     _pg_ink
         asl
         asl
         asl
         asl
         sta     tmp1
-smch:   ldy     #0
-        lda     (ptr1),y
-        beq     smdone
-        jsr     scode                   ; its glyph: font_image + code * 8
-        ldx     #0
-        stx     src+2
-        asl
-        rol     src+2
-        asl
-        rol     src+2
-        asl
-        rol     src+2
-        clc
-        adc     #<_font_image
-        sta     src+1
-        lda     src+2
-        adc     #>_font_image
-        sta     src+2
-        ldy     #7
-src:    lda     $FFFF,y                 ; (patched)
-        sta     (ptr2),y
-        dey
-        bpl     src
-        lda     tmp1
-pgc:    sta     $FFFF                   ; (patched)
-        inc     pgc+1
+        lda     _pg_x
+        sta     sx
+        lda     _pg_x+1
+        sta     sx+1
+        lda     #0
+        sta     si
+smch:   ldx     si
+        lda     buf,x
         bne     :+
-        inc     pgc+2
-:       lda     ptr2                    ; the next cell
-        clc
-        adc     #8
-        sta     ptr2
+        jmp     smdone
+:       sec                             ; X = glyph
+        sbc     #32
+        bcs     :+
+        lda     #0
+:       and     #$7F
+        tax
+        lda     sx+1                    ; past the screen: done
+        beq     :+
+        lda     sx
+        cmp     #<(320 - 8)
         bcc     :+
-        inc     ptr2+1
-:       inc     ptr1
-        bne     smch
-        inc     ptr1+1
-        bne     smch
-smdone: rts
+        jmp     smdone
+:       lda     rom::v2t_font_nb,x
+        beq     smadv
+        lda     rom::v2t_font_lo,x
+        sta     ptr3
+        lda     rom::v2t_font_hi,x
+        sta     ptr3+1
+        lda     sx                      ; ptr4 = the cell's bitmap bytes, tmp4 = x & 7
+        and     #7
+        sta     tmp4
+        lda     sx
+        and     #$F8
+        clc
+        adc     ptr2
+        sta     ptr4
+        lda     sx+1
+        adc     ptr2+1
+        sta     ptr4+1
+        ldy     #7
+@row:   lda     (ptr3),y                ; the glyph's line, shifted right by x & 7
+        sta     tmp2                    ; into tmp2 (this cell) and tmp3 (the next)
+        lda     #0
+        sta     tmp3
+        ldx     tmp4
+        beq     :++
+:       lsr     tmp2
+        ror     tmp3
+        dex
+        bne     :-
+:       lda     tmp2
+        ora     (ptr4),y
+        sta     (ptr4),y
+        tya
+        ora     #8
+        tay
+        lda     tmp3
+        ora     (ptr4),y
+        sta     (ptr4),y
+        tya
+        and     #7
+        tay
+        dey
+        bpl     @row
+        lda     sx+1                    ; colour its cell and the next: x / 8
+        lsr
+        lda     sx
+        ror
+        lsr
+        lsr
+        tay
+        lda     tmp1
+        sta     (ptr1),y
+        cpy     #39
+        bcs     smadv
+        iny
+        sta     (ptr1),y
+smadv:  ldx     si                      ; x += its width
+        lda     buf,x
+        sec
+        sbc     #32
+        bcs     :+
+        lda     #0
+:       and     #$7F
+        tax
+        lda     rom::v2t_font_w,x
+        clc
+        adc     sx
+        sta     sx
+        bcc     :+
+        inc     sx+1
+:       inc     si
+        jmp     smch
+smdone: lda     sx
+        ldx     sx+1
+        rts
 
 ; void pg_rule(void) -- a line across the screen: pixel line pg_y & 7 of
 ; character row pg_y / 8, in pg_ink.
@@ -346,29 +404,6 @@ conv:
         bne     @l
 @end:   lda     #0
         sta     buf,y
-        rts
-
-; PETSCII in A -> the lowercase set's screen code, as conio's: $41-$5A a-z
-; ($01-$1A), $C1-$DA A-Z ($41-$5A), $20-$3F as they are, the rest a space.
-scode:
-        cmp     #$20
-        bcc     @sp
-        cmp     #$40
-        bcc     @ok
-        beq     @at
-        cmp     #$5B
-        bcc     @lo
-        cmp     #$C1
-        bcc     @sp
-        cmp     #$DB
-        bcs     @sp
-        and     #$7F
-        rts
-@lo:    and     #$3F
-@ok:    rts
-@at:    lda     #0
-        rts
-@sp:    lda     #$20
         rts
 
         .include "v2t.inc"

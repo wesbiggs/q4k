@@ -539,10 +539,11 @@ $(DIST)/owintro.prg: $(BUILD)/owintro.o $(BUILD)/ow/intro.o $(LIB) cfg/c64-owint
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
 # The party's making (src/owparty.c, src/lib/ow_party.c) draws on a bitmap
-# with v2t.inc round src/ow/partytext.s, in the intro's font.
-$(BUILD)/ow/partytext.o: src/ow/partytext.s $(V2T_FONT) assets/vic2/lib/v2t.inc
+# with v2t.inc round src/ow/partytext.s, in the intro's font, and its hints
+# in the talk screens' (src/ow/vic2/font.inc).
+$(BUILD)/ow/partytext.o: src/ow/partytext.s $(V2T_FONT) assets/vic2/lib/v2t.inc src/ow/vic2/font.inc
 	@mkdir -p $(dir $@)
-	ca65 -t none -I assets/vic2/lib -I $(BUILD)/v2t -o $@ $<
+	ca65 -t none -I assets/vic2/lib -I $(BUILD)/v2t -I src/ow -o $@ $<
 $(DIST)/owparty.prg: $(BUILD)/owparty.o $(BUILD)/ow/partytext.o $(LIB) cfg/c64-owparty.cfg
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C cfg/c64-owparty.cfg -m $(BUILD)/owparty.map \

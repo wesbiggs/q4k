@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * q4k -- the party's making on a bitmap (src/ow/partytext.s, which says how
- * and where): words in the intro's font, Puyallup, and hints in the game's
- * own letters, for src/lib/ow_party.c in owparty.
+ * and where): words in the intro's font, Puyallup, and hints in the talk
+ * screens' smaller one, for src/lib/ow_party.c in owparty.
  *
  * Colour is per 8x8 cell: a line in the big font (12 pixels high) colours
  * every cell it touches, so lines of different colours keep to character
@@ -36,9 +36,9 @@ void __fastcall__ pg_clear(unsigned char rows);
 unsigned int __fastcall__ pg_say(const char *s);
 unsigned int __fastcall__ pg_measure(const char *s);
 
-/* s in the game's letters, a character to a cell, from cell pg_x / 8 of
-   character row pg_y / 8. */
-void __fastcall__ pg_small(const char *s);
+/* s in the talk screens' letters (the character ROM's, proportional, 8
+   high) at pg_x on character row pg_y / 8: the x after it. */
+unsigned int __fastcall__ pg_small(const char *s);
 
 /* A line across the screen at pixel line pg_y. */
 void pg_rule(void);
