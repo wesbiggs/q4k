@@ -44,6 +44,5 @@ having locally. It is just not worth shipping.
 
 **Puyallup**, a GEOS font in Convert format with 12- and 24-point sizes. The
 intro (`tools/mkintro.py`) uses the 12-point one. Its info block says: "ID
-789 ArtNouveau font from the "Upper LeftHand Corner" by MargeR2". It came to
-the project as a file from a GEOS font collection, with no terms of use
-attached. Before a release, check that it may be redistributed.
+789 ArtNouveau font from the "Upper LeftHand Corner" by MargeR2". No terms of
+use came with it. Before a release, check that it may be redistributed.
