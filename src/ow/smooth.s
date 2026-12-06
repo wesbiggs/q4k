@@ -120,8 +120,11 @@ TEXTROW  = 22
 SPLITLINE = $DC                 ; ECM on, fine scroll 7: the map ends
 SPLIT_YS  = (SPLITLINE + 1) & 7 ; the fine scroll whose bad line is that write
 SPLIT_BAD = SPLITLINE & 7       ; and the one whose bad line is the split's
+SPLIT_EARLY = 3                 ; the split is asked for this early, and
+SPLIT_DLY  = 8                  ; waits to the end of SPLITLINE:
+SPLIT_DBAD = 1                  ; the bad line's stolen cycles are most of it
         .assert (SPLIT_YS & 2) = 0, error, "irq_text tells SPLIT_YS from 7 by bit 1"
-TEXTLINE  = $E4                 ; the text's interrupt: two lines early,
+TEXTLINE  = $E3                 ; the text's interrupt: three lines early,
 TEXTWAIT  = $E5                 ; since it takes most of a line to get to
                                 ; its write, which waits for $E5 to pass
 FONT     = $A0                  ; the text's characters: screen codes 0-$5F
@@ -203,8 +206,8 @@ _sm_colend: .res 1              ; the raster line the last colour copy ended on
 _sm_irqline: .res 1             ; the line the interrupt began on
 _sm_irqend: .res 1              ; and ended on
 _sm_splitline: .res 1           ; the latest line a split's write came in
-irqstep:    .res 1              ; 0 the flip's next, 1 the split's (4 a line
-                                ; early), 2 the text's, 3 the events'
+irqstep:    .res 1              ; 0 the flip's next, 1 the split's, 2 the
+                                ; text's, 3 the events'
 _sm_ink:    .res 1              ; sm_say's colour
 
 built_dir:  .res 1              ; the way the back screen was built
@@ -1802,6 +1805,9 @@ PSZ      = 33
         .segment "OWCBSS"       ; (BSS is full: COMMON past OW-DATA)
 plan:       .res PSZ * 2
 split11:    .res 1              ; the split's first write to $D011
+splitdly:   .res 1              ; and the wait for it
+tune_owed:  .res 1              ; the music is the text's interrupt's to play
+tune_skip:  .res 1              ; (and so not the flip's)
 _sm_npc_ptr: .res 7             ; each person's sprite pointer ...
 _sm_npc_col: .res 7             ; ... and colour (engine.h)
 _sm_vx:     .res 7              ; on the screen: x, low byte ...
@@ -2082,16 +2088,15 @@ mx_next:
         lda     #7
 :       ora     #$40 | $10      ; (den: the screen is on, or no split)
         sta     split11
-        lda     #1              ; the split, on SPLITLINE -- or a line
-        ldy     #SPLITLINE      ; early if row 21's bad line is that line
-        cpx     #SPLIT_BAD      ; or the next, to be past its stolen cycles
-        beq     :+              ; and poll for the write (irqstep 4)
-        cpx     #SPLIT_YS
-        bne     :++
-:       lda     #4
-        dey
-:       sta     irqstep
-        sty     $D012
+        lda     #SPLIT_DLY      ; the split: two lines early, to time its
+        cpx     #SPLIT_BAD      ; write to the end of SPLITLINE (see "The
+        bne     :+              ; text window"), less the cycles row 21's
+        lda     #SPLIT_DBAD     ; bad line takes if it is that line
+:       sta     splitdly
+        lda     #1
+        sta     irqstep
+        lda     #SPLITLINE - SPLIT_EARLY
+        sta     $D012
         sec
         rts
 @flip:  lda     #IRQLINE
@@ -2145,7 +2150,7 @@ irq_mid:
         inc     evi
         jmp     @loop
 @sched: jsr     mx_next
-        bcs     @out
+        bcs     @spl
         cmp     $D012           ; due already?
         bcc     :+
         bne     @out
@@ -2153,6 +2158,11 @@ irq_mid:
         sta     $D019           ; latched it as $D012 was written: unlatch
         jmp     @loop           ; it, or it would come again at once
 @out:   jmp     $EA81
+@spl:   ldx     irqstep         ; the split, its line gone by already
+        beq     @out            ; behind the events? Then now, or it is
+        cmp     $D012           ; missed and the text shows the map's
+        bcs     @out            ; scroll and colour for a frame
+        jmp     irq_text
 
 ; The NMI: CIA 2's timer A, the corners going down; any other (RESTORE),
 ; the KERNAL's.
@@ -2550,7 +2560,20 @@ irq:
 :       sei
         lda     $D012
         sta     _sm_colend
-        lda     _sm_sproff
+        cmp     #SPLITLINE - SPLIT_EARLY - 16 ; ended so near the split
+        bcc     @tail0          ; that what is left (the people, the music)
+        cmp     #TEXTLINE + 12  ; would hold it or the text up? Then the
+        bcs     @tail0          ; people with interrupts on (no event is
+        lda     irqstep         ; left to race them for $D010), and the
+        cmp     #1              ; music, which banks the KERNAL out, after
+        beq     :+              ; the text's write (irq_text; see "The text
+        cmp     #2              ; window")
+        bne     @tail0
+:       lda     #1
+        sta     tune_owed
+        sta     tune_skip
+        cli
+@tail0: lda     _sm_sproff
         bne     @tail
         ldy     curoff
         lda     plan+P_EVM,y
@@ -2564,13 +2587,32 @@ irq:
 @tail:  lda     #0              ; every picture written
         sta     _sm_mxdirty
         inc     _sm_frame
-        jsr     ow_tune_irq     ; the music (ow_tune.s)
+        lda     tune_skip       ; the music (ow_tune.s), here or after the
+        bne     :+              ; text's write
+        jsr     ow_tune_irq
+:       sei
+        lda     #0
+        sta     tune_skip
         lda     $D012           ; (how late a split could be, for --peek)
         sta     _sm_irqend
         lda     gen_on          ; a continent being built is put down until
-        beq     :+              ; the main loop has had its frame (ow_gen.s)
-        jmp     gen_preempt
-:       jmp     $EA31
+        beq     @kb             ; the main loop has had its frame (ow_gen.s):
+        lda     $D012           ; a switch that keeps interrupts off for
+        cmp     #SPLITLINE - SPLIT_EARLY - 14 ; lines (the keyboard's scan
+        bcc     @pre            ; too), so after the split and the text if
+        cmp     #TEXTLINE + 12  ; they are near
+        bcs     @pre
+        cli
+:       lda     irqstep
+        beq     :+
+        lda     $D012
+        cmp     #TEXTLINE + 12
+        bcc     :-
+:       sei
+@pre:   jmp     gen_preempt
+@kb:    cli                     ; the keyboard's scan with the split's and
+        jmp     $EA31           ; the text's interrupts let in (see "The
+                                ; text window")
 
 ; ---------------------------------------------------------------------------
 ; The text window: two lines that stay put under a map that scrolls.
@@ -2580,8 +2622,8 @@ irq:
 ; the VIC starts a character row on each line whose low three bits are the
 ; fine scroll (a "bad line"), so with the map's fine scroll (0-7) row 22 would
 ; start anywhere in eight lines, and the text would bob as the map moves. So
-; round line $DD, once row 20 has begun whatever the fine scroll, this sets
-; it to 7: row 22 starts at $E7 every frame, and 22 and 23 are $E7-$F6, just
+; at the end of line $DC, once row 20 has begun whatever the fine scroll,
+; this sets it to 7: row 22 starts at $E7 every frame, and 22 and 23 are $E7-$F6, just
 ; above the bottom border. (Row 21 starts where it would have, or, if the
 ; write came before its bad line, at $DF; or starts again at $DF; in every
 ; case the VIC has counted it once by $E7.) What it shows between the map
@@ -2591,67 +2633,82 @@ irq:
 ; turns it off again just before the text. Black on black: a band below the
 ; map, always the same.
 ;
-; A late interrupt must not wait those 55 cycles: the write would then come
-; partway across $E7, and the left of the text's first line (the names)
-; would be black, as an NTSC machine showed. So the second interrupt writes
-; at once if it starts on $E6 or later, and the first does the second's work
-; itself if it ends on $E4 or later, when the second would be missed. The
-; second is asked for on $E4, not $E5: the KERNAL's way in and this one's
-; take most of a line, and from $E5 it often got to its look on $E6, wrote
-; at once, and line $E6 showed the map's last row right of where it did.
-; Nothing may keep interrupts off from a few lines before $DC to $E6: not
-; sm_guard's copies, and not gen_run()'s switch to the builder (ow_gen.s).
+; When the first write lands. It must come after the last of the map's
+; pixels on $DC, the map's last line, and before $DD's are drawn; and with
+; the map's fine scroll 5, whose bad line (row 21's) is $DD, before the VIC
+; takes the CPU for that line, at cycle 12. So it is timed to the right
+; border at the end of $DC: the interrupt is asked for on $D9
+; (SPLITLINE - SPLIT_EARLY), loops on $D012 to the start of $DC, and waits
+; there (splitdly) to cycle 58-63 of it, or 0-5 of $DD. With fine scroll 4,
+; whose bad line is $DC itself, the VIC's 40 cycles are most of that wait.
+; (Written as the line starts, it came behind those cycles at cycle 55 of
+; $DD, and that line showed the map below the bottom corners: the flicker
+; walking north and south. Written by an interrupt asked for on $DC, a few
+; cycles late was a few pixels of $DD.) The three lines' lead lets the
+; interrupt come in a line late and still be on time; one later than that
+; writes at once.
 ;
-; The first write must come after row 20's last possible bad line ($D7) and
-; before cycle 58 of line $DF: later than that, with the map's fine scroll
-; at 0, the VIC would count row 21 twice and show row 23 in row 22's place.
-; The interrupt at $DC writes in $DD (--peek sm_splitline is the latest
-; line seen just after the write), so that holds unless something keeps
-; interrupts off for longer than a couple of lines round there: see
-; sm_guard. Later is not much worse: row 22 then starts at $E0 and is drawn
-; again from $E7, so the text is right and a few lines of the band show it
-; early, for a frame. Measured over openworld-sail's 59 steps, with a
-; continent built on the way: $E1 on PAL, $E2 on NTSC and with the REU.
+; Nor may the first write change the fine scroll as the VIC decides a bad
+; line: on $DD with fine scroll 5 that counts a row too many, and row 23
+; shows in row 22's place for a frame. So with fine scroll 5 the first write
+; keeps the map's fine scroll (writing the same one changes nothing for the
+; VIC) and only turns the band black, and the fine scroll 7 waits for $DE.
+; mx_next works the write out beforehand (split11). Later than cycle 58 of
+; $DF, with fine scroll 0, the VIC would count row 21 twice; a write that
+; late (--peek sm_splitline is the latest line seen just after it) means
+; something held interrupts off for lines.
 ;
-; Nor may the first write land at the start of row 21's own bad line, as
-; the VIC decides it is one: there, changing the fine scroll makes the VIC
-; count a row too many, and row 23 shows in row 22's place for a frame. With
-; the map's fine scroll 5 that bad line is $DD, where the write lands at
-; about cycle 10-15 -- on NTSC, whose lines are two cycles longer, often
-; the first of those (VICE's -ntsc, walking north and south: one frame in
-; nine, the names' line flickering away). So with fine scroll 5 the first
-; write keeps the map's fine scroll (writing the same one changes nothing
-; for the VIC) and only turns the band black, and the fine scroll 7 waits
-; for $DE, past that bad line: the band starts where it does in every other
-; frame. mx_next works out the write (split11) beforehand, so that it lands
-; no later than it always did. Every other fine scroll's bad line is clear
-; of $DD's left border.
+; The second write has to land at the end of line $E6, in the right border,
+; after the last of its pixels and before $E7's bad line. It is asked for on
+; $E3 (TEXTLINE), with the same line's lead, and waits for $E5 to pass and
+; then some 55 cycles. A late one must not wait: the write would then come
+; partway across $E7, and the left of the names' line would be black. So it
+; writes at once if it starts on $E6 or later, and the split does its work
+; itself if it ends on TEXTLINE or later, when it would be missed.
 ;
-; Nor may a bad line hold the write up. The VIC takes the CPU for some 40
-; cycles of a bad line from cycle 15, and the interrupt at $DC is still on
-; its way in then if that line is row 21's (fine scroll 4), or reaches its
-; write just as it starts if that is $DD (fine scroll 5): the write came at
-; cycle 55 of $DD, and that line showed the map, its last line flickering
-; on below the bottom corners (VICE, walking north and south a pixel a
-; frame). So with fine scroll 4 or 5 the interrupt is asked for on $DB
-; (irqstep 4), lets the bad line go by in a loop on $D012, and writes at
-; the start of $DD as the other way does, before the cycles are taken.
-;
-; The second write has to land at the end of line $E6, in the
-; right border, after the last of its pixels and before $E7's bad line.
+; So nothing may keep interrupts off from some twenty lines before $D9 to
+; $E6 for more than a line or so. What does it otherwise:
+;  - sm_guard's copies, and ow-isles' drawing (wfog.s's isl_run), which
+;    is given only as much time as there is before sm_guard0;
+;  - gen_run()'s switch to the builder (ow_gen.s's SPLIT0);
+;  - the flip's interrupt itself, on NTSC, whose colour copy (interrupts
+;    on) can end just before the split: what it does after (the people's
+;    sprites, the music, the keyboard's scan, gen_preempt's switch) would
+;    hold the split back by lines. So if the copy ends that near, the
+;    people go with interrupts on (no event is left to race them for
+;    $D010), the music, which banks the KERNAL out, is left to the text's
+;    interrupt to play after its write (tune_owed), the keyboard is scanned
+;    with interrupts on, and a switch to the builder waits for the text;
+;  - an event of the multiplexer's (irq_mid), after which the split's line
+;    may have gone by: irq_mid then does the split at once rather than miss
+;    it, which would leave the text on the map's colour and scroll.
+; The KERNAL's GETIN keeps them off for a line or so; the lead covers it.
+; Measured in VICE by stopping on every write to $D011 and grabbing the
+; frame (VICE's own picture): a frame in some thousands still shows a line.
 ;
 ; The flip's interrupt at 250 puts the map's own scroll back for the next
-; frame. Each of these is a few dozen cycles and leaves by $EA81: only the
-; flip's goes on to the KERNAL's keyboard scan.
+; frame. The others are a few dozen cycles (and the waits) and leave by
+; $EA81: only the flip's goes on to the KERNAL's keyboard scan.
 irq_text:
         lda     #$01
         sta     $D019
         lda     irqstep
         cmp     #2
-        bcs     @not1           ; (2 the text's, 4 the split a line early)
+        beq     @text
         ldx     split11         ; extended colour, multicolour: black; and
-        stx     $D011           ; the fine scroll 7, 24 rows (mx_next)
-@split: lda     #0
+        lda     #SPLITLINE - 1  ; the fine scroll 7, 24 rows (mx_next): here
+:       cmp     $D012           ; on SPLITLINE - 3, to the start of
+        bcs     :-              ; SPLITLINE (cycle 0-6), then to its end
+        .assert >* = >:-, error, "irq_text: the poll for SPLITLINE crosses a page"
+        ldy     splitdly
+        lda     $D012           ; (or at once if late)
+        cmp     #SPLITLINE + 1
+        bcs     :++
+:       dey
+        bne     :-
+        .assert >* = >:-, error, "irq_text: the split's wait crosses a page"
+:       stx     $D011
+        lda     #0
         sta     $D021
         lda     #$18            ; text: no fine scroll, 40 columns
         sta     $D016
@@ -2675,13 +2732,6 @@ irq_text:
         lda     #2
         sta     irqstep
         jmp     $EA81
-@not1:  beq     @text           ; (2)
-        ldx     split11         ; 4: here on SPLITLINE - 1, through the bad
-        lda     #SPLITLINE      ; line on SPLITLINE to the start of the
-:       cmp     $D012           ; line after, and the write as the other
-        bcs     :-              ; way makes it (by cycle 13, a page crossed or not)
-        stx     $D011
-        jmp     @split
 @text:  lda     den             ; the text's, ready
         ora     #$07
         tax
@@ -2700,19 +2750,28 @@ irq_text:
         sta     $D012
         lda     #0
         sta     irqstep
-        jmp     $EA81
+        lda     tune_owed       ; the music the flip's interrupt left, if
+        beq     :+              ; it ran late (the flip's colour copy, on
+        lda     #0              ; NTSC)
+        sta     tune_owed
+        jsr     ow_tune_irq
+:       jmp     $EA81
 
 ; void sm_guard(void) -- wait while the split is near: from about twenty
 ; lines before it until it is done. For whatever is about to keep interrupts
 ; off for up to sixteen lines (a row copied out of the vault, an REU
 ; transfer), which would hold the split back past where it works. Clobbers A.
-GUARD0 = SPLITLINE - 17
+GUARD0 = SPLITLINE - SPLIT_EARLY - 17  ; (the split is asked for early)
+GUARD1 = TEXTWAIT + 3
+sm_guard0 = GUARD0              ; (wfog.s's isl_run: how long it has)
+sm_guard1 = GUARD1
+        .export sm_guard0, sm_guard1
 sm_guard:
 _sm_guard:
 :       lda     $D012
         cmp     #GUARD0
         bcc     @ok
-        cmp     #TEXTWAIT + 3
+        cmp     #GUARD1
         bcc     :-
 @ok:    rts
 

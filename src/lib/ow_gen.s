@@ -37,9 +37,10 @@
 
 ZP_N    = 18                    ; sreg, regsave, ptr1-4, tmp1-4
 GEN_SP  = $7F                   ; the thread's stack is $0100-$017F
-SPLIT0  = $D6                   ; gen_run() starts nothing from here (a few
-SPLIT1  = $E6                   ; lines before smooth.s's SPLITLINE, $DC) to
-                                ; the text's interrupt (TEXTLINE, $E4) and
+SPLIT0  = $D3                   ; gen_run() starts nothing from here (six
+SPLIT1  = $E6                   ; lines before smooth.s's split interrupt,
+                                ; $D9, three before its SPLITLINE, $DC) to
+                                ; the text's interrupt (TEXTLINE, $E3) and
                                 ; the line it waits for to pass ($E5)
 
         .segment "BSS"

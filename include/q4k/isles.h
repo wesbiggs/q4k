@@ -31,19 +31,22 @@
 #define ISL_AREA    0xF000      /* under the KERNAL, past the music's */
 #define ISL_TABLE   ISL_AREA
 #define ISL_PARAMS  (ISL_TABLE + ISL_CELLS * ISL_ENTRY)    /* $F2E0 */
-#define ISL_CODE    0xF460      /* isl_draw */
+#define ISL_CODE    0xF400      /* isl_draw */
 #define ISL_END     0xF600      /* the land's fog (owgame.h's OWG_WFOG) */
 
 /* isl_draw's arguments, at ISL_PARAMS: a run of the sea in cell `cell`,
    from its square (lx, ly), n long, across or down (down 1), drawn over
    what is at dst (WORLD: the deep sea there already). Called with the
-   machine in all-RAM (vault_enter()), interrupts off. */
+   machine in all-RAM (vault_enter()), interrupts off. It draws what quota
+   allows, leaves lx, ly, n and dst where it got to, and returns how many
+   are left: the caller calls again until none are (isl_draw.s). */
 #define ISL_P_CELL  (ISL_PARAMS + 0)
 #define ISL_P_LX    (ISL_PARAMS + 1)
 #define ISL_P_LY    (ISL_PARAMS + 2)
 #define ISL_P_N     (ISL_PARAMS + 3)
 #define ISL_P_DOWN  (ISL_PARAMS + 4)
 #define ISL_P_DST   (ISL_PARAMS + 5)
+#define ISL_P_QUOTA (ISL_PARAMS + 7)    /* what a call may spend */
 
 /* A town of an island is TOWN_PROC + 1 + its cell, a dungeon NUM_DUNGEONS
    + its cell: generated as a continent's are, as if a land of their own,

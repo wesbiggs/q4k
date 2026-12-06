@@ -553,10 +553,12 @@ _wf_draw:
 
         .export _isl_run
         .import _kc, _kx, _ky, _vc_n, _vc_dstep, _sm_guard
+        .import sm_guard0, sm_guard1
         .import vault_enter, vault_leave
 
 ISL_PARAMS = $F2E0
-ISL_CODE   = $F460
+ISL_CODE   = $F400
+ISL_FAR    = 64                 ; isl_draw's budget a call, the split past
 
         .segment "OVWCODE"
 
@@ -586,10 +588,28 @@ _isl_run:
         asl     a
         ora     _kx
         sta     ISL_PARAMS + 5
-        jsr     _sm_guard
+@more:  jsr     _sm_guard       ; as much a call as there is time for
+        ldx     #ISL_FAR        ; before the split (isl_draw.s), with
+        lda     $D012           ; interrupts let in between: the whole run
+        cmp     #<sm_guard1     ; at once could hold it up by most of a
+        bcs     @q              ; frame. Past it: plenty; before it, a unit
+        eor     #$FF            ; (a square of the sea, ISL_COST an
+        sec                     ; island's) a four lines left, less the
+        adc     #<(sm_guard0 - 8) ; call's own start (sm_guard0 - 8 - line)
+        ldx     #1
+        bcc     @q
+        lsr     a
+        lsr     a
+        beq     @q
+        tax
+@q:     stx     ISL_PARAMS + 7
         jsr     vault_enter
         jsr     ISL_CODE
-        jmp     vault_leave
+        tax
+        jsr     vault_leave
+        txa
+        bne     @more
+        rts
 
 ; unsigned char * __fastcall__ kept_at(unsigned int x, unsigned char y,
 ;                                      unsigned char down)

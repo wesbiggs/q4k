@@ -7,6 +7,14 @@
 ; with the deep sea (load_run()). It knows nothing of either program but
 ; the addresses isles.h fixes, and keeps zero page as it found it.
 ;
+; A call draws as much of the run as P_QUOTA allows, a square costing 1
+; (some 150 cycles) or, in an island's block, 5 (up to some 700), then leaves
+; where it got to in the arguments and returns how many squares are left
+; (0: the run is done), so that the caller can let interrupts in between
+; calls: a run drawn whole could keep them off for most of a frame, and hold
+; up the text window's split. The caller gives as much as there is time for
+; before the split (wfog.s's isl_run, smooth.s's sm_guard).
+;
 ; A square is an island's if its block (8 by 8 squares) is the island's:
 ; land where the island's 4 by 4 at (2, 2) of it has a square, shallow
 ; water round those, the rest of the block left as it is.
@@ -27,6 +35,8 @@ P_DST      = $F2E5
 ISL_STATE  = $FBE0              ; a byte a cell: bit 7 a sea cave fallen in
 
 T_WATER    = $64
+P_QUOTA    = $F2E7              ; what the call may spend (see the head)
+ISL_COST   = 5                  ; an island's square's
 
 ent        = $FB                ; the cell's entry (saved and put back)
 dst        = $FD                ; where the square goes
@@ -54,6 +64,7 @@ isl_draw:
 @nc:    dex
         bne     :-
 @got:   ldy     #0
+        sty     n               ; (none left, if the cell has none)
         lda     (ent),y
         beq     @done           ; (a cell with none)
         sta     cnt
@@ -61,13 +72,15 @@ isl_draw:
         sta     dst
         lda     P_DST+1
         sta     dst+1
-        lda     P_LX
-        sta     lx
-        lda     P_LY
-        sta     ly
-        lda     P_N
-        sta     n
+        ldx     #2              ; lx, ly, n
+:       lda     P_LX,x
+        sta     lx,x
+        dex
+        bpl     :-
+        lda     n
         beq     @done
+        lda     P_QUOTA
+        sta     quota
 @sq:    jsr     one
         lda     P_DOWN
         beq     @across
@@ -85,12 +98,24 @@ isl_draw:
         bne     @next
         inc     dst+1
 @next:  dec     n
+        beq     @done
+        dec     quota
         bne     @sq
+        ldx     #2              ; enough for one call: where it got to, for
+:       lda     lx,x            ; the next (n, left in A, is not 0)
+        sta     P_LX,x
+        dex
+        bpl     :-
+        lda     dst
+        sta     P_DST
+        lda     dst+1
+        sta     P_DST+1
 @done:  ldx     #3
 :       lda     zsave,x
         sta     ent,x
         dex
         bpl     :-
+        lda     n
         rts
 
 ; The square (lx, ly), if an island's block is where it is.
@@ -117,6 +142,13 @@ one:    lda     lx
         bne     @find
         rts
 @found: stx     isl
+        lda     quota           ; (the costly kind: ISL_COST, the dec after
+        sec                     ; this call included, and the call's last
+        sbc     #ISL_COST - 1   ; if that is all it had left)
+        beq     :+
+        bcs     :++
+:       lda     #1
+:       sta     quota
         iny
         lda     (ent),y
         sta     mlo
@@ -251,4 +283,5 @@ tx      = SCR + 15
 dx      = SCR + 16
 dy      = SCR + 17
 zsave   = SCR + 18             ; (4)
+quota   = SCR + 22             ; what this call may still spend
 bits:   .byte 1, 2, 4, 8, 16, 32, 64, 128
