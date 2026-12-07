@@ -24,11 +24,10 @@ extern char          eng_text[41];
 #define TALK_INN  1
 unsigned char talk_entry(void);
 
-/* The shop: eng_a is the kind (SHOP_*). The same entry holds the screens
-   that are not a place: the help screen (SHOP_HELP) and the party's
-   (SHOP_PARTY). (What a beaten monster drops is shop.h's gear_drop().) */
+/* The shop: eng_a is the kind (SHOP_*). The same entry holds the help
+   screen (SHOP_HELP), which is not a place. (What a beaten monster drops
+   is shop.h's gear_drop(); the party screen is owparty's.) */
 #define SHOP_HELP  0xFE
-#define SHOP_PARTY 0xFD
 unsigned char shop_entry(void);
 
 #endif /* Q4K_ENGINE_H */

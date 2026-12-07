@@ -575,18 +575,21 @@ def build(setname):
 
 
 def write_figs(hero):
-    """The classes' frames again, for the party screen (src/owtown.c): in a
-    segment of their own, which its cfg puts on a sprite block's boundary
-    in VIC bank 0."""
+    """The classes' frames again, for owparty's pages (the party's making
+    and the party screen): in a segment of their own, on a sprite block's
+    boundary, which owparty copies into its bitmap's VIC bank."""
     out = ["; GENERATED from assets/monsters.txt by tools/mkoverworld.py -- "
            "do not edit.",
            "",
-           "; The party's figures for the party screen (src/owtown.c): each "
-           "class's",
+           "; The party's figures for owparty's pages (src/lib/ow_figure.c): "
+           "each class's",
            "; two frames, 64 bytes a block, as the engines and the fight have "
            "them,",
            "; then each class's skin, the same way (a hi-res sprite over the "
            "figure).",
+           "; owparty copies them into its bitmap's VIC bank "
+           "(src/ow/partytext.s),",
+           "; so they may be anywhere, on a sprite block.",
            "",
            "        .export _ow_figs",
            '        .segment "OWFIGS"',
@@ -595,9 +598,6 @@ def write_figs(hero):
         out.append("        .byte " + ",".join("$%02X" % x for x in b)
                    + "   ; " + name)
     out += ["",
-            "; The VIC sees the character ROM at $1000-$1FFF of bank 0.",
-            "        .assert _ow_figs >= $2000 && _ow_figs + %d <= $4000, "
-            "lderror, \"ow_figs: not where the VIC can see it\"" % (64 * len(hero)),
             "        .assert (_ow_figs & 63) = 0, lderror, "
             "\"ow_figs: not on a sprite block\"",
             ""]

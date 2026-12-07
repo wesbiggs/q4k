@@ -81,9 +81,9 @@ CLAUDE.md covers what the harness can do (`--keys`, `--poke`, `--peek`,
 ```
 src/openworld.c     the bootstrap: the splash, the lands, then an engine
 src/ow/             the engine (built twice, ow-cpu and ow-reu) and its overlays
-src/owtown.c        the screens of text: shops, inns, the party, help, a fight
+src/owtown.c        the screens of text: shops, inns, help, a fight
 src/owtalk.c        a conversation
-src/owparty.c       the party's making, for a new game
+src/owparty.c       the party's making, for a new game, and the party screen (I)
 src/owseed.c        the seed, asked for (SHIFT+F1 on the splash)
 src/fight/          the fight module, loaded by owtown and by the arena
 src/owarena.c       the multicolour arena: pick any fight

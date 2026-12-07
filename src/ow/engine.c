@@ -554,10 +554,12 @@ void save_game(void)
     sm_say(ok ? s_saved : s_unsaved);
 }
 
-/* The text screens' programs: src/owtown.c (the shops, the inns, the
-   party, help, a fight) and src/owtalk.c (a conversation). */
+/* The text screens' programs: src/owtown.c (the shops, the inns, help, a
+   fight) and src/owtalk.c (a conversation); and the party screen's, on
+   the making's bitmap (src/owparty.c). */
 const char owtown[] = "owtown";
 const char owtalk[] = "owtalk";
+static const char owparty[] = "owparty";
 
 /* The loader's icon for the load that comes next (q4k/ow.h): the die,
    rolling, for a world being built, or for a fight with whatever the dice
@@ -735,7 +737,7 @@ static void quit(void)
     ow_leave(s_boot);
 }
 
-/* The text screens' program for the keys (?) and the party (I). */
+/* The text screens' program for the keys (?). */
 static void __fastcall__ screen(unsigned char mode)
 {
     OWB->mode = mode;
@@ -993,8 +995,9 @@ static unsigned char typed(void)
     case ' ':                   /* the party's status, hidden or shown */
         st_toggle();
         break;
-    case 'i':                   /* the party's screen (owtown) */
-        screen(OWB_PARTY);      /* (neither returns) */
+    case 'i':                   /* the party's screen (owparty) */
+        OWB->mode = OWB_PARTY;  /* (neither returns) */
+        ow_leave(owparty);
     case '?':                   /* the keys (owtown) */
         screen(OWB_HELP);
     case 0x03:                  /* RUN/STOP: quit */

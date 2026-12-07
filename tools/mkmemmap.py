@@ -290,13 +290,11 @@ def blocks():
         return seg(segs, head)[0], seg(segs, code)[1]
 
     eng = engine(cpu)
-    town_low = span(town, 0x0801, 0x37FF, skip=("OWFIGS",))
+    town_low = span(town, 0x0801, 0x37FF)
     town_high = span(town, 0x4000, 0xAFFF)
     town_lo = [
         B(town_low, "townlow", "town",
           "owtown low: main, inn rumours, fight caller, C library"),
-        B(seg(town, "OWFIGS"), "owfigs", "video",
-          "Party screen's figures: sprite blocks (OWFIGS)"),
         [0x37C0, 0x37FF, "cstack", "town", "C stack (top of MAIN, grows down)"],
     ]
     town_bss = [
@@ -334,12 +332,12 @@ def blocks():
                "local[]: each continent built here once"),
          ] + top},
         {"id": "party", "name": "Party",
-         "sub": "owparty, after F1: the story and the party",
+         "sub": "owparty: the party made after F1, or the party screen (I)",
          "blocks": low + loader + [
              textscr,
              B(span(party, 0x0801, 0x7FFF, skip=("BSS", "OWCBSS")),
                "owparty", "party",
-               "owparty: questions, party, v2t and the intro's font"),
+               "owparty: questions, party screen, v2t and the intro's font"),
              B(seg(party, "BSS"), "partybss", "party", "owparty BSS"),
              [0x7FC0, 0x7FFF, "cstack", "party",
               "C stack (top of MAIN, grows down)"],
@@ -378,13 +376,12 @@ def blocks():
                "Dungeon overlay's scratch: what is seen of the level")]
              + top},
         {"id": "owtown", "name": "Text screens",
-         "sub": "owtown: shop, inn, party (I), help (?)",
+         "sub": "owtown: shop, inn, help (?), fight",
          "blocks": low + loader + [textscr] + town_lo + [
              [0x3800, 0x3FFF, "charset", "video",
               "Text charset, with read-only data in its spare glyphs"],
              B(town_high, "townhigh", "town",
-               "owtown high: shops, inn, arms, bestiary, party screen, "
-               "charset_install"),
+               "owtown high: shops, inn, arms, bestiary, charset_install"),
              [town_high[1] + 1, od[1], "owdatastale", "stale",
               "OW-DATA, partly overwritten (reloaded on the way back)"],
          ] + town_bss + top},

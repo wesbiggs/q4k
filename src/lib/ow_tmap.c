@@ -14,8 +14,7 @@
  * land itself: home is in the RAM under the I/O area and the continent the
  * party is on in the RAM under the KERNAL, where the engine keeps it
  * (vault.s), and both are still there in owtown. The party screen's M lists
- * the maps carried, each by the place of its land nearest the square, as
- * the game's treasure_maps() did ("12 leagues west, 3 north of Millford").
+ * the maps carried (src/lib/ow_plook.c, in owparty).
  *
  * In HIGH (the Makefile's --code-name), which a fight overwrites: none of
  * this runs after one in the same load.
@@ -24,7 +23,6 @@
 #include <conio.h>
 #include <c64.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include <q4k/actor.h>
 #include <q4k/game.h>
@@ -33,8 +31,6 @@
 #include <q4k/owgame.h>
 #include <q4k/shop.h>
 #include <q4k/tiles.h>
-#include <q4k/town_data.h>
-#include <q4k/town_gen.h>
 #include <q4k/vault.h>
 
 #define NONE      0xFF
@@ -42,8 +38,6 @@
                                    (src/ow/world.c) */
 #define HOME_AT   0xD000        /* vault.s: home, 64 by 64 */
 #define KEPT_AT   0xE000        /* and the continent kept, 64 by 31 */
-
-static char msg[41];
 
 /* --- a map ---------------------------------------------------------------- */
 
@@ -104,130 +98,5 @@ void ow_spoils(void)
     }
     textcolor(COLOR_GRAY2);
     cputsxy(1, 22, "Press a key.");
-    cgetc();
-}
-
-/* --- the maps carried -------------------------------------------------- */
-
-static const char *const compass[4] = { "north", "east", "south", "west" };
-
-/* Land l's place nearest (x, y), by the longer way across or down, and
-   its square; and its name. Home's are Millford, the castle, the Hollow
-   Crown, Maldrath's lair and a town (isle.h's order); a continent's its
-   story place and a town. */
-static unsigned char near_x, near_y;
-
-static const char *nearest(unsigned char l, unsigned char x, unsigned char y)
-{
-    unsigned char i, n, d, dx, dy, px, py, best = 255, at = 0, was;
-    const char *name;
-
-    n = l == ISLE_HOME ? OW_PLACES : 2;
-    for (i = 0; i < n; ++i) {
-        px = l == ISLE_HOME ? OW->home_fx[i] : OW->ipx[l][i];
-        py = l == ISLE_HOME ? OW->home_fy[i] : OW->ipy[l][i];
-        dx = px > x ? px - x : x - px;
-        dy = py > y ? py - y : y - py;
-        d = dx > dy ? dx : dy;
-        if (d < best) {
-            best = d;
-            at = i;
-            near_x = px;
-            near_y = py;
-        }
-    }
-    if (l == ISLE_HOME) {
-        switch (at) {
-        case 0: return town_names[TOWN_MILLFORD];
-        case 1: return town_names[TOWN_CASTLE];
-        case 2: return "the Hollow Crown";
-        case 3: return "Maldrath's lair";
-        }
-    } else if (!at) {
-        d = OW->slot[l];        /* which story place (slot.c) */
-        if (d & 1) {
-            return d >> 1 ? "Blackpit" : "the Drowned Stair";
-        }
-        return town_names[TOWN_WARDLOW + (d >> 1)];
-    }
-    was = land;
-    land = l;                   /* town_gen_name() reads it */
-    name = town_gen_name();
-    land = was;
-    return name;
-}
-
-/* " 18 leagues west" and the like, onto the end of msg; `more` leaves out
-   "leagues" after the first. */
-static void leg(unsigned char from, unsigned char to, unsigned char neg,
-                unsigned char pos, unsigned char more)
-{
-    unsigned char n = to < from ? from - to : to - from;
-
-    if (!n) {
-        return;
-    }
-    if (msg[0]) {
-        strcat(msg, ", ");
-    }
-    utoa(n, msg + strlen(msg), 10);
-    if (!more) {
-        strcat(msg, n == 1 ? " league" : " leagues");
-    }
-    strcat(msg, " ");
-    strcat(msg, compass[to < from ? neg : pos]);
-}
-
-void tmap_list(void)
-{
-    unsigned char i, row = 3, l, x, y;
-    const char *name;
-    unsigned int t;
-
-    VIC.spr_ena = 0;
-    clrscr();
-    textcolor(COLOR_YELLOW);
-    cputsxy(1, 0, "Treasure maps");
-    textcolor(COLOR_GRAY1);
-    chlinexy(0, 1, 40);
-    for (i = 0; i < OWG_MAPS; ++i) {
-        t = G->tmap[i];
-        if (!t) {
-            continue;
-        }
-        l = OWG_TMAP_LAND(t);
-        x = OWG_TMAP_X(t);
-        y = OWG_TMAP_Y(t);
-        textcolor(COLOR_LIGHTBLUE);
-        if (l == ISLE_HOME) {
-            strcpy(msg, "Keldmarch");
-        } else {
-            strcpy(msg, "Over the ");
-            strcat(msg, compass[l]);
-            strcat(msg, " sea");
-        }
-        cputsxy(1, row, msg);
-        name = nearest(l, x, y);
-        msg[0] = '\0';
-        leg(near_x, x, 3, 1, 0);
-        leg(near_y, y, 0, 2, msg[0] != '\0');
-        strcat(msg, " of");
-        textcolor(COLOR_WHITE);
-        cputsxy(3, row + 1, msg);
-        if (strlen(msg) + strlen(name) < 37) {
-            cputc(' ');         /* the place on the same line */
-            --row;
-        } else {
-            gotoxy(3, row + 2);
-        }
-        cputs(name);
-        row += 4;
-    }
-    textcolor(COLOR_WHITE);
-    if (row == 3) {
-        cputsxy(1, 3, "You carry no treasure maps.");
-    }
-    textcolor(COLOR_GRAY2);
-    cputsxy(1, 24, "Stand on the spot and press L");
     cgetc();
 }

@@ -13,6 +13,11 @@
  * (screendump.py --splash quick), makes a lone warrior outside Millford
  * without asking.
  *
+ * The engine's I loads it too, with OWB_PARTY: the party screen
+ * (src/lib/ow_plook.c), on the same bitmap as the making, with the
+ * engine's music carried on (src/lib/ow_play.s) as owtown carries it on,
+ * and the game block read before and written back after.
+ *
  * Its pages are a bitmap in VIC bank 2 (src/ow/partytext.s), in the
  * intro's font: opened here before they are asked and closed before the
  * engine is loaded, which wants the text screen. Linked with
@@ -28,6 +33,11 @@
 #include <q4k/pgtext.h>
 #include <q4k/tiles.h>
 
+/* The music the engine left paused (src/lib/ow_play.s). */
+void owt_music_on(void);
+void owt_music_off(void);
+extern unsigned char owt_nowait;    /* the pause need not wait for VICE */
+
 /* What the game's modules here (actor.c, owgame.c, ow_party.c) read and
    write of game.c's: defined here instead, so that game.c is not linked,
    nor the map, the land generator and the vault it brings with it. The
@@ -40,7 +50,7 @@ int main(void)
 {
     unsigned char mode = OWB->mode;
 
-    if (mode != OWB_NEW && mode != OWB_QUICK) {
+    if (mode != OWB_NEW && mode != OWB_QUICK && mode != OWB_PARTY) {
         cputs("Load OPENWORLD: it builds the world.");
         for (;;) {
         }
@@ -48,6 +58,23 @@ int main(void)
     VIC.bordercolor = COLOR_BLACK;
     VIC.bgcolor0    = COLOR_BLACK;
     *(unsigned char *)0x0291 = 0x80;    /* C=+Shift keeps this set */
+    if (mode == OWB_PARTY) {    /* I: the party screen */
+        while (kbhit()) {       /* (what was typed while it loaded) */
+            cgetc();
+        }
+        owg_in();
+        owt_music_on();         /* the engine's, carried on */
+        pg_open();
+        VIC.ctrl1 |= 0x10;      /* the screen on: the loader left it off */
+        ow_party_look();
+        /* (no drive: no wait) back to the engine */
+        owt_nowait = ow_cached("ow-data");
+        owt_music_off();        /* paused, for the engine to carry on with */
+        clrscr();
+        pg_close();
+        owg_out();
+        ow_back();              /* (never returns) */
+    }
     if (mode == OWB_NEW) {
         pg_open();              /* (the screen stays off until it asks) */
     }

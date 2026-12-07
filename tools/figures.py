@@ -5,7 +5,7 @@ the tools that make them for the open world's programs.
 assets/monsters.txt has the party's three classes and the monsters, drawn
 for the arena (src/fight/); the open world (tools/mkoverworld.py) walks the
 same three, and its villager, so a member looks the same on the map, on the
-party screen (src/owtown.c) and in a fight. Each figure idles between two
+party screen (src/lib/ow_plook.c) and in a fight. Each figure idles between two
 frames, the bob: drawn once, the second frame is the first sunk a row onto
 its feet, which stay where they are (bob()).
 

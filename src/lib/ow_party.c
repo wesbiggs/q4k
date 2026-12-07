@@ -90,7 +90,7 @@ static const unsigned char name_pron[NUM_NAMES] = {
 static const char *const p_obj[4]  = { "them", "him", "her", "it" };
 static const char *const p_poss[4] = { "Their", "His", "Her", "Its" };
 /* P steps them on: he/him, she/her, they/them, it, and round again (as
-   the party screen, owtown's I, does). */
+   the party screen, the engine's I, does: src/lib/ow_plook.c). */
 static const unsigned char pron_next[4] = {
     PRON_IT, PRON_SHE, PRON_THEY, PRON_HE       /* after they, he, she, it */
 };

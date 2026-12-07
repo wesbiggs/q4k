@@ -381,22 +381,28 @@ u_ow_board() {
 # over his dagger, and a treasure map of Keldmarch (the game block's
 # tmap[0], $554E: home, 14,21), on owtown's spoils screen (owtown loaded
 # again: src/lib/ow_tmap.c). A key and the engine is back; I, then M,
-# lists the map from the place nearest it. The j's are padding while
-# owtown and the engine load.
+# lists the map from the place nearest it, on owparty's bitmap, which a
+# text dump cannot read: so the line is read from owparty's tmap_text
+# (src/lib/ow_plook.c), PETSCII, its bytes printed last first. The j's are
+# padding while owtown, owparty and the engine load.
 u_ow_spoils() {
     pad=$(printf 'j%.0s' $(seq 60))
+    at=$(sed -n 's/^al 00\([0-9A-F]*\) \._tmap_text$/\1/p' build/owparty.lbl)
     out=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=1 \
         --poke loot_always=128 \
         --keys "ddjjjjjjjjjjjjjjjjjjjj      $(printf 'w%.0s' $(seq 20))j${pad}i${pad}m" \
-        --settle 40 --until '5 leagues west, 7 north of Millford' \
-        --peek party+193:2 2>&1)
+        --settle 40 --until-peek "\$$at=53" \
+        --peek party+193:2 --peek "\$$at:40" 2>&1)
     map=$(echo "$out" | sed -n 's/.*party+193 @ .* = \([0-9]*\) .*/\1/p')
-    if [ "$map" = 21838 ] && echo "$out" | grep -q 'Keldmarch' \
-        && echo "$out" | grep -q '5 leagues west, 7 north of Millford'; then
+    line=$(echo "$out" | sed -n 's/.*\$'"$at"'+0 @ .* (\$\([0-9A-F]*\)).*/\1/p' \
+        | python3 -c 'import sys; b = bytes.fromhex(sys.stdin.read().strip())[::-1]
+print(bytes(c ^ 0x20 if 0x41 <= c <= 0x5A else c & 0x7F if 0xC1 <= c <= 0xDA
+            else c for c in b.split(b"\0")[0]).decode())')
+    if [ "$map" = 21838 ] && [ "$line" = '5 leagues west, 7 north of Millford' ]; then
         result PASS openworld-spoils
     else
-        result FAIL openworld-spoils "map ${map:-?}, not 21838, or the list is not 5 west, 7 north of Millford"
+        result FAIL openworld-spoils "map ${map:-?}, not 21838, or the list's line '${line}', not 5 west, 7 north of Millford"
     fi
 }
 

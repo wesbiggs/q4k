@@ -67,7 +67,7 @@ HIMODS   := arms panel actor quest ow_figure
 # constants and costs about a tenth of their size: the screens of text lose
 # nothing by it. Not the generators, whose timing was measured with it.
 # Changing this list needs the objects rebuilt: flags are not dependencies.
-SMALLMODS  := shop inn help arms talk gift ow_tmap
+SMALLMODS  := shop inn help arms talk gift ow_tmap ow_plook
 $(foreach m,$(SMALLMODS),$(eval $(BUILD)/lib/$(m).o: OPT := -Or))
 
 # What copies the character set in (charset_define.o's charset_install())
@@ -482,7 +482,7 @@ $(BUILD)/ow/owcdir.o: $(BUILD)/ow/owcdir.s
 $(BUILD)/owcache.reu: $(OWCACHE_DEPS)
 	tools/mkowcache.py image $@ 512 $(OWCACHE_FILES)
 
-# The screens of text, owtown (shops, inns, the party, help, a fight) and
+# The screens of text, owtown (shops, inns, help, a fight) and
 # owtalk (a conversation), with the few variables and functions the game's
 # modules read and write (src/ow/owstand.c), which the engine defines for
 # itself. isletest, the generators' check, links it too.

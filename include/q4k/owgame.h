@@ -154,6 +154,10 @@ void owg_out(void);
    gate, or (quick) the tests' lone warrior outside it (src/lib/ow_party.c, for src/owparty.c). */
 void ow_new_game(unsigned char quick);
 
+/* The engine's I: the party screen, until RUN/STOP (src/lib/ow_plook.c,
+   on owparty's bitmap). */
+void ow_party_look(void);
+
 /* A fight (OWF_*, as OWB has it) with the fight module (q4k/fight.h),
    loaded over the caller's own code above $4000: so the caller's code that
    runs after it must be below (src/lib/ow_fight.c is CODE). What comes of

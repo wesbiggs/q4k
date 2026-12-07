@@ -1,8 +1,9 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; Quest for the King -- the open world's music on its screens of text.
 ;
-; An engine pauses the tune where it is when it leaves for owtown (the talk,
-; the shops, the inns, the party, the help: src/owtown.c), and says which
+; An engine pauses the tune where it is when it leaves for owtown (the
+; shops, the inns, the help: src/owtown.c), owtalk or owparty's party
+; screen (src/owparty.c), and says which
 ; song in the hand-off block (OWB->song, 1 + the song, q4k/ow.h). The tune
 ; keeps its place in its own memory, under the KERNAL, so this carries on
 ; with it -- the same play routine, called from the KERNAL's interrupt -- and

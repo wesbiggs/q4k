@@ -36,7 +36,8 @@ in that tag's history.
 | Loading icon (resident at `$CF14`) | `src/lib/ow_disk.s` |
 | REU load cache | `src/lib/ow_cache.s`, `ow_cinit.s`, `tools/mkowcache.py`, `include/q4k/owcache.inc` |
 | The game block, saves | `include/q4k/owgame.h`, `src/lib/owgame.c`, `tools/mkowsave.py`, `tools/owsaveconv.py` |
-| Screens of text: shops, inns, party (`I`), help (`?`), spoils | `src/owtown.c`, `src/lib/shop.c`, `inn.c`, `help.c`, `ow_tmap.c` |
+| Screens of text: shops, inns, help (`?`), spoils | `src/owtown.c`, `src/lib/shop.c`, `inn.c`, `help.c`, `ow_tmap.c` |
+| The party screen (`I`): gear, spells, treasure maps | `src/lib/ow_plook.c` (in owparty, on its bitmap) |
 | Conversations and portraits | `src/owtalk.c`, `src/lib/talk.c`, `gift.c`, `src/ow/talkpic.c`, `src/ow/picshow.s` |
 | Making the party, figures, pronouns, skin | `src/owparty.c`, `src/lib/ow_figure.c`, `ow_party.c`, `include/q4k/actor.h`, `tools/figures.py` |
 | Bitmap text in the intro's font (intro, party) | `src/ow/partytext.s`, `include/q4k/pgtext.h`, `tools/mkgeosfont.py`, `assets/fonts/puyallup.cvt` |

@@ -75,7 +75,7 @@ typedef struct {
 #define OWB_QUICK 4             /* a lone warrior outside Millford: tests */
 #define OWB_SHOP  5             /* a shop: arg is its kind (SHOP_*) */
 #define OWB_INN   6             /* an inn: arg is which (INN_PROC: ours) */
-#define OWB_PARTY 7             /* the party and what they carry */
+#define OWB_PARTY 7             /* I: the party (owparty) */
 #define OWB_LOAD  8             /* (to the bootstrap) F3: the saved game */
 #define OWB_FIGHT 9             /* a fight: arg OWF_*, npc the ground (a
                                    tile), the dungeon or the monster */

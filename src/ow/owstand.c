@@ -2,8 +2,7 @@
 /*
  * Quest for the King -- what the game's modules read and write of game.c's,
  * sprite.c's, savegame.c's, music.s's and view.c's, for the open world's
- * screens of text: owtown (src/owtown.c: shops, inns, the party, help, a
- * fight) and owtalk (src/owtalk.c: a conversation). Defined here instead,
+ * screens of text: owtown (src/owtown.c: shops, inns, help, a fight) and owtalk (src/owtalk.c: a conversation). Defined here instead,
  * as the engine does, so that none of those is linked, nor the map, the
  * land generator and the vault that game.c brings with it. The game block
  * (owgame.h) is where they come from and go back to.

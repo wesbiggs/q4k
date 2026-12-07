@@ -8,8 +8,8 @@
  * robes and spellbooks. What is bought goes to whoever in the party it would
  * be better for -- asked, when that is more than one of them -- and so does
  * what a beaten monster drops (gear_drop(), for the open world's spoils:
- * src/lib/ow_tmap.c). The party screen (I) is here too, and the
- * help screen (help.c).
+ * src/lib/ow_tmap.c). The help screen (help.c) is reached through it too.
+ * (The party screen, I, is owparty's: src/lib/ow_plook.c.)
  */
 
 #include <conio.h>
@@ -508,7 +508,7 @@ static unsigned char magic_buy(unsigned char pick)
     item_text = book_text;
     party[i].known |= 1 << s;
     /* Prepared at once, while there is a slot for it: the party screen
-       changes which are. */
+       (owparty's) changes which are. */
     if (spells_ready(i) < spell_slots()) {
         party[i].ready |= 1 << s;
     }
@@ -591,227 +591,11 @@ void shop_open(unsigned char kind)
     }
 }
 
-/* --- the party screen (I) ------------------------------------------------ */
-
-/* Each member: name, class, health and magic; their weapon and bow; their
-   armour; and a wizard's spells, the prepared ones in white. */
-unsigned char member_rows(unsigned char i, unsigned char y)
-{
-    const Actor *a = &party[i];
-    unsigned char x;
-    char *p;
-
-    p = str_num(line, i + 1);
-    p = str_lit(p, " ");
-    str_lit(p, a->name);           /* PETSCII, as the title typed it */
-    text_put(0, y, line, COLOR_YELLOW);
-    p = str_lit(line, class_names[a->cls]);
-    p = str_lit(p, "  HP ");
-    p = str_num(p, a->hp);
-    p = str_lit(p, "/");
-    p = str_num(p, a->hp_max);
-    if (a->mp_max) {
-        p = str_lit(p, "  MP ");
-        p = str_num(p, a->mp);
-        p = str_lit(p, "/");
-        p = str_num(p, a->mp_max);
-    }
-    text_put(11, y, line, COLOR_GRAY3);
-
-    p = str_lit(line, weapon_names[a->weapon]);
-    if (a->bow) {
-        p = str_lit(p, ", ");
-        p = str_lit(p, bow_names[a->bow]);
-    }
-    text_put(2, ++y, line, COLOR_CYAN);
-    str_lit(line, armour_names[a->armour]);
-    text_put(2, ++y, line, COLOR_CYAN);
-
-    if (a->cls == CL_WIZARD) {
-        ++y;
-        x = 2;
-        for (i = 0; i < NUM_SPELLS; ++i) {
-            if (a->known & (1 << i)) {
-                str_lit(line, spell_names[i]);
-                x += text_put(x, y, line, a->ready & (1 << i)
-                              ? COLOR_WHITE : COLOR_GRAY1) + 1;
-            }
-        }
-    }
-    return y + 2;
-}
-
-void party_head(void)
-{
-    clrscr();
-    textcolor(COLOR_YELLOW);
-    cputsxy(0, 0, "The party");
-    textcolor(COLOR_GRAY1);
-    chlinexy(0, 1, SCR_W);
-}
-
-void __fastcall__ party_totals(unsigned char y)
-{
-    register char *p;           /* (not BSS: the online game has 1 byte) */
-
-    p = str_lit(line, "Level ");
-    p = str_num(p, party_level);
-    p = str_lit(p, "  Exp ");
-    p = str_num(p, party_xp);
-    p = str_lit(p, "  Gold ");
-    p = str_num(p, gold);
-    text_put(0, y, line, COLOR_WHITE);
-    p = str_lit(line, "Draughts ");
-    p = str_num(p, potions);
-    p = str_lit(p, "  Arrows ");
-    p = str_num(p, arrows);
-    text_put(0, y + 1, line, COLOR_WHITE);
-}
-
-void party_draw(void)
-{
-    unsigned char i, y = 2, maps = 0;
-    char *p;
-
-    party_head();
-    for (i = 0; i < party_count; ++i) {
-        y = member_rows(i, y);
-    }
-    party_totals(y);
-
-    for (i = 0; i < MAPS; ++i) {
-        maps += tmap[TM_LAND + i] != 0;
-    }
-    p = str_lit(line, "T  treasure maps (");
-    p = str_num(p, maps);
-    str_lit(p, ")");
-    text_put(0, 21, line, COLOR_GRAY2);
-    for (i = 0; i < party_count && party_spells(i) < 2; ++i) {
-    }
-    if (i < party_count) {
-        str_lit(line, "1-3  a wizard's prepared spells");
-        text_put(0, 22, line, COLOR_GRAY2);
-    }
-    str_lit(line, "Any other key goes back");
-    text_put(0, 24, line, COLOR_GRAY2);
-}
-
-/* How many spells member `who` knows: preparing is offered only for more
-   than one. */
-unsigned char __fastcall__ party_spells(unsigned char who)
-{
-    unsigned char n = 0;
-
-    /* (The argument is counted down in place: it is on the C stack, and
-       every static byte is wanted in the online build.) */
-    for (who = party[who].known & SPELL_BITS; who; who >>= 1) {
-        n += who & 1;
-    }
-    return n;
-}
-
-/* Change which of wizard `who`'s spells are prepared, a key at a time, over
-   the bottom of whatever the caller has drawn: a number toggles one, while
-   there is a slot for it, and returns 1 for the caller to redraw and call
-   again; RETURN or RUN/STOP is done (0). The last one ready stays ready. */
-unsigned char __fastcall__ party_prepare(unsigned char who)
-{
-    Actor *a = &party[who];
-    unsigned char i, key, bit, n;
-    char *p;
-
-    key = 0;
-    for (;;) {
-        for (i = 20; i < 25; ++i) {
-            text_clear(0, i, SCR_W);
-        }
-        /* "Zed: 1 of 2 ready": room for as many as the slots, or as are
-           known if fewer. */
-        n = spell_slots();
-        i = party_spells(who);
-        if (i < n) {
-            n = i;
-        }
-        p = str_lit(line, a->name);
-        p = str_lit(p, ": ");
-        p = str_num(p, spells_ready(who));
-        p = str_lit(p, " of ");
-        p = str_num(p, n);
-        str_lit(p, " ready");
-        text_put(0, 20, line, COLOR_YELLOW);
-        n = 0;
-        for (i = 0; i < NUM_SPELLS; ++i) {
-            if (a->known & (1 << i)) {
-                p = str_num(line, i + 1);
-                p = str_lit(p, " ");
-                str_lit(p, spell_names[i]);
-                text_put((n % 3) * 13, 21 + n / 3, line,
-                         a->ready & (1 << i) ? COLOR_WHITE : COLOR_GRAY1);
-                ++n;
-            }
-        }
-        if (key == NONE) {      /* the last one ready, refused */
-            str_lit(line, "One must stay ready.");
-            text_put(0, 23, line, COLOR_LIGHTRED);
-        } else {
-            str_lit(line, "Number to change, RETURN when done");
-            text_put(0, 23, line, COLOR_GRAY2);
-        }
-
-        key = cgetc();
-        if (key == 0x0D || key == K_STOP) {
-            return 0;
-        }
-        i = key - 0x31;
-        if (i >= NUM_SPELLS) {
-            continue;
-        }
-        bit = 1 << i;
-        if (!(a->known & bit)) {
-            continue;
-        }
-        if (a->ready & bit) {
-            if (a->ready == bit) {
-                key = NONE;
-                continue;
-            }
-            a->ready &= ~bit;
-        } else if (spells_ready(who) < spell_slots()) {
-            a->ready |= bit;
-        }
-        return 1;
-    }
-}
-
-/* Returns 1 if the player asked for the treasure maps. */
-static unsigned char party_screen(void)
-{
-    unsigned char key, i;
-
-    sprite_hide();
-    for (;;) {
-        party_draw();
-        key = cgetc();
-        if (key == K_T || key == K_T + 0x80) {
-            return 1;
-        }
-        i = key - 0x31;
-        if (i < party_count && party_spells(i) > 1) {
-            while (party_prepare(i)) {
-                party_draw();
-            }
-            continue;
-        }
-        return 0;
-    }
-}
-
 /* The shop's engine: engine.h. */
 unsigned char shop_entry(void)
 {
     switch (eng_a) {
         case SHOP_HELP:  help_screen();        break;
-        case SHOP_PARTY: return party_screen();
         default:         shop_open(eng_a);     break;
     }
     return 0;

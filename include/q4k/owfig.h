@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * q4k -- a member's figure on a screen of text (src/lib/ow_figure.c): their
- * class's two frames (src/lib/ow_figs.s, on sprite blocks the VIC sees in
- * bank 0), doubled, in their colours from the game block (OWG_DRESS,
- * OWG_SKIN), idling between the two while a key is awaited, as the map and
- * the fights show them. Sprite 0 is the figure, multicolour; sprite 1 their
- * skin, hi-res, over it. For the party screen (owtown's I) and the party's
- * making (owparty), whose bitmap is in another VIC bank: it copies the
- * blocks there and says so in fig_ptrs and fig_blk.
+ * q4k -- a member's figure on a page of owparty's (src/lib/ow_figure.c):
+ * their class's two frames (src/lib/ow_figs.s, on sprite blocks), doubled,
+ * in their colours from the game block (OWG_DRESS, OWG_SKIN), idling
+ * between the two while a key is awaited, as the map and the fights show
+ * them. Sprite 0 is the figure, multicolour; sprite 1 their skin, hi-res,
+ * over it. For the party screen (the engine's I) and the party's making,
+ * both owparty's, whose bitmap is in VIC bank 2: it copies the blocks
+ * there and says so in fig_ptrs and fig_blk.
  */
 
 #ifndef Q4K_OWFIG_H

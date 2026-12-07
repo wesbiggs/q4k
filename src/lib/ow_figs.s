@@ -1,8 +1,10 @@
 ; GENERATED from assets/monsters.txt by tools/mkoverworld.py -- do not edit.
 
-; The party's figures for the party screen (src/owtown.c): each class's
+; The party's figures for owparty's pages (src/lib/ow_figure.c): each class's
 ; two frames, 64 bytes a block, as the engines and the fight have them,
 ; then each class's skin, the same way (a hi-res sprite over the figure).
+; owparty copies them into its bitmap's VIC bank (src/ow/partytext.s),
+; so they may be anywhere, on a sprite block.
 
         .export _ow_figs
         .segment "OWFIGS"
@@ -20,6 +22,4 @@ _ow_figs:
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$0F,$F0,$00,$03,$30,$00,$0F,$F0,$00,$00,$00,$00,$00,$00,$00,$C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; wizard skin
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$0F,$F0,$00,$03,$30,$00,$0F,$F0,$00,$00,$00,$00,$00,$00,$00,$C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00   ; wizard skin
 
-; The VIC sees the character ROM at $1000-$1FFF of bank 0.
-        .assert _ow_figs >= $2000 && _ow_figs + 768 <= $4000, lderror, "ow_figs: not where the VIC can see it"
         .assert (_ow_figs & 63) = 0, lderror, "ow_figs: not on a sprite block"
