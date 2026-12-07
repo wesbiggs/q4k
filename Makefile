@@ -550,7 +550,7 @@ $(DIST)/owparty.prg: $(BUILD)/owparty.o $(BUILD)/ow/partytext.o $(LIB) cfg/c64-o
 	    -Wl -Ln,$(BUILD)/owparty.lbl -o $@ $< $(BUILD)/ow/partytext.o $(LIB)
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
-PORTRAITS := tam princess king
+PORTRAITS := tam princess king steward smith coyle
 # A person's NPC_* number, in a recipe's shell: $(call NPC_NUM,ID).
 NPC_NUM = $$(n=$$(sed -n "s/^.define NPC_$$(echo $(1) | tr a-z A-Z)  *\([0-9]*\).*/\1/p" \
     include/q4k/town_data.h); [ -n "$$n" ] || { echo "portrait $(1): no NPC_ in town_data.h" >&2; \
