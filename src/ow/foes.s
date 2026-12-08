@@ -39,8 +39,8 @@ T_FLOOR = $6C
 T_BLOOD = $92                   ; assets/dungeon_tiles.txt's code blood
 WORLD   = $B000                 ; engine.h's: the area's map, as drawn
 APART   = 5                     ; placed no nearer either stairs
-THINK_LINE = 190                ; a turn starts no later on the raster: 60
-                                ; lines before the interrupt at 250
+THINK_LINE = 190                ; a turn starts no later on the raster: 62
+                                ; lines before the interrupt at 252
 
         .segment "OVDCODE"
 
@@ -1488,7 +1488,7 @@ rows:   ldx     bi              ; the columns on the screen: the squares'
 
 ; unsigned char fog_left(void) -- the raster lines left in this frame, the
 ; one the main loop is handling, before LAST_LINE: all of them just after
-; the frame's interrupt (line 250, where an idle frame's loop runs), and
+; the frame's interrupt (line 252, where an idle frame's loop runs), and
 ; none once the next has come. Keeps X and Y.
 _fog_left:
         lda     _sm_frame
@@ -1497,7 +1497,7 @@ _fog_left:
         lda     $D011
         bmi     @all            ; past line 255: the frame has only begun
         lda     $D012
-        cmp     #250
+        cmp     #252
         bcs     @all
         cmp     #LAST_LINE
         bcs     @none

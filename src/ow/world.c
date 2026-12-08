@@ -829,7 +829,7 @@ static void job_add(unsigned char kind, unsigned int a, unsigned char b)
 }
 
 /* Whatever of the queue fits in what is left of this frame: the raster
-   lines before the interrupt at 250, which starts the next. (ov_idle: the
+   lines before the interrupt at 252, which starts the next. (ov_idle: the
    core calls it at the end of every frame on the overworld.) */
 void w_idle(void)
 {
@@ -843,7 +843,7 @@ void w_idle(void)
     }
     while (job_head != job_tail && sm_frame == frame) {
         r = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
-        t = r <= 250 ? 250 - r : 250 + n - r;
+        t = r <= 252 ? 252 - r : 252 + n - r;
         k = job_kind[job_head];
         if (t < job_lines[k]
             && (unsigned char)(job_tail - job_head) % JOBS < JOBS_BEHIND) {
@@ -854,7 +854,7 @@ void w_idle(void)
            most yet is what that kind is given from now on. */
         t = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
         t = t >= r ? t - r : t + n - r;
-        if (sm_frame == frame && t > job_lines[k] && t < 250) {
+        if (sm_frame == frame && t > job_lines[k] && t < 252) {
             job_lines[k] = (unsigned char)t;
         }
     }
@@ -864,7 +864,7 @@ void w_idle(void)
     /* Then what the hero sees, a row at a time while there is room. */
     while (sm_frame == frame) {
         r = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
-        t = r <= 250 ? 250 - r : 250 + n - r;
+        t = r <= 252 ? 252 - r : 252 + n - r;
         if (eq_left) {          /* the edges first: the look waits */
             if (t < EQ_LINES || !wf_band()) {
                 break;
@@ -877,7 +877,7 @@ void w_idle(void)
                yet is what a row is given, easing off a line a row. */
             t = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
             t = t >= r ? t - r : t + n - r;
-            if (sm_frame == frame && t > wf_lines && t < 250) {
+            if (sm_frame == frame && t > wf_lines && t < 252) {
                 wf_lines = (unsigned char)t;
             } else if (wf_lines > WF_LINES) {
                 --wf_lines;

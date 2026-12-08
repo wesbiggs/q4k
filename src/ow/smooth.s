@@ -42,7 +42,7 @@
 ;    one is built as the front moved a character in the direction of travel
 ;    (sm_build: a straight copy, then the one new row or column from the map).
 ;    The C side does that in the frames between, well ahead of need.
-;  - On the frame the fine scroll wraps, the raster interrupt (line 250, in
+;  - On the frame the fine scroll wraps, the raster interrupt (line 252, in
 ;    the bottom border) sets the new fine scroll, points $D018 at the other
 ;    screen, and rewrites colour RAM top down from the new screen. Colour RAM
 ;    cannot be double buffered -- there is one, at $D800 -- but it does not
@@ -104,7 +104,7 @@ WORLD    = $B000                ; 64x64, page aligned
 SHORE    = $A000                ; the same, for water: land round it (below)
 D018_A   = ((SCRA & $3FFF) / $400) * 16 + ((CHARS & $3FFF) / $800) * 2
 D018_B   = ((SCRB & $3FFF) / $400) * 16 + ((CHARS & $3FFF) / $800) * 2
-IRQLINE  = 250
+IRQLINE  = 252
 ; The text window (sm_say): the map is rows 0-21 of the screens, and rows
 ; 22 and 23 are two lines of text that stay put while the map scrolls. See
 ; "The text window", below the interrupt. Or, with the window hidden (SPACE,
@@ -2086,7 +2086,7 @@ mx_next:
         cmp     #SPLIT_YS       ; write lands (see "The text window")
         beq     :+
         lda     #7
-:       ora     #$40 | $10      ; (den: the screen is on, or no split)
+:       ora     #$40 | $10 | $08 ; (den: the screen is on, or no split; 25 rows)
         sta     split11
         lda     #SPLIT_DLY      ; the split: two lines early, to time its
         cpx     #SPLIT_BAD      ; write to the end of SPLITLINE (see "The
@@ -2623,8 +2623,10 @@ irq:
 ; fine scroll (a "bad line"), so with the map's fine scroll (0-7) row 22 would
 ; start anywhere in eight lines, and the text would bob as the map moves. So
 ; at the end of line $DC, once row 20 has begun whatever the fine scroll,
-; this sets it to 7: row 22 starts at $E7 every frame, and 22 and 23 are $E7-$F6, just
-; above the bottom border. (Row 21 starts where it would have, or, if the
+; this sets it to 7: row 22 starts at $E7 every frame, and 22 and 23 are
+; $E7-$F6. The same write picks 25 rows, so the bottom border starts at $FB,
+; not $F7, and the top four lines of row 24 show too, $F7-$FA: twenty lines
+; for the window. (Row 21 starts where it would have, or, if the
 ; write came before its bad line, at $DF; or starts again at $DF; in every
 ; case the VIC has counted it once by $E7.) What it shows between the map
 ; and the text depends on all that, so the same write turns on extended
@@ -2686,8 +2688,11 @@ irq:
 ; Measured in VICE by stopping on every write to $D011 and grabbing the
 ; frame (VICE's own picture): a frame in some thousands still shows a line.
 ;
-; The flip's interrupt at 250 puts the map's own scroll back for the next
-; frame. The others are a few dozen cycles (and the waits) and leave by
+; The flip's interrupt at IRQLINE (252) puts the map's own scroll back for
+; the next frame, and its 24 rows: no sooner, for the VIC decides on $FB
+; whether the border starts there (25 rows), and 24 rows written before then
+; would keep it open all the way down; and line $FA shows row 24, so nothing
+; of the VIC's may change on it. The others are a few dozen cycles (and the waits) and leave by
 ; $EA81: only the flip's goes on to the KERNAL's keyboard scan.
 irq_text:
         lda     #$01
@@ -2696,7 +2701,7 @@ irq_text:
         cmp     #2
         beq     @text
         ldx     split11         ; extended colour, multicolour: black; and
-        lda     #SPLITLINE - 1  ; the fine scroll 7, 24 rows (mx_next): here
+        lda     #SPLITLINE - 1  ; the fine scroll 7, 25 rows (mx_next): here
 :       cmp     $D012           ; on SPLITLINE - 3, to the start of
         bcs     :-              ; SPLITLINE (cycle 0-6), then to its end
         .assert >* = >:-, error, "irq_text: the poll for SPLITLINE crosses a page"
@@ -2733,7 +2738,7 @@ irq_text:
         sta     irqstep
         jmp     $EA81
 @text:  lda     den             ; the text's, ready
-        ora     #$07
+        ora     #$0F            ; (25 rows: row 24's top four lines show)
         tax
         lda     #TEXTWAIT
         cmp     $D012           ; already on the line after (late): at
@@ -2836,8 +2841,8 @@ font_of:
         rts
 
         .segment "OWLO"         ; (for HICODE's room)
-; void sm_text_clear(void) -- both lines blank (and row 24, which is under
-; the border, with them).
+; void sm_text_clear(void) -- both lines blank, and row 24, whose top four
+; lines show under them (see "The text window").
 _sm_text_clear:
         ldx     #3*40 - 1
         lda     #FONT + $20

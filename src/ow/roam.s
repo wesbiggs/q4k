@@ -722,7 +722,7 @@ glide:  lda     #0
 @done:  rts
 
 ; Carry clear if there is time for a square of a turn before the frame's
-; interrupt, at line 250 (as foes.s's foe_room has it).
+; interrupt, at line 252 (as foes.s's foe_room has it).
 room:   lda     #$35            ; (the I/O for a moment, the KERNAL still out)
         sta     $01
         lda     $D011
@@ -733,7 +733,7 @@ room:   lda     #$35            ; (the I/O for a moment, the KERNAL still out)
         bcs     @yes            ; (256 and on: after it)
         cpx     #THINK_LINE
         bcc     @yes
-        cpx     #250
+        cpx     #252
         bcs     @yes
         sec
         rts
