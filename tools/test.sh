@@ -262,6 +262,28 @@ u_ow_recolour() {
     fi
 }
 
+# I, then T twice, from the REU cache with the CPU engine, staying on the
+# party screen: Alaric's clothes go 14 -> 15 -> 1 in the game block (party+139,
+# skin << 4 | clothes, 161), and the figure on owparty's bitmap shows them at
+# once: sprite 0 (the clothes) white, sprite 1 (the skin) light red, both on,
+# with the VIC in bitmap mode ($D011 bit 5). $D027/$D028 read with their top
+# nybble set; $D011's top bit is the raster's, so only bit 5 is looked at.
+u_ow_colour() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --reucache --cpu-engine --splash quick --lbl build/ow-cpu.lbl \
+        --keys ijjjjjjjjjtt --settle 30 \
+        --until-peek 'party+139=161' --until-peek '$D027=241' \
+        --peek party+139 --peek '$D027' --peek '$D028' --peek '$D015' --peek '$D011' \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    # shellcheck disable=SC2086
+    set -- $got
+    if [ "$1 $2 $3 $4" = "161 241 250 3" ] && [ -n "$5" ] && [ $(($5 & 32)) = 32 ]; then
+        result PASS openworld-colour
+    else
+        result FAIL openworld-colour "block, sprites 0 and 1, sprites on, \$D011: ${got:-?}; not 161 241 250 3 and bitmap mode"
+    fi
+}
+
 # A fight: enc_always makes the second step's roll one, a goblin on the
 # grass; Alaric stands firm (six SPACEs) until it comes to him, from
 # above, then strikes up until it is over; any key leaves the screen
@@ -613,7 +635,7 @@ run_unit() {
         checkmap) u_checkmap ;;
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
-        openworld-save|openworld-quaff|openworld-recolour|openworld-fight|\
+        openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|\
         openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
@@ -621,6 +643,7 @@ run_unit() {
                 openworld-save) u_ow_save ;;
                 openworld-quaff) u_ow_quaff ;;
                 openworld-recolour) u_ow_recolour ;;
+                openworld-colour) u_ow_colour ;;
                 openworld-fight) u_ow_fight ;;
                 openworld-spoils) u_ow_spoils ;;
                 openworld-dig) u_ow_dig ;;
@@ -652,7 +675,7 @@ all_units() {
     echo openworld-save checkisle openworld-foes openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-cache \
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap
 }
 
