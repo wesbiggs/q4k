@@ -473,6 +473,17 @@ caaa cbbb cbbb baaa caaa cbbb
 caaa cbbb cbbb baaa caaa cbbb
 cbbb cccc cccc cbbb cbbb cccc
 
+# Lit from the top left, as the overworld is: a house's east gable is in
+# the shadow of its own roof (brown over the thatch, every other pixel),
+# and a tree casts its shadow down and to the right on the grass.
+shade wall roof ridge with b over east
+dropshadow tree with b
+# ... and the grass east of a house or the town's wall, and below its
+# front, lies in its shadow. (Not the cobbles: their edges are their
+# fraying into the grass, and an edge cannot tell one neighbour from
+# another. A secret door casts one as the wall does, or it would show.)
+shadowed grass by wall roof ridge townwall secretdoor with b
+
 # Where the cobbles meet the grass, they fray into it, as the overworld's
 # sand does: the same masks.
 also floor grass

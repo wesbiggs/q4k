@@ -382,6 +382,16 @@ edges wall secretdoor
 .aaa aa.a .a.a aaaa .aaa a.aa
 .aaa .... .... .aaa .aaa ....
 
+# Lit from the top left, as the overworld is: the east side of a wall's
+# top and of a roof is in shadow (black over the stone, every other
+# pixel), and a tree casts its shadow down and to the right, the grass
+# under it gone to the dark.
+shade wall secretdoor roof ridge with . over east
+dropshadow tree with .
+# ... and the floor east of a wall, and below its face, lies in its
+# shadow (a secret door's too, or it would show).
+shadowed floor by wall secretdoor with .
+
 # Beyond the map's edges (offmap): a wood at night round the moat's
 # meadow, crowns crowded together, green on the dark ground.
 tile forest green

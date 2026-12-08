@@ -91,7 +91,7 @@ def parse(path):
     lines = [t for t, _ in tagged]
     palette = sprcols = shore = None
     opens, fringes, drawn, also, joins = [], {}, {}, {}, {}
-    shades, drops = set(), set()
+    shades, drops, receives = {}, {}, {}
     own_codes, own_pass, uncoded = {}, set(), set()
     tiles, sprites = [], []
     offmap = fallback = None
@@ -131,8 +131,9 @@ def parse(path):
             own_pass.discard(n)
             joins.pop(f[1], None)
             drawn.pop(f[1], None)
-            shades.discard(f[1])
-            drops.discard(f[1])
+            shades.pop(f[1], None)
+            drops.pop(f[1], None)
+            receives.pop(f[1], None)
             uncoded.add(f[1])
         elif f[0] == "ground":
             # ground, then 16 rows of 8 in . a b: what every background
@@ -215,16 +216,45 @@ def parse(path):
             joins.pop(f[1], None)
             drawn.pop(f[1], None)
         elif f[0] == "shade":
-            # shade <terrain>...: their edges are their own art, lit from
-            # the top left: where open ground is east or south, a blue
-            # shadow (multicolour 2, dithered) over the ground pixels on
-            # that side; west and north, nothing (shaded(), below).
-            shades.update(f[1:])
+            # shade <terrain>... [with <pixel>] [over] [east]: lit from the
+            # top left. Where open ground is east or south (with `east`,
+            # east only), a shadow (b, or the pixel given, dithered) over
+            # the ground pixels on that side, or with `over` over whatever
+            # is there (a roof's gable in shadow); west and north, nothing
+            # (shaded(), below). A terrain
+            # with no drawn edges has its own art for its edges, so they are
+            # not mirrored, and the west's and north's cost nothing.
+            words, pix = shadow_pixel(f[1:], lineno)
+            flags = (pix, "over" in words, "east" not in words)
+            for n in words:
+                if n not in ("over", "east"):
+                    shades[n] = flags
+        elif f[0] == "shadowed":
+            # shadowed <terrain>... by <tile>... [with <pixel>]: open ground
+            # that takes the shadow those tiles cast on it, lit from the top
+            # left: a band of the shadow pixel (b if none, every other
+            # pixel, over whatever is there) on its west side where one of
+            # them is west, and on its north side where one is north
+            # (below its front: received(), below). Its edges are where
+            # those tiles are, as with also, so each costs a neighbour flag
+            # bit.
+            words, pix = shadow_pixel(f[1:], lineno)
+            if "by" not in words or words.index("by") in (0, len(words) - 1):
+                fail(lineno, "shadowed <terrain>... by <tile>...")
+            k = words.index("by")
+            for n in words[:k]:
+                receives[n] = pix
+                also[n] = also.get(n, []) + [t for t in words[k + 1:]
+                                             if t not in also.get(n, [])]
         elif f[0] == "dropshadow":
-            # dropshadow <terrain>...: the ground a pixel right and two rows
-            # below the terrain's own pixels goes blue, in its art and in
-            # its drawn edges alike (drop_shadow(), below).
-            drops.update(f[1:])
+            # dropshadow <terrain>... [with <pixel>]: the ground a pixel
+            # right and two rows below the terrain's own pixels goes to the
+            # shadow (b, or the pixel given), in its art and in its drawn
+            # edges alike; for a tile drawn `on` another, its - pixels are
+            # the ground (drop_shadow(), below).
+            words, pix = shadow_pixel(f[1:], lineno)
+            for n in words:
+                drops[n] = pix
         elif f[0] == "fringe":
             # fringe <terrain>...: those terrains fray where they meet open
             # ground, in the masks that follow: beside, above, both and
@@ -288,26 +318,42 @@ def parse(path):
     for name, cols, rows, lineno, base in tiles:
         if base:
             OVERLAYS.setdefault(name, (cols, rows))
+        if base and name in drops:
+            rows = drop_shadow(rows, drops[name], ground="-")
         if base:
             if base not in art:
                 fail(lineno, "on %r: no such tile above" % base)
             rows = ["".join(b if ch == "-" else ch for ch, b in zip(r, br))
                     for r, br in zip(rows, art[base])]
         if name in drops:
-            rows = drop_shadow(rows)
+            rows = drop_shadow(rows, drops[name])
         done.append((name, cols, rows, lineno))
     return (palette, sprcols, done, sprites, shore,
-            (fringes, opens, drawn, also, joins, shades, drops), offmap,
+            (fringes, opens, drawn, also, joins, shades, drops, receives),
+            offmap,
             fallback,
             own_codes, own_pass, uncoded)
 
 
-def drop_shadow(rows, dx=1, dy=2):
+def shadow_pixel(words, lineno):
+    """A directive's terrains, and the pixel its `with` names (b if none)."""
+    if "with" not in words:
+        return words, "b"
+    k = words.index("with")
+    if k + 1 >= len(words) or words[k + 1] not in PIX:
+        fail(lineno, "with <pixel>: one of . a b c")
+    return words[:k] + words[k + 2:], words[k + 1]
+
+
+def drop_shadow(rows, pix="b", ground=".", dx=1, dy=2):
     """The art with the ground dx pixels right and dy rows below its own
-    pixels (a, c) in shadow (b): a tree's on the ground beside it. Only
+    pixels in shadow (pix): a tree's on the ground beside it. The ground is
+    the background (.), whose shape is the art's a and c pixels, or a tile
+    drawn `on` another's - pixels, whose shape is everything else. Only
     within the rows given, so a quarter's edge art shades only itself."""
-    return ["".join("b" if ch == "." and y >= dy and x >= dx and
-                    rows[y - dy][x - dx] in "ac" else ch
+    shape = (lambda ch: ch in "ac") if ground == "." else (lambda ch: ch != "-")
+    return ["".join(pix if ch == ground and y >= dy and x >= dx and
+                    shape(rows[y - dy][x - dx]) else ch
                     for x, ch in enumerate(r)) for y, r in enumerate(rows)]
 
 
@@ -322,20 +368,51 @@ SHADE_SOUTH = ["", "", "", "", "", "", "123", "0123"]
 SHADE_CORNER = ["", "", "", "", "", "", "23", "123"]
 
 
-def shaded(own, q, kind):
-    """Quarter q's own art (8 rows of 4) with the shadow its open sides cast
-    (kind: beside, above or below, both, diagonal, as for every edge): blue
-    on every other pixel of the ground, light coming from the top left."""
+def shaded(own, q, kind, pix="b", over=False, south_too=True):
+    """Quarter q's art (8 rows of 4) with the shadow its open sides cast
+    (kind: beside, above or below, both, diagonal, as for every edge): the
+    shadow pixel on every other pixel of the ground (with over, of whatever
+    is there), light coming from the top left."""
     east, south = q & 1, q & 2
     cols = [""] * 8
     if east and kind in (0, 2):
         cols = [a + b for a, b in zip(cols, SHADE_EAST[q >> 1])]
-    if south and kind in (1, 2):
+    if south and south_too and kind in (1, 2):
         cols = [a + b for a, b in zip(cols, SHADE_SOUTH)]
-    if east and south and kind == 3:
+    if east and south and south_too and kind == 3:
         cols = SHADE_CORNER
-    return ["".join("b" if ch == "." and str(x) in cols[y] and (x + y) % 2
-                    else ch for x, ch in enumerate(r))
+    # Over what is there (a wall's top), the band's outer pixel is solid,
+    # an edge in shadow; on the ground, every other pixel.
+    edge = "3" if over else ""
+    return ["".join(pix if (over or ch == ".") and str(x) in cols[y]
+                    and ((x + y) % 2 or str(x) in edge) else ch
+                    for x, ch in enumerate(r))
+            for y, r in enumerate(own)]
+
+
+# received()'s shadows, in the same terms: on a quarter's west side (a
+# left-hand quarter, the caster beside it), two pixels; on its north side
+# (a top quarter, the caster above it), four rows. A caster only diagonally
+# north-west casts nothing: the corner would cost each variant a character
+# (the town has none to spare), and a notch there reads as the sun's angle.
+RECV_WEST = ["01"] * 8
+RECV_NORTH = ["0123"] * 4 + [""] * 4
+
+
+def received(own, q, kind, pix="b"):
+    """Quarter q's art (8 rows of 4) with the shadow cast on it by what
+    stands to its west or north (kind as for every edge): the shadow pixel
+    on every other pixel, whatever is there, light from the top left. A
+    right-hand quarter's beside is east and a bottom one's below is south,
+    which cast nothing on it."""
+    west, north = not q & 1, not q & 2
+    cols = [""] * 8
+    if west and kind in (0, 2):
+        cols = [a + b for a, b in zip(cols, RECV_WEST)]
+    if north and kind in (1, 2):
+        cols = [a + b for a, b in zip(cols, RECV_NORTH)]
+    return ["".join(pix if str(x) in cols[y] and (x + y) % 2 else ch
+                    for x, ch in enumerate(r))
             for y, r in enumerate(own)]
 
 
@@ -484,9 +561,9 @@ def build(setname):
     beach = shore and [[char(art_glyph(quarter(shore[1][v], q), q),
                              shore[0] if v < 4 else shore[2])
                         for v in range(5)] for q in range(4)]
-    fringes, open_names, drawn, also, joins, shades, drops = fringe
+    fringes, open_names, drawn, also, joins, shades, drops, receives = fringe
     for n in (list(fringes) + open_names + list(drawn) + list(also) +
-              list(shades) + list(drops) +
+              list(shades) + list(drops) + list(receives) +
               [m for v in also.values() for m in v] + list(joins)):
         if n not in by_name:
             sys.exit("mkoverworld: %s: no tile %r in the set" % (setname, n))
@@ -509,14 +586,22 @@ def build(setname):
                     if q & 1 and v != 1:
                         art_q = [r[::-1] for r in art_q]
                     if name in drops:
-                        art_q = drop_shadow(art_q)
+                        art_q = drop_shadow(art_q, drops[name])
+                    if name in shades:
+                        art_q = shaded(art_q, q, v, *shades[name])
                     c = char(art_glyph(art_q, q),
                              drawn[name][2] if drawn[name][2] is not None
                              else mt_cols[m][q])
+                elif name in receives:
+                    own = [r[(q & 1) * 4:(q & 1) * 4 + 4]
+                           for r in art[(q >> 1) * 8:(q >> 1) * 8 + 8]]
+                    c = char(art_glyph(received(own, q, v, receives[name]), q),
+                             mt_cols[m][q])
                 elif name in shades:
                     own = [r[(q & 1) * 4:(q & 1) * 4 + 4]
                            for r in art[(q >> 1) * 8:(q >> 1) * 8 + 8]]
-                    c = char(art_glyph(shaded(own, q, v), q), mt_cols[m][q])
+                    c = char(art_glyph(shaded(own, q, v, *shades[name]), q),
+                             mt_cols[m][q])
                 elif name in fringes:
                     nth = by_name[name].index(m)
                     mask = quarter(fringes[name][min(nth, 1)][v], q)
@@ -567,7 +652,8 @@ def build(setname):
                     sel |= bit_of[m]
         elif shore and name == "grass":
             sel, inv = 1, 0xFF
-        elif name in fringes or name in drawn or name in shades:
+        elif (name in fringes or name in drawn or name in shades
+              or name in receives):
             # Against open ground -- unless it is open ground itself (a
             # town's floor fraying into grass), when only its `also` count.
             sel = 0 if name in open_names else 2
