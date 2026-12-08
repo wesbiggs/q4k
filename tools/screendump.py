@@ -603,6 +603,88 @@ SPRITE_MARK = "@"
 OW_FONT = 0xA0          # the open world's text window: its letters' first code
 OW_TEXT_ROW = 22        # and its first row (src/ow/smooth.s)
 SPRITE_CODE = 0x100
+NAME_CODE = 0x101       # a cell of a name drawn in Puyallup (ow_names())
+
+
+# The party's names under the window's numbers (src/ow/stname.s): drawn
+# into characters of their own, in Puyallup, so no screen code says what
+# they are. ow_names() draws each member's name from the game block as
+# stname.s does and, where the characters on screen are those pixels to the
+# last, puts the name in the dump; where they are not, the cells stay codes,
+# and a golden that had the name fails.
+OWG_ADDR, OWG_COUNT, OW_ACTOR, OW_NAME = 0xCE37, 86, 21, 4
+NAME_SLOT, NAME_H = 9, 12
+
+
+def pf_glyphs():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mkgeosfont
+    return mkgeosfont.geos_glyphs(mkgeosfont.geos_record(
+        mkgeosfont.FONT if os.path.exists(mkgeosfont.FONT) else
+        os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), mkgeosfont.FONT),
+        mkgeosfont.POINT))[0]
+
+
+def name_strip(name, gl):
+    """A name (PETSCII) as stname.s draws it: nine columns of twelve lines."""
+    strip = [[0] * NAME_H for _ in range(NAME_SLOT)]
+    pen = 1
+    for ch in name:
+        if 0x20 <= ch <= 0x3F:
+            a = ch
+        elif 0x41 <= ch <= 0x5A:
+            a = ch + 0x20
+        elif 0xC1 <= ch <= 0xDA:
+            a = ch - 0x80
+        else:
+            continue
+        w, cols, _ = gl[a - 32]
+        if pen + w >= NAME_SLOT * 8 + 2:
+            break
+        for k, col in enumerate(cols or []):
+            x = pen + 8 * k
+            if x >= NAME_SLOT * 8:
+                break
+            c, sh = x >> 3, x & 7
+            for y in range(NAME_H):
+                strip[c][y] |= col[y] >> sh
+                if c + 1 < NAME_SLOT:
+                    strip[c + 1][y] |= (col[y] << (8 - sh)) & 0xFF
+        pen += w
+    return strip
+
+
+def ow_names(mon, screen, charset_base):
+    """{(column, row): letter} for the names the window shows rightly."""
+    block = mon.mem_get(OWG_ADDR, OWG_ADDR + OWG_COUNT)
+    chars = mon.mem_get(charset_base, charset_base + 0x7FF)
+    out, gl = {}, None
+    for m in range(min(block[OWG_COUNT], 4)):
+        x0 = 1 + NAME_SLOT * m
+        cells = [(screen[23 * SCR_W + x0 + c], screen[24 * SCR_W + x0 + c])
+                 for c in range(NAME_SLOT)]
+        if any(a < OW_FONT or b != a + 1 or a & 1 for a, b in cells):
+            continue            # (something said: the font's letters)
+        raw = block[OW_ACTOR * m + OW_NAME:OW_ACTOR * m + OW_NAME + 9]
+        name = bytes(raw).split(b"\0")[0][:8]
+        gl = gl or pf_glyphs()
+        want = name_strip(name, gl)
+        got = [list(chars[a * 8:a * 8 + 8]) + list(chars[b * 8:b * 8 + 4])
+               for a, b in cells]
+        if got != want:
+            continue
+        text = to_text_name(name)
+        for c in range(NAME_SLOT):
+            out[(x0 + c, 23)] = text[c] if c < len(text) else " "
+            out[(x0 + c, 24)] = " "
+    return out
+
+
+def to_text_name(name):
+    return "".join(chr(b + 0x20) if 0x41 <= b <= 0x5A else
+                   chr(b - 0x80) if 0xC1 <= b <= 0xDA else chr(b)
+                   for b in name)
 
 
 def sprite_cells(sprites, fetch, square=False, skip=()):
@@ -891,7 +973,8 @@ def read_state(mon, args):
         sprites = marked = hw_sprites(vic, pointers)
     sprite_data = {p * 64: mon.mem_get(bank + p * 64, bank + p * 64 + 62)
                    for p in {sp[2] for sp in sprites}}
-    return dict(
+    names = ow_names(mon, screen, charset_base) if ow_engine else {}
+    return dict(names=names,
         screen=screen, colors=colors, lowercase=lowercase,
         rom_charset=rom_charset, charset_base=charset_base,
         scratch=scratch, vic=vic, sprites=sprites, sprite_data=sprite_data,
@@ -918,9 +1001,13 @@ def render_text(st, args, legend):
                                        OW_CORNER_BLOCKS if st["ow_engine"]
                                        else ()):
                 rows[cy][cx] = SPRITE_CODE
+            for (cx, cy), ch in st["names"].items():
+                rows[cy][cx] = (NAME_CODE, ch)
         # The open world's engine: rows 22-23 are its text window (smooth.s),
         # whose letters are screen codes from OW_FONT. As text, not tiles.
         def cell(c, y):
+            if isinstance(c, tuple):
+                return c[1]
             if c == SPRITE_CODE:
                 return SPRITE_MARK
             if st["ow_engine"] and y >= OW_TEXT_ROW and c >= OW_FONT:

@@ -29,7 +29,7 @@ in that tag's history.
 | Monsters roaming the overworld | `src/ow/roam.s`, `src/ow/roamcall.s` |
 | Towns, castle, roofs, people, talk trigger | `src/ow/town.c` |
 | Dungeons, their monsters, their fog | `src/ow/dungeon.c`, `src/ow/foes.s` |
-| Party's lines in the text window, code below `$0801` | `src/ow/stlow.s` |
+| Party's lines in the text window, code below `$0801` | `src/ow/stlow.s`, `src/ow/stname.s` (the names, in Puyallup) |
 | `L`, looking about the map | `src/ow/look.s` |
 | Bootstrap, splash, building the lands | `src/openworld.c`, `src/lib/ow_splash.s`, `src/lib/ow_boot.s` |
 | Loader, program hand-off, STOP handling | `src/lib/ow_run.s`, `src/lib/ow_back.c`, `include/q4k/ow.h` (`OWB`) |
@@ -51,7 +51,7 @@ in that tag's history.
 | Town generator and model | `src/lib/tgen.s`, `tools/townref.py` |
 | Open sea's islands | `include/q4k/isles.h`, `src/lib/ow_isles.c`, `src/isl/isl_draw.s` |
 | Roads and model | `src/lib/ow_roads.s`, `tools/roadref.py` |
-| Tile sets, edges, fonts | `assets/*tiles*.txt`, `tools/mkoverworld.py`, `tools/mkowfont.py` |
+| Tile sets, edges, fonts | `assets/*tiles*.txt`, `tools/mkoverworld.py`, `tools/mkowfont.py`, `tools/mkowpfont.py` |
 | Music, the theme, SFX | `assets/music.txt`, `tools/mksid.py`, `tools/mkmusic.py`, `src/lib/ow_tune.s`, `ow_play.s`, `sfx.s` |
 | RAM under the ROMs (the vault) | `src/lib/vault.s`, `vault_bank.s` |
 | Memory map, every program | `docs/memmap.html` (drawn by `tools/mkmemmap.py`; `blocks()` there names each block), `cfg/*.cfg`, `build/*.map` |
@@ -125,6 +125,11 @@ to `ow-data` (COMMON), to TAIL, or under the KERNAL.
   `ovl.s` and a line in `owslots.py`'s `SEGS`.
 - **Only the loader stub or the bootstrap may call the icon at `$CF14`**,
   never an engine's C code: its sprite block 15 is the engines' C stack top.
+- **The text window's letters are not always letters.** While the party's
+  lines are up, 72 of its 96 characters (`$A0-$F5` but the space, `/` and
+  digits) hold the names' pixels (`src/ow/stname.s`). Anything written to
+  the window in the font goes through `sm_say()`, which puts the letters
+  back first; nothing may write letters there another way.
 - **No tile set may have more than 160 characters** (`$A0-$FF` are the text
   window's font; `mkoverworld.py` checks). The overworld set is at 158.
   `$97` is the `exit` tile: no set may take it.
@@ -252,6 +257,10 @@ option). What to know before using it:
   an engine label in a test that starts in `owtown`**: pokes land on the
   first stage, over its code. `--poke seed=N` lands after the first land
   is built.
+- The party's names in the text window are drawn, not characters: the dump
+  shows a name only where the character set holds exactly Puyallup's
+  drawing of the game block's name (`ow_names()`), and the cell codes
+  otherwise.
 - Sprites are shown as `@` in the text dump (which is also character 0:
   compare, don't count); `--raw`/`--hex` show plain screen RAM. `--shot`
   draws from memory; `--vicshot` is VICE's own frame, the only way to see

@@ -243,7 +243,7 @@ def blocks():
     od = B(owdata, "owdata", "data", "OW-DATA: town maps, shared tables, constants")
 
     def engine(segs):
-        core = span(segs, 0x0801, 0x3FFF, skip=("MAPCODE",))
+        core = span(segs, 0x0801, 0x3FFF, skip=("MAPCODE", "NAMEBSS"))
         return [
             [0x0334, 0x03FF, "estack", "ebss",
              "C stack (sm_stack), over the loader and the icon, idle while "
@@ -254,6 +254,9 @@ def blocks():
               "Engine core: main loop, scrolling, music"),
             B(seg(segs, "MAPCODE"), "egen", "engine",
               "isle_rnd: the generators' random bytes (they are in the overlays)"),
+            B(seg(segs, "NAMEBSS"), "enames", "ebss",
+              "The party's names, drawn in Puyallup for the text window "
+              "(stname.s)"),
             [0x4000, 0x43FF, "scra", "video", "Screen A"],
             [0x4400, 0x47FF, "scrb", "video", "Screen B"],
             [0x4800, 0x4FFF, "mcchars", "video", "Multicolour characters"],

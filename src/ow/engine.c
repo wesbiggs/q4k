@@ -1244,6 +1244,7 @@ static void start(void)
     VIC.bordercolor = COLOR_BLACK;
     take_block();
     sm_init();
+    st_names_init();            /* (stname.s: the names drawn) */
     sm_sprite(0);
     VIC.bgcolor0 = COLOR_BLACK;
     sm_blank(1);

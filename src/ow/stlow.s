@@ -9,12 +9,15 @@
 ; here are checked in engine.c.
 ;
 ;  - The text window shows the party as a fight's panel does (fight.c's
-;    show_party(): each member's name, then health and a wizard's magic;
-;    the health green over half, yellow down to a quarter and red under
-;    it), and in the last column, if there is room, the draughts and arrows
-;    (by their pictures, mkowfont.py's) and the gold. Anything
-;    said takes the window over (sm_say()), and the lines come back with
-;    the next step (st_step()).
+;    show_party(): each member's health and a wizard's magic, the health
+;    green over half, yellow down to a quarter and red under it), on row
+;    22, and under them each name in Puyallup, twelve lines high (stname.s
+;    draws them); and in the last column, if there is room, the draughts
+;    and arrows (by their pictures, mkowfont.py's) and the gold, on rows 22
+;    and 23 in the talk font, with the four lines of row 24 under them
+;    blank. Anything said takes the window over (sm_say(), which puts the
+;    font's letters back where the names were), and the lines come back
+;    with the next step (st_step()).
 ;  - SPACE hides the window: no split, and the map on all 25 rows
 ;    (smooth.s's _sm_rows), redrawn there and then; SPACE again brings it
 ;    back. OWG_HIDE in the game block keeps it hidden across programs.
@@ -38,6 +41,7 @@
         .import _pre_dir, _frame
         .import _dun_chests, _dun_cx, _dun_cy, _dun_index, _depth, _looted
         .import _ow_mt0, _ow_chq, _loot_table, _town_index
+        .import st_names_put, st_names_cells, names_in, ow_font
         .export _st_tchests, _chest_bit
         .importzp ptr1, ptr2
 
@@ -215,7 +219,18 @@ _sm_say:
 :       lda     st_up
         beq     @said
         jsr     _sm_text_clear
-@said:  lda     #0
+@said:  lsr     names_in        ; the font's letters back over the party's
+        bcc     :++             ; names (stname.s), the window clear first
+        ldx     #0
+:       lda     ow_font,x
+        sta     CHARS + FONT*8,x
+        lda     ow_font + $100,x
+        sta     CHARS + FONT*8 + $100,x
+        lda     ow_font + $200,x
+        sta     CHARS + FONT*8 + $200,x
+        inx
+        bne     :-
+:       lda     #0
         sta     st_up
         lda     #1
         sta     msg_up
@@ -335,6 +350,8 @@ s_load_q:  .asciiz "Load game? (Y/N)"
 ; (src/fight/fight.c's show_party()).
 _st_draw:
         jsr     _sm_text_clear
+        jsr     st_names_put    ; (stname.s: the names, under the numbers)
+        jsr     st_names_cells
         lda     #0
         sta     mem
         sta     col
@@ -351,19 +368,7 @@ _st_draw:
         lda     #>_party
         adc     #0
         sta     ptr1+1
-        ldx     col             ; the name, in white
-        inx
-        txa
-        ldx     #1
-        jsr     at
-        ldy     #A_NAME
-:       lda     (ptr1),y
-        beq     :+
-        jsr     out
-        iny
-        cpy     #A_NAME + 9
-        bne     :-
-:       ldy     #A_HPMAX        ; health: green over half, yellow down
+        ldy     #A_HPMAX        ; health: green over half, yellow down
         lda     (ptr1),y        ; to a quarter, red under it
         lsr     a
         sta     q               ; (half, rounded down)
@@ -388,7 +393,7 @@ _st_draw:
         ldx     #2
 @ink:   lda     col
         clc
-        adc     #41
+        adc     #1
         jsr     at
         lda     (ptr1),y
         jsr     num
@@ -402,7 +407,7 @@ _st_draw:
         beq     @next
         lda     col
         clc
-        adc     #47
+        adc     #7
         ldx     #3
         jsr     at
         ldy     #A_MP

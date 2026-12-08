@@ -131,6 +131,7 @@ GEN_TUNES := include/q4k/music_map.h src/lib/music_map.c
 GEN_OW    := src/lib/ow_data.s src/lib/ow_figs.s src/ow/town_art.s
 GEN_FIGHT := src/fight/fight_data.s src/ow/foe_art.s src/ow/roam_art.s
 GEN_OWFONT := src/ow/ow_font.s
+GEN_OWPFONT := src/ow/ow_pfont.inc
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
 # character set, or a path to a C64 charset binary. FONT_STYLE only applies
@@ -146,7 +147,7 @@ FONT_STYLE  ?= bold
 
 assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
         $(GEN_LOOT) $(GEN_MUSIC) $(GEN_TUNES) $(GEN_OW) $(GEN_FIGHT) \
-        $(GEN_OWFONT)
+        $(GEN_OWFONT) $(GEN_OWPFONT)
 
 $(GEN_TILES): assets/tiles.txt tools/mktiles.py
 	tools/mktiles.py
@@ -175,6 +176,10 @@ $(GEN_OW): assets/overworld.txt $(wildcard assets/*_tiles.txt) \
 # lines' draught and arrow.
 $(GEN_OWFONT): $(GEN_FONT) tools/mkowfont.py
 	tools/mkowfont.py
+
+# The party's names' glyphs under the map: the intro's font, Puyallup.
+$(GEN_OWPFONT): assets/fonts/puyallup.cvt tools/mkowpfont.py tools/mkgeosfont.py
+	tools/mkowpfont.py
 
 # The open world's tile sets, a file each on its disk (t.overworld ...),
 # which the engine loads into SHORE on the way into an area.
@@ -364,9 +369,11 @@ OWROAM := $(patsubst %,$(BUILD)/ow/%.o,roam roam_art roamcall)
 # The dungeon's monsters' sprites (tools/mkfields.py), and what they do
 # square by square (foes.s), in its overlay; the king's (mkoverworld.py),
 # in the town's.
-$(BUILD)/ow/foe_art.o $(BUILD)/ow/town_art.o $(BUILD)/ow/foes.o $(BUILD)/ow/stlow.o $(BUILD)/ow/look.o $(BUILD)/ow/genbuild.o $(BUILD)/ow/wfog.o $(BUILD)/ow/ow_font.o $(BUILD)/ow/islmark.o $(OWROAM): $(BUILD)/ow/%.o: src/ow/%.s
+$(BUILD)/ow/foe_art.o $(BUILD)/ow/town_art.o $(BUILD)/ow/foes.o $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o $(BUILD)/ow/genbuild.o $(BUILD)/ow/wfog.o $(BUILD)/ow/ow_font.o $(BUILD)/ow/islmark.o $(OWROAM): $(BUILD)/ow/%.o: src/ow/%.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) -c -o $@ $<
+
+$(BUILD)/ow/stname.o: $(GEN_OWPFONT)
 
 # The sound effects (src/lib/sfx.s), in the engine's own segments and
 # ticking with its music.
@@ -377,7 +384,7 @@ $(BUILD)/ow/ow_sfx.o: src/lib/sfx.s
 OWGEN := $(patsubst %,$(BUILD)/ow/%.o,ow_isle genbuild wfog islmark ow_tgen ow_town_gen ow_town_data ow_town_maps)
 OWOBJ = $(foreach p,$(OWPARTS) smooth,$(BUILD)/ow/$(p)-$*.o) $(BUILD)/ow/ovl.o \
         $(BUILD)/ow/ow_dungeon.o $(BUILD)/ow/ow_sfx.o $(BUILD)/ow/foe_art.o \
-        $(BUILD)/ow/town_art.o $(BUILD)/ow/foes.o $(BUILD)/ow/stlow.o $(BUILD)/ow/look.o \
+        $(BUILD)/ow/town_art.o $(BUILD)/ow/foes.o $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o \
         $(BUILD)/ow/ow_font.o $(OWGEN) $(OWROAM)
 
 # The overlays come out of the same link (ld65's %O.world, ...).
@@ -385,7 +392,7 @@ $(DIST)/ow-%.world $(DIST)/ow-%.town $(DIST)/ow-%.dungeon $(DIST)/ow-%.hi $(DIST
 
 $(DIST)/ow-%.prg: $(foreach p,$(OWPARTS) smooth,$(BUILD)/ow/$(p)-%.o) $(BUILD)/ow/ovl.o \
 	    $(BUILD)/ow/ow_dungeon.o $(BUILD)/ow/ow_sfx.o $(BUILD)/ow/foe_art.o $(BUILD)/ow/foes.o \
-	    $(BUILD)/ow/town_art.o $(BUILD)/ow/stlow.o $(BUILD)/ow/look.o $(BUILD)/ow/ow_font.o $(OWGEN) $(OWROAM) $(LIB) cfg/c64-openworld.cfg tools/owslots.py
+	    $(BUILD)/ow/town_art.o $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o $(BUILD)/ow/ow_font.o $(OWGEN) $(OWROAM) $(LIB) cfg/c64-openworld.cfg tools/owslots.py
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C cfg/c64-openworld.cfg -m $(BUILD)/ow-$*.map \
 	    -Wl -Ln,$(BUILD)/ow-$*.lbl -o $@ $(OWOBJ) $(LIB)

@@ -252,6 +252,10 @@ extern unsigned char looking;   /* L's: the view moves, the party stays,
                                    and no time passes */
 extern unsigned char look_far;  /* how far it has gone (squares, to 255) */
 
+/* --- stname.s: the party's names, in Puyallup ------------------------------ */
+
+void st_names_init(void);       /* (OWSTART) each name drawn, once */
+
 /* --- stlow.s, in OWLO (the engine's file, below $0801) ------------------- */
 
 void st_show(void);             /* the party under the map, unless hidden */

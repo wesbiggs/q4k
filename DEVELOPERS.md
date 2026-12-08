@@ -251,4 +251,6 @@ engine's map and the fight have character sets of their own, made from the
 tile sets, with the lowercase letters copied into their top half: the
 engine's are these (`tools/mkowfont.py` writes them, with a coin, a draught and
 an arrow for the party's lines, into `src/ow/ow_font.s`), the fight's the
-ROM's.
+ROM's. The party's names under the map are Puyallup too, drawn into
+characters of their own as the engine starts (`src/ow/stname.s`, from
+`tools/mkowpfont.py`'s `src/ow/ow_pfont.inc`).

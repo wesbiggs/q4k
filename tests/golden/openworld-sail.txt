@@ -21,7 +21,7 @@
  19 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
  20 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
  21 |wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww|
- 22 | Alaric                       ·  1 ·  0 |
- 23 | 22/22                        ·       9 |
+ 22 | 22/22                        ·  1 ·  0 |
+ 23 | Alaric                       ·       9 |
  24 |                                        |
     +----------------------------------------+
