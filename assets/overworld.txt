@@ -30,6 +30,11 @@
 #                               on (the road)
 # join <tile> <tile>...         the first takes edges wherever a neighbour
 #                               is neither itself nor one of the rest
+# shade <tile>...               lit from the top left: its edges are its own
+#                               art, with a blue shadow on the ground east
+#                               and south of it, where open ground is
+# dropshadow <tile>...          the ground a pixel right and two rows below
+#                               its art (and its drawn edges) goes blue
 # sprite <name> [bob]           8 double-width pixels by 16 rows (bob: and
 #                                the same sunk a row, to idle between):
 #     k  $D025 (shared)   s  $D026 (shared)   t  the sprite's own colour
@@ -135,41 +140,46 @@ aacc.acc
 ..c.....
 ........
 
+# Mountains, lit from the top left (as everything on the map is): the
+# snow and the sunlit face white and light green, the far face in blue
+# shadow. Two variants, a lone peak and a near peak with one behind, so
+# that a range is not one stamp repeated; their shadow faces run
+# together into one dark mass. Their edges are shaded, below.
 tile mountain white
-........
-...cc...
-..cccc..
-..ccbc..
-.cccbbb.
-.cbcbbb.
-.bbcbbb.
-cbbbcbbb
-bbbbcbbb
-bbbbbcbb
-bbbbbbcb
-bbbbbbbb
+.....cb.
+....ccb.
+....acbb
+..cbaabb
+.ccbbaab
+.acbbbab
+aacbbbbb
+aaacbbbb
+a.acbbbb
+aaa.cbbb
+aaaacbbb
+a.aaabbb
+aaaaabbb
+aa.aabbb
+aaaabbbb
 .bbbbbb.
-.abbbba.
-..aaaa..
-........
 
 tile mountain white
-........
-...cc...
-..cccc..
-..ccbc..
-.cccbbb.
-.cbcbbb.
-.bbcbbb.
-cbbbcbbb
-bbbbcbbb
-bbbbbcbb
-bbbbbbcb
-bbbbbbbb
+...cb...
+...cb...
+..ccbb..
+..cccb..
+..acbbb.
+.aacbbb.
+.aaacbb.
+.aaacbbb
+.aa.abbb
+aaaaabbb
+aaa.abbb
+aaaaabbb
+a.aaabbb
+aaaa.bbb
+aaaabbbb
 .bbbbbb.
-.abbbba.
-..aaaa..
-........
 
 # The shallows round every land (isle_gen.s's shoal pass): the sea's blue
 # with more of the light in it, glints between the crests. The beaches
@@ -503,13 +513,13 @@ also shore forest mountain swamp
 also swamp forest mountain
 also forest mountain
 
-# Sand, mountains and swamp: a shallow, ragged edge (the forest's are
-# drawn, below). A fringe has room for two beside-and-above masks, one for
+# Sand and swamp: a shallow, ragged edge (the forest's are drawn, and the
+# mountains' shaded, below). A fringe has room for two beside-and-above masks, one for
 # each of the terrain's variants (which a hash of the square picks), so
 # that a long edge wanders in and out; they are one and the same now, which
 # gave 24 characters to the clouds' edges and the deep sea's. A terrain
 # drawn once is drawn twice (the same art) to have a second variant.
-fringe shore mountain swamp
+fringe shore swamp
 x... xxxx xxxx x... x... xxxx
 xx.. x.xx xxxx x... xx.. x.xx
 x... .... xxx. .... x... ....
@@ -518,6 +528,12 @@ x... .... xx.. .... x... ....
 xx.. .... x... .... xx.. ....
 x... .... xx.. .... x... ....
 .... .... .... .... .... ....
+
+# The mountains are shaded, not cut: lit from the top left, where a range
+# meets open ground to the east or south its own art casts a blue shadow on
+# the ground there; to the west and north it is as it stands. So their
+# edges are not mirrored, and the west's and north's cost no characters.
+shade mountain
 
 # The forest is trees, one to a quarter, so cutting pixels off its edge
 # only nicks them and the next row stands in a straight line behind. Its
@@ -545,6 +561,10 @@ edges forest
 ...c .... .... ..c. .... ....
 .... .... .... .... .... ....
 .... .... .... .... .... ....
+
+# And each tree casts a shadow down and to the right, in its own art and
+# its edges alike: blue on the ground a pixel right and two rows below.
+dropshadow forest
 
 # The hero is the leader's class, from assets/monsters.txt (the fight's
 # figures, which the engine has first: tools/figures.py), in the leader's
