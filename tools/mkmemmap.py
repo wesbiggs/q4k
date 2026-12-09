@@ -156,7 +156,6 @@ def blocks():
         [0x37C0, 0x37FF, "cstack", "town", "C stack (top of MAIN, grows down)"],
         [0x3800, 0x3FFF, "charset", "video",
          "Text charset, with read-only data in its spare glyphs"]]
-    talk_high = span(talk, 0x4000, 0x7FFF)
     talk_top = [
         B(seg(talk, "BSS"), "talkbss", "tbss", "owtalk BSS"),
         B(seg(talk, "TALKBSS"), "talkbuf2", "tbss",
@@ -294,7 +293,7 @@ def blocks():
 
     eng = engine(cpu)
     town_low = span(town, 0x0801, 0x37FF)
-    town_high = span(town, 0x4000, 0xAFFF)
+    town_high = span(town, 0x6400, 0xAFFF)
     town_lo = [
         B(town_low, "townlow", "town",
           "owtown low: main, inn rumours, fight caller, C library"),
@@ -383,18 +382,25 @@ def blocks():
          "blocks": low + loader + [textscr] + town_lo + [
              [0x3800, 0x3FFF, "charset", "video",
               "Text charset, with read-only data in its spare glyphs"],
+             [0x4000, 0x63FF, "townbitmap", "video",
+              "Bitmap ($4000) and its colours ($6000) the shops, inns and "
+              "keepers' talks are shown on (scrbm.s); in the file, what is "
+              "done with first: charset_install, the towns' tables, the "
+              "title's Puyallup (nametext.s)"],
              B(town_high, "townhigh", "town",
-               "owtown high: shops, inn, arms, bestiary, charset_install"),
+               "owtown high: shops, inn, arms, bestiary, the bitmap's letters"),
              [town_high[1] + 1, od[1], "owdatastale", "stale",
               "OW-DATA, partly overwritten (reloaded on the way back)"],
          ] + town_bss + top},
         {"id": "owtalk", "name": "Talk",
          "sub": "owtalk: a conversation with someone with no portrait",
          "blocks": low + loader + [textscr] + talk_lo + [
-             B(talk_high, "talkhigh", "town",
-               "owtalk high: the font image and charset_install (used once), "
-               "actor's and town_data's tables, the portrait's code "
-               "(copied up)"),
+             [0x4000, 0x7F3F, "talkbitmap", "video",
+              "Bitmap ($6000) and its colours ($4000) the talk is shown on "
+              "(scrbm.s); in the file, what is done with first: the font "
+              "image and charset_install, actor's and town_data's tables, "
+              "the title's Puyallup (nametext.s), the portrait's code "
+              "(copied up)"],
              [od[0], od[1], "owdatastale", "stale",
               "OW-DATA, as the engine left it (reloaded on the way back)"],
          ] + talk_top + top},

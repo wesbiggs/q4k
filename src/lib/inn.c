@@ -9,6 +9,7 @@
 #include <q4k/game.h>
 #include <q4k/inn.h>
 #include <q4k/panel.h>
+#include <q4k/scrbm.h>
 #include <q4k/sprite.h>
 #include <q4k/text.h>
 #include <q4k/view.h>
@@ -92,6 +93,7 @@ void inn_open(unsigned char inn)
     unsigned char key;
 
     dialog_forget();     /* the buffer may have been something else since */
+    scr_want();          /* shown on a bitmap: q4k/scrbm.h */
     sprite_hide();
     clrscr();
     textcolor(COLOR_YELLOW);
@@ -111,7 +113,7 @@ void inn_open(unsigned char inn)
     for (;;) {
         purse();
 
-        key = cgetc();
+        key = scr_key();
         if (key == 0x03) {
             return;
         }

@@ -9,7 +9,14 @@
  * left of a hires bitmap in VIC bank 1, with the talk's words beside it
  * and the topics below, drawn by vic2orious's v2t.inc (src/ow/picshow.s).
  * Anyone else, or anyone whose portrait will not load or show, talks on the
- * text screen as before (talkscr.c's tsc_*).
+ * text screen as before (talkscr.c's tsc_*), which is shown on a bitmap in
+ * the portrait's place (src/lib/scrbm.s; sb_small() below draws its words
+ * with the portrait's letters).
+ *
+ * The name, at the top, is in the intro's font, Puyallup (src/ow/nametext.s,
+ * whose code is in HIGH, which the portrait takes): drawn into the text
+ * screen's memory before the portrait is loaded, while the text screen is
+ * black on black, and copied beside the portrait once it is up.
  *
  * The portrait is loaded at PIC_ADDR and stays there while it is shown:
  * its display code runs in it. Once it is up the KERNAL is out, so the
@@ -26,9 +33,11 @@
 #include <cbm.h>
 #include <conio.h>
 #include <c64.h>
+#include <string.h>
 
 #include <q4k/savegame.h>
 #include <q4k/music.h>
+#include <q4k/scrbm.h>
 #include <q4k/talkscr.h>
 #include <q4k/text.h>
 
@@ -47,6 +56,11 @@ extern unsigned char pt_y, pt_cols, pt_color, pt_col, pt_row, pt_rows;
 #ifndef PICS                            /* a bit a person with a portrait */
 #define PICS       0xFFFF               /* (the Makefile's PORTRAITS) */
 #endif
+#define BITMAP     ((unsigned char *)0x6000)  /* v2i.inc's, in bank 1 */
+#define COLOURS    ((unsigned char *)0x4000)
+#define NAMEBUF    ((unsigned char *)0x0400)  /* the name, before: rows 0-1 */
+#define NAMECOL    (NAMEBUF + 640)            /* (its colours, unused) */
+#define NAMEMAX    23                         /* cells beside a PAL portrait */
 #define PALFLAG    (*(unsigned char *)0x02A6)
 #define MEMSIZ     (*(unsigned int *)0x0283)
 
@@ -63,6 +77,12 @@ static char name[41];                   /* who, in ASCII, kept: npc_names[]'
 static unsigned char x0, cols;          /* the words' column and width, cells */
 static unsigned char row;               /* the words' next row */
 static char line[41];
+
+/* The bitmap of a talk with no portrait (q4k/scrbm.h): where the
+   portrait's would be. */
+unsigned char *const sb_bitmap = BITMAP;
+unsigned char *const sb_screen = COLOURS;
+const unsigned char  sb_d018   = 0x08;
 
 static void at(unsigned char x, unsigned char y, unsigned char w,
                unsigned char colour)
@@ -81,6 +101,17 @@ static void clear(unsigned char x, unsigned char y, unsigned char w,
     pt_cols = w;
     pt_rows = h;
     pt_clear(0);
+}
+
+/* scrbm.s's words: the portrait's letters, which clear and colour the
+   cells they are given. */
+void __fastcall__ sb_small(const char *ascii)
+{
+    pt_x = sb_x;
+    pt_y = sb_row << 3;
+    pt_cols = sb_cols;
+    pt_color = sb_ink << 4;
+    pt_line(ascii);
 }
 
 /* The words beside the portrait, a line at a time: a full page starts
@@ -155,6 +186,13 @@ void ts_ready(unsigned char npc)
     file[2] = 0x30 + npc;               /* codes" in CLAUDE.md) */
     file[3] = PALFLAG ? 0x50 : 0x4E;
     file[4] = 0;
+    memset(COLOR_RAM, COLOR_BLACK, 720);   /* the name, unseen, for now */
+    nt_bitmap = (unsigned int)NAMEBUF;
+    nt_screen = (unsigned int)NAMECOL;
+    nt_x = 0;
+    nt_cols = NAMEMAX;
+    nt_ink = COLOR_YELLOW;
+    nt_draw(name);
     MEMSIZ = 0xCF00;
     music_pause();
     if (cbm_load(file, save_device, PIC_ADDR)) {
@@ -163,8 +201,12 @@ void ts_ready(unsigned char npc)
             pic = 1;
             x0 = pic_cols + 1;
             cols = 40 - x0;
-            at(x0, 0, cols, COLOR_YELLOW);
-            pt_line(name);
+            for (row = 0; row < 2; ++row) {     /* the name beside it */
+                memcpy(BITMAP + row * 320 + x0 * 8, NAMEBUF + row * 320,
+                       cols * 8);
+                memset(COLOURS + row * 40 + x0, COLOR_YELLOW << 4, cols);
+            }
+            memset(NAMEBUF, 0x20, 720);         /* the text screen, empty */
             at(0, HINT_ROW, 40, COLOR_GRAY2);
             str_lit(line, "Number to ask, RUN/STOP leaves");
             pt_line(line);
@@ -174,7 +216,8 @@ void ts_ready(unsigned char npc)
     } else {
         music_resume();
     }
-    tsc_open(who);
+    memset(NAMEBUF, 0x20, 720);
+    tsc_open(who);              /* (on a bitmap: q4k/scrbm.h) */
 }
 
 void ts_ask(const char *ascii)
@@ -219,5 +262,7 @@ void ts_close(void)
     if (pic) {
         pic_end();
         pic = 0;
+    } else {
+        scr_off();
     }
 }

@@ -4,7 +4,10 @@
 
 Boots a .prg in x64sc with the binary monitor enabled, waits for the program
 to paint something, then reads the 40x25 screen matrix ($0400) and colour RAM
-($D800) straight out of emulated memory and prints them as text.
+($D800) straight out of emulated memory and prints them as text. (The screen
+the VIC shows, wherever it is; while it shows a bitmap, the KERNAL's text
+screen, which the shops, the inns and the talks are drawn from:
+src/lib/scrbm.s. A portrait's words are only in the bitmap.)
 
 This is the assertion behind `make test`: a diffable, scriptable answer to
 "what did my program actually put on screen", with no screenshots to eyeball.
@@ -963,11 +966,20 @@ def read_state(mon, args):
     bank = (3 - (mon.mem_get(0xDD00, 0xDD00)[0] & 3)) * 0x4000
     d018 = mon.mem_get(VIC_ADDR, VIC_ADDR)[0]
     screen_at = bank + (d018 >> 4) * 0x400
-    screen = mon.mem_get(screen_at, screen_at + SCR_W * SCR_H - 1)
     # $D018 bits 3-1 select the charset base. $1000 is the uppercase ROM
     # set; $1800 is the lowercase one. Anything else is a RAM charset,
     # and q4k's is a copy of the lowercase set with tiles patched over it.
     charset_base = (d018 & 0x0E) << 10
+    bitmap = mon.mem_get(0xD011, 0xD011)[0] & 0x20
+    if bitmap:
+        # A bitmap: what has text is drawn from the text screen, which is
+        # the KERNAL's ($0288), in the program's own lowercase charset
+        # (src/lib/scrbm.s): the shops, the inns, the talks. That is what
+        # is dumped.
+        bank = 0
+        screen_at = mon.mem_get(0x0288, 0x0288)[0] << 8
+        charset_base = 0x3800
+    screen = mon.mem_get(screen_at, screen_at + SCR_W * SCR_H - 1)
     lowercase = charset_base != 0x1000
     rom_charset = bank in (0, 0x8000) and charset_base in (0x1000, 0x1800)
     charset_base += bank
@@ -975,7 +987,7 @@ def read_state(mon, args):
     scratch = mon.mem_get(PROBE, PROBE + 19)
     vic = mon.mem_get(0xD000, 0xD02E)
     pointers = mon.mem_get(screen_at + 0x3F8, screen_at + 0x3FF)
-    ow_engine = bank == 0x4000 and not args.mux
+    ow_engine = bank == 0x4000 and not args.mux and not bitmap
     syms = load_symbols(args.prg, args.lbl) if ow_engine and args.lbl else {}
     if args.mux:
         syms = load_symbols(args.prg, args.mux)

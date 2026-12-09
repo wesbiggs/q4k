@@ -9,7 +9,9 @@
  * be better for -- asked, when that is more than one of them -- and so does
  * what a beaten monster drops (gear_drop(), for the open world's spoils:
  * src/lib/ow_tmap.c). The help screen (help.c) is reached through it too.
- * (The party screen, I, is owparty's: src/lib/ow_plook.c.)
+ * (The party screen, I, is owparty's: src/lib/ow_plook.c.) A shop is shown
+ * on a bitmap drawn from the text screen (src/lib/scrbm.s): its name in
+ * Puyallup, the rest in the talk screens' proportional letters.
  */
 
 #include <conio.h>
@@ -24,6 +26,7 @@
 #include <q4k/help.h>
 #include <q4k/isle.h>
 #include <q4k/isles.h>
+#include <q4k/scrbm.h>
 #include <q4k/shop.h>
 #include <q4k/sprite.h>
 #include <q4k/text.h>
@@ -222,7 +225,7 @@ static unsigned char choose(const char *what)
     }
     ask_line(1, eng_text);
     for (;;) {
-        key = cgetc();
+        key = scr_key();
         if (key == K_STOP) {
             return NONE;
         }
@@ -521,6 +524,7 @@ void shop_open(unsigned char kind)
     unsigned int  cost;
 
     stock(kind);
+    scr_want();                 /* shown on a bitmap: q4k/scrbm.h */
     sprite_hide();
     clrscr();
     textcolor(COLOR_YELLOW);
@@ -539,7 +543,7 @@ void shop_open(unsigned char kind)
     for (;;) {
         draw();
 
-        key = cgetc();
+        key = scr_key();
         if (key == K_STOP) {
             return;
         }
@@ -700,5 +704,5 @@ void __fastcall__ cave_hoard(unsigned char lv)
     cputsxy(1, y, "The cave groans around you.");
     textcolor(COLOR_GRAY2);
     cputsxy(1, 22, "Press a key.");
-    cgetc();
+    scr_key();
 }

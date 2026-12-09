@@ -511,7 +511,7 @@ $(DIST)/owtown.prg $(DIST)/owtalk.prg $(DIST)/isletest.prg: $(DIST)/%.prg: $(BUI
 # NAME-p.v2i (NTSC and PAL), NAME a person's id in towns.txt; the disk has
 # it as v.NUMBERn and v.NUMBERp, NUMBER their NPC_* in town_data.h, which
 # tools/mktowns.py numbers in the order the maps meet them.
-EXTRA_owtalk := $(BUILD)/ow/talkpic.o $(BUILD)/ow/picshow.o
+EXTRA_owtalk := $(BUILD)/ow/talkpic.o $(BUILD)/ow/picshow.o $(BUILD)/ow/nametext.o
 $(DIST)/owtalk.prg: $(EXTRA_owtalk)
 $(BUILD)/ow/talkpic.o: src/ow/talkpic.c include/q4k/town_data.h Makefile
 	@mkdir -p $(dir $@)
@@ -544,6 +544,29 @@ $(DIST)/owintro.prg: $(BUILD)/owintro.o $(BUILD)/ow/intro.o $(LIB) cfg/c64-owint
 	$(CL65) $(LDFLAGS) -C cfg/c64-owintro.cfg -m $(BUILD)/owintro.map \
 	    -Wl -Ln,$(BUILD)/owintro.lbl -o $@ $< $(BUILD)/ow/intro.o $(LIB)
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
+
+# The shops, inns and talks with no portrait are shown on a bitmap drawn
+# from the text screen (src/lib/scrbm.s): the title in Puyallup
+# (src/ow/nametext.s, owtown's and owtalk's, with the font in TITLEDATA,
+# which runs only at the start) and owtown's words in the portraits'
+# letters (src/ow/scrsmall.s, with the font in HIDATA; owtalk's are
+# picshow.s's). The fonts' files say RODATA: these are copies that do not.
+NT_FONT := $(BUILD)/ow/nt/font.inc
+SM_FONT := $(BUILD)/ow/sm/font.inc
+$(NT_FONT): $(V2T_FONT)
+	@mkdir -p $(@D)
+	sed 's/"RODATA"/"TITLEDATA"/' $< > $@
+$(SM_FONT): src/ow/vic2/font.inc
+	@mkdir -p $(@D)
+	sed 's/"RODATA"/"HIDATA"/' $< > $@
+$(BUILD)/ow/nametext.o: src/ow/nametext.s $(NT_FONT) assets/vic2/lib/v2t.inc
+	@mkdir -p $(dir $@)
+	ca65 -t none -I assets/vic2/lib -I $(BUILD)/ow/nt -o $@ $<
+$(BUILD)/ow/scrsmall.o: src/ow/scrsmall.s $(SM_FONT)
+	@mkdir -p $(dir $@)
+	ca65 -t none -I $(BUILD)/ow/sm -o $@ $<
+EXTRA_owtown := $(BUILD)/ow/nametext.o $(BUILD)/ow/scrsmall.o
+$(DIST)/owtown.prg: $(EXTRA_owtown)
 
 # The party's making (src/owparty.c, src/lib/ow_party.c) draws on a bitmap
 # with v2t.inc round src/ow/partytext.s, in the intro's font, and its hints

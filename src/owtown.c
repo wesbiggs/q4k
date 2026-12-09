@@ -24,6 +24,13 @@
  *                       by itself after the fight (ow_back()), since the
  *                       shop's code that hands arms out was under the module
  *
+ * A shop, an inn and a keeper's talk are drawn on the text screen as ever,
+ * and shown on a bitmap drawn from it (src/lib/scrbm.s): the name at the
+ * top in the intro's font, Puyallup, and the rest in the talk screens'
+ * proportional letters (src/ow/nametext.s, src/ow/scrsmall.s). The bitmap
+ * is in VIC bank 1, $4000-$63E7, where cfg/c64-owtown.cfg keeps only what
+ * runs before it is first shown.
+ *
  * The music the engine was playing carries on here where it paused
  * (src/lib/ow_play.s); a fight plays its own scene's (ow_fight.c's
  * fight_music()), carrying on with the engine's if it is the same song.
@@ -57,6 +64,7 @@
 #include <q4k/owgame.h>
 #include <q4k/owtmap.h>
 #include <q4k/help.h>
+#include <q4k/scrbm.h>
 #include <q4k/shop.h>
 #include <q4k/talkscr.h>
 #include <q4k/text.h>
@@ -69,6 +77,13 @@
 void owt_music_on(void);
 void owt_music_off(void);
 extern unsigned char owt_nowait;    /* the pause need not wait for VICE */
+
+/* The bitmap the shops, the inns and the keepers' talks are shown on
+   (q4k/scrbm.h): VIC bank 1, the bitmap at $4000 and its colours at
+   $6000. */
+unsigned char *const sb_bitmap = (unsigned char *)0x4000;
+unsigned char *const sb_screen = (unsigned char *)0x6000;
+const unsigned char  sb_d018   = 0x80;
 
 /* ?: the open world's keys (the game's help.c has the game's), and what
    the quest wants next (quest.c's, as the game's help screen has it). */
@@ -151,6 +166,7 @@ static void meet(unsigned char kind, unsigned char arg)
     owt_music_on();             /* the engine's, carried on */
     tsc_hint = s_fights;
     dialog_talk(TALK_FOES + arg, m->name, no_gift);
+    scr_off();                  /* the text screen, for the fight */
     owt_music_off();            /* paused again, for the fight to carry on */
 }
 
@@ -219,6 +235,7 @@ int main(void)
         OWB->mode = OWB_BACK;   /* (and then the engine) */
         break;
     }
+    scr_off();                  /* the text screen, as ow_back() wants it */
     /* (no drive: no wait) back to the engine, or to this program again
        for a fight's spoils (OWB_SPOILS, which ow_fight() sets) */
     owt_nowait = ow_cached(OWB->mode == OWB_SPOILS ? "owtown" : "ow-data");
