@@ -12,6 +12,12 @@ its feet, which stay where they are (bob()).
 A sprite's pixels: . nothing, k the first shared colour ($D025, black), s
 the second ($D026, light red: skin), t the sprite's own colour.
 
+The light comes from the top left, as on the map (assets/overworld.txt): a
+figure's black outline is drawn on its shadow side only, the right and the
+bottom, and on the lit side its colour runs to its edge (lit(), which read()
+applies to every figure but the fight's effects). On the open world the
+hero also casts a shadow on the ground (shadow()).
+
 The party's skin is their own colour too, which a multicolour sprite has
 only one of: so a member is two sprites, the figure with its skin left out
 (party()) and a hi-res one of only the skin (skins()), in the member's skin
@@ -29,6 +35,47 @@ MONSTERS = os.path.join(ROOT, "assets", "monsters.txt")
 CLASSES = ["warrior", "archer", "wizard"]
 
 PIX = {".": 0, "k": 1, "t": 2, "s": 3}
+
+
+# The fight's effects, which are not figures standing in the light.
+EFFECTS = {"arrow", "arrow_r", "arrow_ur", "fire", "wave", "bolt", "cursor",
+           "hit"}
+
+
+def lit(rows):
+    """The figure lit from the top left: an outline pixel (k) whose outside
+    is only to its left or above takes the colour of what is inside it,
+    beside it to the right or below, if that is the figure's own colour or
+    its skin; a thicker outline, or a black feature, stays black."""
+    h, w = len(rows), len(rows[0])
+    at = lambda x, y: rows[y][x] if 0 <= x < w and 0 <= y < h else "."
+    out = []
+    for y in range(h):
+        r = ""
+        for x in range(w):
+            ch = rows[y][x]
+            if ch == "k":
+                lit_side = at(x - 1, y) == "." or at(x, y - 1) == "."
+                dark_side = at(x + 1, y) == "." or at(x, y + 1) == "."
+                if lit_side and not dark_side:
+                    inner = at(x + 1, y) if at(x - 1, y) == "." else at(x, y + 1)
+                    if inner in "ts":
+                        ch = inner
+            r += ch
+        out.append(r)
+    return out
+
+
+# The hero's shadow on the ground, below and right of the feet, in the
+# sprite's rows below the figure's sixteen and its columns right of its
+# eight (both drawn whatever is in them, so it costs nothing): black, the
+# one dark a sprite has.
+SHADOW = ["..kkkkkkk...", "....kkkk...."]
+
+
+def shadow(rows):
+    """A frame, twelve wide, with SHADOW under it."""
+    return [r + "...." for r in rows] + SHADOW
 
 
 def bob(rows):
@@ -65,6 +112,8 @@ def read(path=MONSTERS):
         out[f[1]][1].append(rows)
     for name in order:
         size, frames = out[name]
+        if name not in EFFECTS:
+            frames[:] = [lit(fr) for fr in frames]
         if len(frames) == 1:
             frames.append(bob(frames[0]))
         elif len(frames) != 2:
@@ -73,13 +122,16 @@ def read(path=MONSTERS):
 
 
 def block(rows):
-    """Sixteen rows of 8 as a sprite's 64 bytes."""
+    """Sixteen rows of 8 (or up to 21 of up to 12) as a sprite's 64
+    bytes."""
     data = []
     for r in rows:
-        b = [0, 0]
+        b = [0, 0, 0]
         for k, ch in enumerate(r):
             b[k >> 2] = (b[k >> 2] << 2) | PIX[ch]
-        data += [b[0], b[1], 0]
+        b = [v << 2 * (4 - min(4, max(0, len(r) - 4 * i)))
+             for i, v in enumerate(b)]
+        data += b
     return bytes(data + [0] * (64 - len(data)))
 
 
@@ -97,11 +149,12 @@ def skin(rows, multicolour=False):
                   for r in rows])
 
 
-def party():
+def party(shadowed=False):
     """The classes' frames, in order, as (name, 64 bytes): six blocks,
-    without their skin."""
+    without their skin; shadowed, with the shadow they cast on the map."""
     sprites, _ = read()
-    return [(name, block(bare(fr))) for name in CLASSES
+    cast = shadow if shadowed else (lambda rows: rows)
+    return [(name, block(cast(bare(fr)))) for name in CLASSES
             for fr in sprites[name][1]]
 
 

@@ -35,8 +35,9 @@
 #                               and south of it, where open ground is
 # dropshadow <tile>...          the ground a pixel right and two rows below
 #                               its art (and its drawn edges) goes blue
-# sprite <name> [bob]           8 double-width pixels by 16 rows (bob: and
-#                                the same sunk a row, to idle between):
+# sprite <name> [bob] [lit]     8 double-width pixels by 16 rows (bob: and
+#                                the same sunk a row, to idle between; lit:
+#                                its outline on the shadow side only):
 #     k  $D025 (shared)   s  $D026 (shared)   t  the sprite's own colour
 #
 # Water is animated: the generator lists its characters, and the engine
@@ -572,8 +573,9 @@ dropshadow forest
 
 # The people in towns and the castle: sprites 1-7, a robe in a colour of
 # their own (town.c gives each one), idling between two frames as the hero
-# does (bob: the second is this sunk a row, tools/figures.py).
-sprite villager bob
+# does (bob: the second is this sunk a row, tools/figures.py), lit from
+# the top left as the figures are.
+sprite villager bob lit
 ...kk...
 ..kssk..
 .kssssk.

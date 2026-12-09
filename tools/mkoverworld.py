@@ -300,8 +300,11 @@ def parse(path):
                     fail(lineno, "one colour or four")
                 tiles.append((f[1], cols, rows, lineno, base))
             else:
-                # sprite <name> [bob]: with bob, a second frame it idles
-                # between, sunk a row (tools/figures.py).
+                # sprite <name> [bob] [lit]: with bob, a second frame it
+                # idles between, sunk a row; with lit, its outline on its
+                # shadow side only, as the figures' (tools/figures.py).
+                if "lit" in f[2:]:
+                    rows = figures.lit(rows)
                 sprites.append((f[1], rows))
                 if "bob" in f[2:]:
                     sprites.append((f[1] + " bobbing", figures.bob(rows)))
@@ -822,7 +825,8 @@ def main():
         return
     ow = sets["overworld"]
     sprites, sprcols = ow["sprites"], ow["sprcols"]
-    hero = figures.party()
+    hero = figures.party()              # owparty's pages: no ground
+    on_map = figures.party(shadowed=True)
     skins = figures.skins()
     codes = tile_codes()
 
@@ -890,7 +894,7 @@ def main():
     w("; hero as each class, two frames each (assets/monsters.txt, as the fight")
     w("; has them), then the set's own (assets/overworld.txt).")
     w("ow_sprites:")
-    for name, b in hero + [(n, figures.block(r)) for n, r in sprites]:
+    for name, b in on_map + [(n, figures.block(r)) for n, r in sprites]:
         w("        .byte " + ",".join("$%02X" % x for x in b) + "   ; " + name)
     w("")
     w("; The hero's skin, hi-res, a sprite of its own in the leader's skin")
