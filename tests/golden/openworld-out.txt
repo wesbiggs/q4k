@@ -1,26 +1,26 @@
     +----------------------------------------+
-  0 |wwTqrqruvuvqrqCbcfabc·DAvuvqrqruvuvqruvu|
-  1 |wwTstopstopsto9dede@a@=4popstopopopststo|
-  2 |wwTuvqruvqruvqCfafabcbc·DAruvqrqrqruvuvq|
-  3 |ww%~Cststststo9@ade@aded=4popopstopopsts|
-  4 |wwwwTuvuvuvuvqCbcfabcfafa>rqrqruvqrqruvu|
-  5 |wwwwTopopstopo9dededede@a4tststststopsto|
-  6 |wwwwTqrqruvqrqCBafafafabc>vuvuvuvuvqruvq|
-  7 |wwwwTststopopo<5;@ade@a@a4topststopopsto|
-  8 |wwwwTuvuvqrqrqruCBcfabcbc>vqruvuvqrqruvq|
-  9 |wwwwTststopopsto<5;dedede4popopopopststs|
- 10 |wwwwTuvuvqrqruvqrqCfafafa·DArqrqrqruvuF?|
- 11 |wwwwTstopopopstops9@@@ade@=4tstopopsto9 |
- 12 |wwwwTuvqrqrqruvqruCbcbcfabc·D?D?D?D?D?E"|
- 13 |wwwwTstststopstops9dede@adede@a@adededeQ|
- 14 |wwwwTuvuvuvqruvqruCfafabcfafabcbcfafafav|
- 15 |wwww%~~~Cstopopsts9@a@a@ade@adedede@a@aQ|
- 16 |wwwwwwwwTuvqrqruvuCbcbcbcfabcfafafabcbcm|
- 17 |wwwwwwwwTopstopops9@adede@a@ade@a@adede@|
- 18 |wwwwwwwwTqruvqrqruCBcfafabcbcfabcbcfafab|
- 19 |wwwwwwww%~Copstopo<5;@adede@a@ade@a@aded|
- 20 |wwwwwwwwwwTqruvqrqF?Ebcfafabcbcfabcbcfaf|
- 21 |wwwwwwwwwwTopstopo98a@a@adededede@a@aded|
+  0 |__%yzyz]^]^yzyKbcfabcHLI^]^yzyz]^]^yz]^]|
+  1 |__%[£wx[£wx[£wAdede@a@E<xwx[£wxwxwx[£[£w|
+  2 |__%]^yz]^yz]^yKfafabcbcHLIz]^yzyzyz]^]^y|
+  3 |__,&T[£[£[£[£wA@ade@adedE<xwxwx[£wxwx[£[|
+  4 |____%]^]^]^]^yKbcfabcfafaFzyzyz]^yzyz]^]|
+  5 |____%wxwx[£wxwAdededede@a<£[£[£[£[£wx[£w|
+  6 |____%yzyz]^yzyKJafafafabcF^]^]^]^]^yz]^y|
+  7 |____%[£[£wxwxwD=C@ade@a@a<£wx[£[£wxwx[£w|
+  8 |____%]^]^yzyzyz]KJcfabcbcF^yz]^]^yzyz]^y|
+  9 |____%[£[£wxwx[£wD=Cdedede<xwxwxwxwx[£[£[|
+ 10 |____%]^]^yzyz]^yzyKfafafaHLIzyzyzyz]^]NG|
+ 11 |____%[£wxwxwx[£wx[A@@@ade@E<£[£wxwx[£wA(|
+ 12 |____%]^yzyzyz]^yz]KbcbcfabcHLGLGLGLGLGM*|
+ 13 |____%[£[£[£wx[£wx[Adede@adede@a@adededed|
+ 14 |____%]^]^]^yz]^yz]Kfafabcfafabcbcfafafa@|
+ 15 |____,&&&T[£wxwx[£[A@a@a@ade@adedede@a@ad|
+ 16 |________%]^yzyz]^]Kbcbcbcfabcfafafabcbcv|
+ 17 |________%wx[£wxwx[A@adede@a@ade@a@adede@|
+ 18 |________%yz]^yzyz]KJcfafabcbcfabcbcfafab|
+ 19 |________,&Twx[£wxwD=C@adede@a@ade@a@aded|
+ 20 |__________%yz]^yzyNGMbcfafabcbcfabcbcfaf|
+ 21 |__________%wx[£wxwA·a@a@adededede@a@aded|
  22 | 22/22                        ·  1 ·  0 |
  23 | Alaric                       ·       9 |
  24 |                                        |
