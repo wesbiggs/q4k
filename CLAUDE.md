@@ -131,7 +131,7 @@ to `ow-data` (COMMON), to TAIL, or under the KERNAL.
   the window in the font goes through `sm_say()`, which puts the letters
   back first; nothing may write letters there another way.
 - **No tile set may have more than 160 characters** (`$A0-$FF` are the text
-  window's font; `mkoverworld.py` checks). The overworld set is at 158.
+  window's font; `mkoverworld.py` checks). The overworld set is at 157.
   `$97` is the `exit` tile: no set may take it.
 - **Music lives in `$E7C0-$E9FF`** (header + 512 bytes); `mksid.py disk`
   refuses a tune that goes outside it, uses voice 3 (the effects'), or
