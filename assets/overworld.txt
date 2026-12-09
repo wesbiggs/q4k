@@ -338,39 +338,39 @@ bbbbb.c.
 
 tile town red red white white
 ........
-...cc...
-..cccc..
-.cccccc.
-cccccccc
-cccccccc
-.c....c.
-.cccccc.
-.cccccc.
-.cbccbc.
-.cbccbc.
-.cccccc.
-.ccbbcc.
-.ccbbcc.
-.ccbbcc.
-aaaaaaaa
+..cccb..
+.ccccbb.
+.ccccbb.
+cccccbbb
+cccccbbb
+cccccbbb
+bbbbbbb.
+cccccbbb
+cbcbcbb.
+cbcbcbbb
+cccccbb.
+ccbccbbb
+ccbccbb.
+ccbccbbb
+..b.b.b.
 
 tile castle white
-c.c..c.c
-ccc..ccc
-cbcccbbc
-ccc..ccc
-ccc..ccc
-cccccccc
-c.cccc.c
-cbccccbc
-cccccccc
-cccccccc
-ccbccbcc
-cccccccc
-ccc..ccc
-cc....cc
-cc....cc
-aaaaaaaa
+c...c...
+cc..ccb.
+ccc.ccbb
+ccbbccbb
+ccccccbb
+cbccbcbb
+ccccccbb
+ccccccbb
+ccccccbb
+cbccbcbb
+ccccccbb
+ccbbccbb
+ccbbccbb
+ccbbccbb
+ccbbccbb
+..b.b.b.
 
 tile dungeon black
 ........
