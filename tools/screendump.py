@@ -740,6 +740,12 @@ def main():
     ap.add_argument("--keys", metavar="STR",
                     help=r"type STR once the program is up, then wait for "
                          r"--stage. Escapes are interpreted, so \r is RETURN.")
+    ap.add_argument("--then", action="append", metavar="STAGE:STR", default=[],
+                    help="after the keys before it, wait for the probe to "
+                         "reach STAGE, then type STR (escapes as --keys). "
+                         "For keys a program would drop while it loads or "
+                         "is busy: the fight waits at stage 3. In order, "
+                         "after --keys")
     ap.add_argument("--ready", type=int, default=1,
                     help="stage meaning 'running and accepting input' (default: 1)")
     ap.add_argument("--raw", action="store_true",
@@ -806,6 +812,11 @@ def main():
     if args.keys:
         # So a shell can pass "look\r" without needing $'...' quoting.
         args.keys = args.keys.encode("latin-1", "replace").decode("unicode_escape")
+    then = []
+    for spec in args.then:
+        stage, _, text = spec.partition(":")
+        then.append((int(stage, 0), text.encode("latin-1", "replace")
+                     .decode("unicode_escape")))
 
     if args.reucache:
         args.vice += ["-reu", "-reusize", "512", "-reuimage",
@@ -837,6 +848,10 @@ def main():
         if args.keys:
             mon.resume()
             mon.type_keys(args.keys)
+        for at, text in then:
+            # (Left stopped by the wait: typed before it runs on.)
+            wait_for_stage(mon, at, args.timeout)
+            mon.type_keys(text)
         legend = {} if args.raw else load_tile_legend()
         if args.settle:
             mon.resume()

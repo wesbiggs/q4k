@@ -33,6 +33,7 @@
 #include <q4k/music_map.h>
 #include <q4k/ow.h>
 #include <q4k/owgame.h>
+#include <q4k/probe.h>
 #include <q4k/shop.h>
 #include <q4k/sprite.h>
 #include <q4k/tiles.h>
@@ -514,5 +515,9 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
     while (kbhit()) {
         cgetc();
     }
+    /* For the tests (screendump.py --then 4:): the key is awaited now,
+       and one typed from here is not emptied away. (The fight left the
+       stage at 2 or 3.) */
+    PROBE_STAGE = 4;
     cgetc();
 }

@@ -313,12 +313,17 @@ u_ow_fight() {
 # east bring four into view, one on each edge they show; a rat comes for
 # Alaric as he walks to and fro, and the fight is won (2 experience, 11
 # marks, 12 health). Back on the overworld the three he did not fight are
-# still about (sm_npc_n 3: there is no ship in view). The j's are padding
-# while the fight loads and after it.
+# still about (sm_npc_n 3: there is no ship in view). The walk is one
+# bufferful, so no wait of the harness's falls inside it (the monsters'
+# turns run a square a frame, and a step tried while one is coming is
+# refused, its key gone); the fight's keys wait for the fight to ask
+# (stage 3), and the key for its spoils for those (stage 4, ow_fight.c):
+# padding instead was used up at the host's speed, and under load the
+# fight's keys came too soon or too late.
 u_ow_roam() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=4 --poke wf_sync=1 \
-        --keys "dddadadadad$(printf 'j%.0s' $(seq 20))      esss$(printf 'j%.0s' $(seq 30))" \
+        --keys dddadadada --then '3:      esss' --then 4:j \
         --settle 40 --until-peek area=0 --until-peek party+88:2=2 \
         --peek party+2 --peek party+88:2 --peek party+90:2 --peek sm_npc_n \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')

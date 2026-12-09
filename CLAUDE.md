@@ -243,7 +243,11 @@ asserting on. **Re-bless deliberately, never reflexively.** A new case in
 option). What to know before using it:
 
 - It types into the KERNAL's buffer (`$0277`/`$C6`) ten keys at a time;
-  VICE's own key injection was unreliable. A `.cmd` is read with
+  VICE's own key injection was unreliable. How many frames pass before the
+  next ten is the host's speed (VICE runs in warp), and so is how much
+  `j` padding a waiting program has eaten: keys for a later screen go in
+  `--then STAGE:KEYS`, typed once the probe reaches STAGE (the fight
+  waits at 3, its spoils at 4), not after padding (`openworld-roam`). A `.cmd` is read with
   `set -- $(cat NAME.cmd)`, never `eval`: write `\x5e`, `\x2a`, `\x03`.
 - Open-world tests start the bootstrap: `screendump.py dist/openworld.prg
   --disk dist/openworld.d81 --splash quick --lbl build/ow-cpu.lbl`
