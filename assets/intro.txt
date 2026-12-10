@@ -2,6 +2,8 @@ The land of Keldmarch was once known for its tranquility and beauty, a kingdom o
 
 The king sent for his most learned scholars, and in a dusty tome chronicling legends long forgotten, they found the name: the dragon Maldrath, a horror summoned by a reckless wizard, defeated by heroes of an ancient time who bound the monster's essence into three magical stones: the Emberstone, a gem containing pure fire from its breath; the Silver Tear, stolen from its eye; and the Dragon's Heart, created from a drop of its blood. Fearing a weapon forged with the stones - the Dragonbane, prophesied to bring about its destruction - Maldrath fled the kingdom.
 
+@ intro/stones.png
+
 But over time the power of the stones was forgotten, and they were lost or given away as mere curiosities by kings and queens intent on impressing their neighbours. Some say they lie buried deep in the depths of the earth; others, that they are the prized possessions of sorcerors who channel their energies to bring forth monsters and reanimate the dead in their dark laboratories. And it was true that since the dragon had returned, more and more monsters had been seen roaming the deep forests and swamps, even emerging onto the roads, attacking anyone they found.
 
 King Matheson dismissed the scholars' reports as mere superstition, and did what kings have always done: he sent an army to the beast's lair, high in a mountain pass, and told them to bring back its head. When only scattered remnants of the army returned, burnt and terrified, he rounded up another legion of able-bodied men from every village and sent it out as well, but it was only to meet the same fate.
