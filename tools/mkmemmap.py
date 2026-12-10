@@ -304,7 +304,8 @@ def blocks():
         B(seg(town, "TALKBSS"), "talkbuf", "tbss",
           "Talk buffer (a person's lines)"),
     ]
-    fmod = span(fight, 0x5800, 0xAFFF, skip=("BSS",))
+    fmod = span(fight, 0x5800, 0xAFFF,
+                skip=("BSS", "FNAMES", "FNAMEBUF", "OWCBSS"))
 
     modes = [
         {"id": "splash", "name": "Splash",
@@ -434,8 +435,10 @@ def blocks():
               "Text charset, kept for the result"],
              [0x4000, 0x43FF, "fscreen", "video", "Field: screen"],
              [0x4400, 0x47FF, "ffacts", "video", "Field: facts, colours, flags"],
-             [0x4800, 0x4BFF, "fchars", "video", "Field: characters"],
-             [0x4C00, 0x4FFF, "fletters", "video", "Letters (from ROM)"],
+             [0x4800, 0x4BFF, "fchars", "video",
+              "Field: characters ($58-$7F: the names' columns 16-35)"],
+             [0x4C00, 0x4FFF, "fletters", "video",
+              "Letters (from ROM; $E0-$FF: the names' columns 0-15)"],
              [0x5000, 0x51FF, "fmon", "video",
               "Monster's sprites (s.*, eight blocks at most)"],
              [0x5200, 0x52BF, "fskins", "video",
@@ -449,7 +452,11 @@ def blocks():
              # (owtown's talk buffer, first in its BSS, is under the fight's
              # BSS: no inn follows a fight.)
              B(seg(fight, "BSS"), "fbss", "fbss",
-               "Fight module BSS, over owtown's idle talk buffer"),
+               "Fight module BSS, over owtown's idle talk buffer (and over "
+               "the names' glyphs and code, FNAMES, %d bytes, once drawn)"
+               % (seg(fight, "FNAMES")[1] - seg(fight, "FNAMES")[0] + 1)),
+             B(seg(fight, "FNAMEBUF"), "fnames", "fbss",
+               "The party's names in Puyallup, drawn (names.s)"),
              [town_bss[0][0], town_bss[0][1], "townbss", "tbss", "owtown BSS"],
              [0xC000, packed[1], "packed", "fbss",
               "Packed field file, as loaded (the largest, %s)"

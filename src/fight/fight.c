@@ -15,9 +15,14 @@
  *
  *   row 18      solid black, where the background changes colour (mux.s)
  *   row 19      what is being fought, and the health of each of them
- *   rows 20-21  the party, a column of ten each: name, health, magic; and
+ *   rows 20-22  the party, a column of ten each: health and magic, and
+ *               under them the name in Puyallup, twelve lines high, as the
+ *               open world's party lines have them (names.s draws them);
  *               the draughts and arrows in the last column
- *   rows 22-24  what is happening
+ *   rows 23-24  what is happening
+ *
+ * (FIGHTBOT, which no one watches, keeps the names as text: the name on
+ * row 20, health and magic on 21, and three rows of what is happening.)
  *
  * Text is in the same multicolour mode as the field, where a character
  * whose colour is 0-7 is an ordinary one: so its colours are those eight.
@@ -139,9 +144,26 @@ extern unsigned char ow_tune_on;
 extern const unsigned char fight_skins[];   /* fight_data.s: SPR_SKIN's */
 
 #define ROW_FOE   19
+#define ROW_PARTY 20            /* the party's first row */
+#ifdef FIGHT_BOT
 #define ROW_NAMES 20
 #define ROW_STATS 21
 #define ROW_LOG   22
+#define LOG_LINES 3
+#else
+#define ROW_STATS 20
+#define ROW_NAMES 21            /* and 22: Puyallup's twelve lines */
+#define ROW_LOG   23
+#define LOG_LINES 2
+
+/* The names, drawn by names.s before the BSS was cleared: 36 columns (nine
+   a member) of sixteen bytes, two characters each, which go to the
+   letters' last 32 ($E0-$FF) and the field's last 40 ($58-$7F). */
+extern unsigned char fn_buf[];
+#define FN_COLS1   16           /* columns in $E0-$FF ... */
+#define FN_CHARS1  ((unsigned char *)0x4C00 + 0x60 * 8)
+#define FN_CHARS2  ((unsigned char *)0x4800 + 0x58 * 8)  /* ... the rest */
+#endif
 
 /* --- text ----------------------------------------------------------------- */
 
@@ -191,15 +213,17 @@ static void t_clear(unsigned char x, unsigned char y, unsigned char n)
     memset(F_SCREEN + (unsigned int)y * 40 + x, 0xA0, n);
 }
 
-/* The log: three lines, the newest at the bottom. A row at a time: one
-   memcpy() of both rows up over themselves came out with the newest line
-   in both (memcpy() is not memmove(): it may copy in any order). */
+/* The log: LOG_LINES lines, the newest at the bottom. A row at a time:
+   one memcpy() of two rows up over themselves came out with the newest
+   line in both (memcpy() is not memmove(): it may copy in any order). */
 static void say(const char *s)
 {
     memcpy(F_SCREEN + ROW_LOG * 40, F_SCREEN + (ROW_LOG + 1) * 40, 40);
+#if LOG_LINES == 3
     memcpy(F_SCREEN + (ROW_LOG + 1) * 40, F_SCREEN + (ROW_LOG + 2) * 40, 40);
-    t_clear(0, ROW_LOG + 2, 40);
-    t_at(0, ROW_LOG + 2, C_WHITE);
+#endif
+    t_clear(0, ROW_LOG + LOG_LINES - 1, 40);
+    t_at(0, ROW_LOG + LOG_LINES - 1, C_WHITE);
     t_str(s);
 }
 
@@ -530,17 +554,36 @@ static void show_party(void)
 {
     unsigned char i, x;
 #ifndef FIGHT_BOT
-    unsigned char c, h;
+    unsigned char c, h, j, k;
+    unsigned char *p;
 #endif
     const Actor *a;
 
     for (i = 0, x = 0; i < party_count; ++i, x += 10) {
         a = &party[i];
-        t_clear(x, ROW_NAMES, 10);
         t_clear(x, ROW_STATS, 10);
+#ifdef FIGHT_BOT
+        t_clear(x, ROW_NAMES, 10);
         t_at(x, ROW_NAMES, i == act ? C_YELLOW : C_WHITE);
         t_ch(i == act ? 0x3E : 0x20);           /* > */
         t_str(a->name);
+#else
+        /* The name's columns (names.s), yellow for whoever's turn it is,
+           with a > before it, as the text had. */
+        t_clear(x, ROW_NAMES + 1, 1);
+        t_at(x, ROW_NAMES, C_YELLOW);
+        t_ch(i == act ? 0x3E : 0x20);           /* > */
+        c = i == act ? C_YELLOW : C_WHITE;
+        p = F_SCREEN + ROW_NAMES * 40 + 1 + x;
+        k = i * 9;
+        for (j = 0; j < 9; ++j, ++k, ++p) {
+            h = k < FN_COLS1 ? 0xE0 + (k << 1) : 0x38 + (k << 1);
+            p[0] = h;
+            p[40] = h + 1;
+            p[0xD800 - 0x4000] = c;
+            p[0xD800 - 0x4000 + 40] = c;
+        }
+#endif
         if (gone[i]) {
             t_at(x + 1, ROW_STATS, C_CYAN);
             t_str("fled");
@@ -568,16 +611,19 @@ static void show_party(void)
         }
     }
     if (party_count < MAX_PARTY) {
-        t_clear(30, ROW_NAMES, 10);
-        t_clear(30, ROW_STATS, 10);
-        t_at(30, ROW_NAMES, C_CYAN);
+        t_clear(30, ROW_PARTY, 10);
+        t_clear(30, ROW_PARTY + 1, 10);
+        t_at(30, ROW_PARTY, C_CYAN);
         t_str("Draught ");
         tcol = C_WHITE;
         t_num(potions);
-        t_at(30, ROW_STATS, C_CYAN);
+        t_at(30, ROW_PARTY + 1, C_CYAN);
         t_str("Arrows ");
         tcol = C_WHITE;
         t_num(arrows);
+#ifndef FIGHT_BOT
+        t_clear(30, ROW_PARTY + 2, 10);         /* (under the help) */
+#endif
     }
 }
 
@@ -1069,16 +1115,16 @@ static void help(void)
     };
     unsigned char i;
 
-    memcpy(queue_x, F_SCREEN + ROW_LOG * 40, 120);
-    memcpy(queue_y, (unsigned char *)0xD800 + ROW_LOG * 40, 120);
+    memcpy(queue_x, F_SCREEN + ROW_LOG * 40, LOG_LINES * 40);
+    memcpy(queue_y, (unsigned char *)0xD800 + ROW_LOG * 40, LOG_LINES * 40);
     for (i = 0; i < 6; ++i) {
         t_clear(0, ROW_FOE + i, 40);
         t_at(0, ROW_FOE + i, i == 5 ? C_CYAN : C_WHITE);
         t_str(lines[i]);
     }
     next_key();
-    memcpy(F_SCREEN + ROW_LOG * 40, queue_x, 120);
-    memcpy((unsigned char *)0xD800 + ROW_LOG * 40, queue_y, 120);
+    memcpy(F_SCREEN + ROW_LOG * 40, queue_x, LOG_LINES * 40);
+    memcpy((unsigned char *)0xD800 + ROW_LOG * 40, queue_y, LOG_LINES * 40);
     show_foe();
     show_party();
 }
@@ -2481,6 +2527,10 @@ unsigned char fight_run(void)
     srand(fq_seed);
     fq_rounds = 0;
     mx_font();
+#ifndef FIGHT_BOT
+    memcpy(FN_CHARS1, fn_buf, FN_COLS1 * 16);           /* the names */
+    memcpy(FN_CHARS2, fn_buf + FN_COLS1 * 16, (36 - FN_COLS1) * 16);
+#endif
     set_up();
     mx_colour();
     memset(F_COLOR + ROW_FOE * 40, C_WHITE, 6 * 40);

@@ -606,7 +606,7 @@ $(DIST)/openworld.prg: $(BUILD)/openworld.o $(BUILD)/ow/owcdir.o $(LIB) $(wildca
 # music and the effects are the open world's (ow_tune.s from the library,
 # and ow_sfx.o, ahead of the library's sfx.s), called from the fight's
 # interrupt.
-FIGHTOBJ := $(patsubst %,$(BUILD)/fight/%.o,head block fight mux fight_data corners) \
+FIGHTOBJ := $(patsubst %,$(BUILD)/fight/%.o,head block fight mux fight_data corners names) \
             $(BUILD)/ow/ow_sfx.o
 FIGHT_STAMP := $(BUILD)/fight/disk/.stamp
 
@@ -623,6 +623,9 @@ $(BUILD)/fight/%.o: src/fight/%.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
+# The party's names in Puyallup (src/fight/names.s), the open world's glyphs.
+$(BUILD)/fight/names.o: $(GEN_OWPFONT)
+
 $(DIST)/fight.prg: $(FIGHTOBJ) $(LIB) cfg/c64-fight.cfg
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C cfg/c64-fight.cfg -m $(BUILD)/fight.map \
@@ -632,7 +635,15 @@ $(DIST)/fight.prg: $(FIGHTOBJ) $(LIB) cfg/c64-fight.cfg
 # The module again with its autoplayer (FIGHT_BOT), which the arena's `*`
 # loads for tools/balance.py --ow. After fight.o, never beside it: cl65
 # writes src/fight/fight.s on the way to either.
-FIGHTBOTOBJ := $(subst $(BUILD)/fight/fight.o,$(BUILD)/fight/fight_bot.o,$(FIGHTOBJ))
+# It keeps the names as text (NO_NAMES: no names.s, head_bot.o): its BSS
+# has no room for them.
+FIGHTBOTOBJ := $(subst $(BUILD)/fight/head.o,$(BUILD)/fight/head_bot.o,\
+                 $(subst $(BUILD)/fight/fight.o,$(BUILD)/fight/fight_bot.o,\
+                   $(filter-out $(BUILD)/fight/names.o,$(FIGHTOBJ))))
+
+$(BUILD)/fight/head_bot.o: src/fight/head.s
+	@mkdir -p $(dir $@)
+	$(CL65) $(ASFLAGS) --asm-define NO_NAMES=1 -c -o $@ $<
 
 $(BUILD)/fight/fight_bot.o: src/fight/fight.c | $(BUILD)/fight/fight.o
 	@mkdir -p $(dir $@)
