@@ -23,8 +23,10 @@
  * The pages are a bitmap (q4k/pgtext.h, src/ow/partytext.s), so that their
  * words are in the intro's font, 12 pixels high: each line in character
  * rows of its own where its colour changes (PG_ROW), lines of one colour
- * PG_PITCH apart, and the hints at the foot in the game's own letters, a
- * row each. owparty opens the bitmap before this and closes it after.
+ * PG_PITCH apart. The title is on the left, as the party screen's (I) is.
+ * Every command is in the game's own letters, a row each, as the help
+ * screen (owtown's ?) has them: the key white and what it does light grey
+ * (cmds()). owparty opens the bitmap before this and closes it after.
  */
 
 #include <c64.h>
@@ -50,9 +52,9 @@
 #define NAME_PX  64             /* as wide as a name may be, */
 #define CLASS_COL 12            /* the class, */
 #define HP_COL   20             /* the numbers */
-#define KEYS_R   18             /* the keys under them */
-#define MENU_R   12             /* a member's page: what may be changed */
-#define HINT_R   22             /* and the hints, rows 22-24 */
+#define KEYS_R   22             /* the keys under them, rows 22-24 */
+#define MENU_R   13             /* a member's page: what may be changed, */
+#define HINT_R   22             /* and the other keys, rows 22-24 */
 #define FIG_COL  29             /* a member's figure, on their own page */
 #define FIG_ROW   5
 
@@ -112,13 +114,67 @@ static unsigned int say(unsigned int x, unsigned char y, unsigned char ink,
     return pg_say(s);
 }
 
-/* A hint at the foot of a page, in the game's own letters: row `r`. */
-static void hint(unsigned char r, const char *s)
+/* Commands in the game's own letters, as the help screen (owtown's ?)
+   has them: the key white and what it does light grey, '_' going from one
+   to the other. `n` lines from character row `r`, one a row: their keys
+   at the left, and the words after them in a column a little past the
+   widest key, so a list of them lines up (a list of one goes on after its
+   key), and no further left than the page's lists before (cmd_col, which
+   heading() clears: one column to a page). A second key on a line, and its words, follow on from what came
+   before, a space apart; a line that starts with '_' is words alone, at
+   the left. The rows are empty already. */
+static char run[41];            /* a piece of a line, key or words */
+static unsigned int cmd_col;    /* the page's column of words so far */
+
+/* The piece of t up to '_' or its end, at pg_x on pg_y's row: the x after
+   it. */
+static unsigned int piece(const char *t)
 {
-    pg_x   = AT(1);
-    pg_y   = r * 8;
-    pg_ink = COLOR_GRAY2;
-    pg_small(s);
+    unsigned char n = 0;
+
+    while (*t && *t != '_') {
+        run[n++] = *t++;
+    }
+    run[n] = '\0';
+    return pg_small(run);
+}
+
+static void cmds(unsigned char r, unsigned char n, const char *const *s)
+{
+    unsigned char i, ink;
+    unsigned int x, col = 0;
+    const char *t;
+
+    pg_ink = COLOR_WHITE;
+    for (i = 0; i < n; ++i) {   /* the keys */
+        if (s[i][0] != '_') {
+            pg_x = AT(1);
+            pg_y = (r + i) * 8;
+            x = piece(s[i]);
+            if (x > col) {
+                col = x;
+            }
+        }
+    }
+    col = (col + 10) & ~7;      /* (a cell of its own: the colours) */
+    if (col < cmd_col) {
+        col = cmd_col;
+    }
+    cmd_col = col;
+    for (i = 0; i < n; ++i) {   /* what they do, and any keys after */
+        t = s[i];
+        x = *t == '_' ? AT(1) : col;
+        ink = COLOR_GRAY3;
+        while ((t = strchr(t, '_')) != 0) {
+            while (*++t == ' ') {
+            }
+            pg_x   = x;
+            pg_y   = (r + i) * 8;
+            pg_ink = ink;
+            x = (piece(t) + 10) & ~7;
+            ink ^= COLOR_WHITE ^ COLOR_GRAY3;
+        }
+    }
 }
 
 /* v (0-99) on the end of line[]. */
@@ -151,7 +207,8 @@ static const char title[] = "Quest for the King";
 static void heading(void)
 {
     pg_cls();
-    say((320 - pg_measure(title)) / 2, PG_ROW(1), COLOR_YELLOW, title);
+    cmd_col = 0;
+    say(AT(1), PG_ROW(1), COLOR_YELLOW, title);
     pg_y   = 3 * 8 + 4;
     pg_ink = COLOR_GRAY1;
     pg_rule();
@@ -184,15 +241,14 @@ static void make(unsigned char who, unsigned char cls)
     G->tunic[who] = tunic(entry);
 }
 
-/* `pre`, member `who`'s pronoun from `table`, and `post`, at x, y. */
-static void pron_at(unsigned int x, unsigned char y, unsigned char ink,
-                    const char *pre, const char *const *table,
-                    unsigned char who, const char *post)
+/* `pre`, member `who`'s pronoun from `table`, and `post`, in line[]. */
+static const char *pron_line(const char *pre, const char *const *table,
+                             unsigned char who, const char *post)
 {
     strcpy(line, pre);
     strcat(line, table[ACT_PRON(party[who])]);
     strcat(line, post);
-    say(x, y, ink, line);
+    return line;
 }
 
 /* A name into entry[], starting from member `who`'s: typed over (DEL
@@ -200,13 +256,16 @@ static void pron_at(unsigned int x, unsigned char y, unsigned char ink,
 static void read_name(unsigned char who)
 {
     unsigned char n, key;
+    const char *k[1];
 
     strcpy(entry, party[who].name);
     n = (unsigned char)strlen(entry);
-    pg_y = PG_ROW(MENU_R) - 2;          /* the page's keys make way */
-    pg_clear(HINT_R - MENU_R);
-    pron_at(AT(1), PG_ROW(MENU_R), COLOR_YELLOW,
-            "", p_poss, who, " name? (RETURN alone picks one)");
+    pg_y = MENU_R * 8;                  /* the page's keys make way */
+    pg_clear(25 - MENU_R);
+    say(AT(1), PG_ROW(MENU_R), COLOR_YELLOW,
+        pron_line("", p_poss, who, " name?"));
+    k[0] = "RETURN_ alone picks one";
+    cmds(HINT_R + 2, 1, k);
     for (;;) {
         entry[n] = 0x7F;                /* the font's cursor */
         entry[n + 1] = '\0';
@@ -271,9 +330,14 @@ static void numbers(unsigned char who, unsigned char col, unsigned char y)
    each thing about them that may be changed; the cursor keys go through
    the others, 1-3 puts them in that place, and RETURN goes back to the
    party. */
+static const char *const s_change[] = {
+    "C_ Class", "N_ Name", "P_ Pronouns", "S_ Skin colour", "T_ Tunic colour"
+};
+
 static void edit(unsigned char who)
 {
     unsigned char key, k, i;
+    const char *keys[6];
 
     for (;;) {
         heading();
@@ -288,19 +352,23 @@ static void edit(unsigned char who)
         say(AT(1), PG_ROW(6), COLOR_LIGHTBLUE, class_names[party[who].cls]);
         say(AT(1), PG_ROW(8), COLOR_GRAY3, pron_names[ACT_PRON(party[who])]);
         numbers(who, 1, PG_ROW(8) + PG_PITCH);
-        say(AT(1), PG_ROW(MENU_R), COLOR_WHITE, "C  Class");
-        say(AT(1), PG_ROW(MENU_R) + PG_PITCH, COLOR_WHITE, "N  Name");
-        say(AT(1), PG_ROW(MENU_R) + 2 * PG_PITCH, COLOR_WHITE, "P  Pronouns");
-        say(AT(1), PG_ROW(MENU_R) + 3 * PG_PITCH, COLOR_WHITE, "S  Skin colour");
-        say(AT(1), PG_ROW(MENU_R) + 4 * PG_PITCH, COLOR_WHITE, "T  Tunic colour");
-        if (party_count > 1) {
-            pron_at(AT(1), PG_ROW(MENU_R) + 5 * PG_PITCH, COLOR_WHITE,
-                    "DEL  Send ", p_obj, who, " home");
-            hint(HINT_R, "Cursor left, right  the others");
-            hint(HINT_R + 1, party_count > 2 ? "1-3  Change places"
-                                             : "1 2  Change places");
+        i = 0;                  /* (the foot's first: its column is */
+        if (party_count > 1) {  /* RETURN's, which the list takes) */
+            keys[0] = "Cursor left, right_ the others";
+            cmds(HINT_R, 1, keys);
+            cmd_col = 0;        /* (that one goes on after its key) */
+            keys[0] = party_count > 2 ? "1-3_ Change places"
+                                      : "1 2_ Change places";
+            i = 1;
         }
-        hint(HINT_R + 2, "RETURN  Back to the party");
+        keys[i] = "RETURN_ Back to the party";
+        cmds(HINT_R + 3 - (i + 1), i + 1, keys);
+        memcpy(keys, s_change, sizeof s_change);
+        i = sizeof s_change / sizeof s_change[0];
+        if (party_count > 1) {
+            keys[i++] = pron_line("DEL_ Send ", p_obj, who, " home");
+        }
+        cmds(MENU_R, i, keys);
         fig_show(who, FIG_COL, FIG_ROW);
 
         key = fig_key(who);
@@ -352,6 +420,7 @@ static void edit(unsigned char who)
 static void make_party(void)
 {
     unsigned char i, key, y;
+    const char *keys[3];
 
     /* The names picked for them, from how long the intro was watched: the
        KERNAL's clock, which its interrupt and the loads kept counting. */
@@ -380,20 +449,20 @@ static void make_party(void)
             say(AT(NAME_COL), y + 16, COLOR_GRAY2,
                 pron_names[ACT_PRON(party[i])]);
         }
-        y = PG_ROW(KEYS_R);
         if (party_count > 1) {
             strcpy(line, "1-");
             num(party_count);
-            strcat(line, "  Change one");
-            say(AT(1), y, COLOR_WHITE, line);
+            strcat(line, "_ Change one");
+            keys[0] = line;
         } else {
-            pron_at(AT(1), y, COLOR_WHITE, "1  Change ", p_obj, 0, "");
+            keys[0] = pron_line("1_ Change ", p_obj, 0, "");
         }
+        i = 1;
         if (party_count < MAX_MADE) {
-            say(AT(1), y + PG_PITCH, COLOR_WHITE, "A  Add another");
+            keys[i++] = "A_ Add another";
         }
-        say(AT(1), y + 2 * PG_PITCH, COLOR_WHITE,
-            "RETURN  Begin the adventure");
+        keys[i++] = "RETURN_ Begin the adventure";
+        cmds(KEYS_R + 3 - i, i, keys);
 
         key = timed_key();
         if (key == KEY_RETURN) {
@@ -473,7 +542,10 @@ static void save_new(void)
     VIC.bordercolor = COLOR_BLACK;
     if (!ok) {
         say(AT(1), PG_ROW(8), COLOR_LIGHTRED, "The game could not be saved.");
-        hint(11, "Press any key");
+        {
+            static const char *const any[] = { "_Press any key" };
+            cmds(11, 1, any);
+        }
         cgetc();
     }
 }
