@@ -94,7 +94,7 @@ void ow_spoils(void)
         textcolor(COLOR_LIGHTGREEN);
         cputsxy(1, y, "A treasure map!");
         textcolor(COLOR_GRAY3);
-        cputsxy(1, y + 1, "I, then M, to read it; L to dig.");
+        cputsxy(1, y + 1, "I, then M, to read it; + to dig.");
     }
     textcolor(COLOR_GRAY2);
     cputsxy(1, 22, "Press a key.");
