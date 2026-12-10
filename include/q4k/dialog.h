@@ -29,7 +29,8 @@
 #define TALK_FOES       12
 
 /* Talk to NPC number `npc` (NPC_* in town_data.h), headed `name`, until the
-   player leaves (RUN/STOP) or the NPC ends it.
+   player leaves (RUN/STOP) or the NPC ends it, down whatever branches the
+   file has (talk.c, talkwalk.s).
 
    `given` hands over whatever the conversation has earned and returns the
    line announcing it (a C literal), or 0; the line goes into the transcript.
