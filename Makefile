@@ -131,6 +131,7 @@ GEN_TUNES := include/q4k/music_map.h src/lib/music_map.c
 GEN_OW    := src/lib/ow_data.s src/lib/ow_figs.s src/ow/town_art.s
 GEN_FIGHT := src/fight/fight_data.s src/ow/foe_art.s src/ow/roam_art.s
 GEN_OWFONT := src/ow/ow_font.s
+GEN_OWICONS := src/ow/ow_icons.inc
 GEN_OWPFONT := src/ow/ow_pfont.inc
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
@@ -147,7 +148,7 @@ FONT_STYLE  ?= bold
 
 assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
         $(GEN_LOOT) $(GEN_MUSIC) $(GEN_TUNES) $(GEN_OW) $(GEN_FIGHT) \
-        $(GEN_OWFONT) $(GEN_OWPFONT)
+        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT)
 
 $(GEN_TILES): assets/tiles.txt tools/mktiles.py
 	tools/mktiles.py
@@ -173,8 +174,8 @@ $(GEN_OW): assets/overworld.txt $(wildcard assets/*_tiles.txt) \
 	tools/mkoverworld.py
 
 # The engine's text window's letters: the game's own, and the party's
-# lines' draught and arrow.
-$(GEN_OWFONT): $(GEN_FONT) tools/mkowfont.py
+# lines' coin, draught and arrow, which the fight's panel has too.
+$(GEN_OWFONT) $(GEN_OWICONS) &: $(GEN_FONT) tools/mkowfont.py
 	tools/mkowfont.py
 
 # The party's names' glyphs under the map: the intro's font, Puyallup.
@@ -624,7 +625,7 @@ $(BUILD)/fight/%.o: src/fight/%.s
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
 # The party's names in Puyallup (src/fight/names.s), the open world's glyphs.
-$(BUILD)/fight/names.o: $(GEN_OWPFONT)
+$(BUILD)/fight/names.o: $(GEN_OWPFONT) $(GEN_OWICONS)
 
 $(DIST)/fight.prg: $(FIGHTOBJ) $(LIB) cfg/c64-fight.cfg
 	@mkdir -p $(DIST)

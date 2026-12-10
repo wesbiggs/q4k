@@ -18,7 +18,8 @@
  *   rows 20-22  the party, a column of ten each: health and magic, and
  *               under them the name in Puyallup, twelve lines high, as the
  *               open world's party lines have them (names.s draws them);
- *               the draughts and arrows in the last column
+ *               the draughts, arrows and gold in the last column, by
+ *               their pictures, as the party lines have them too
  *   rows 23-24  what is happening
  *
  * (FIGHTBOT, which no one watches, keeps the names as text: the name on
@@ -63,6 +64,7 @@ extern unsigned char fq_foes;
 extern unsigned char fq_song, fq_carry, fq_quiet;
 extern unsigned int  fq_rounds;
 extern unsigned int  fq_xp_each, fq_to_level;
+extern unsigned int  fq_gold;
 
 #ifdef FIGHT_BOT
 #define FIGHT_BOT_ON 1
@@ -132,6 +134,7 @@ extern unsigned char ow_tune_on;
 #define C_WHITE  1
 #define C_RED    2
 #define C_CYAN   3
+#define C_PURPLE 4
 #define C_GREEN  5
 #define C_YELLOW 7
 
@@ -160,8 +163,9 @@ extern const unsigned char fight_skins[];   /* fight_data.s: SPR_SKIN's */
    a member) of sixteen bytes, two characters each, which go to the
    letters' last 32 ($E0-$FF) and the field's last 40 ($58-$7F). */
 extern unsigned char fn_buf[];
+#define FN_ICONS   (3 * 8)      /* the coin, draught and arrow, $DD-$DF */
 #define FN_COLS1   16           /* columns in $E0-$FF ... */
-#define FN_CHARS1  ((unsigned char *)0x4C00 + 0x60 * 8)
+#define FN_CHARS1  ((unsigned char *)0x4C00 + 0x5D * 8)
 #define FN_CHARS2  ((unsigned char *)0x4800 + 0x58 * 8)  /* ... the rest */
 #endif
 
@@ -550,12 +554,23 @@ static void show_foe(void)
     }
 }
 
+#ifndef FIGHT_BOT
+/* The gold, draughts and arrows, by their pictures (names.s's $DD-$DF, in
+   that order), from the panel's first row: "D 12 A 34" over "C  5678" in
+   the last column, as the open world's party lines have them (stlow.s),
+   the numbers white and right-justified, column 39 left empty. */
+static const unsigned char pic_at[3]     = { 70, 30, 35 };
+static const unsigned char pic_end[3]    = { 79, 34, 39 };
+static const unsigned char pic_colour[3] = { C_YELLOW, C_PURPLE, C_RED };
+#endif
+
 static void show_party(void)
 {
     unsigned char i, x;
 #ifndef FIGHT_BOT
     unsigned char c, h, j, k;
     unsigned char *p;
+    char num[6];
 #endif
     const Actor *a;
 
@@ -613,6 +628,7 @@ static void show_party(void)
     if (party_count < MAX_PARTY) {
         t_clear(30, ROW_PARTY, 10);
         t_clear(30, ROW_PARTY + 1, 10);
+#ifdef FIGHT_BOT
         t_at(30, ROW_PARTY, C_CYAN);
         t_str("Draught ");
         tcol = C_WHITE;
@@ -621,8 +637,17 @@ static void show_party(void)
         t_str("Arrows ");
         tcol = C_WHITE;
         t_num(arrows);
-#ifndef FIGHT_BOT
+#else
         t_clear(30, ROW_PARTY + 2, 10);         /* (under the help) */
+        for (i = 0; i < 3; ++i) {
+            p = F_SCREEN + ROW_PARTY * 40 + pic_at[i];
+            *p = 0xDD + i;
+            p[0xD800 - 0x4000] = pic_colour[i];
+            utoa(i == 0 ? fq_gold : i == 1 ? potions : arrows, num, 10);
+            tp = F_SCREEN + ROW_PARTY * 40 + pic_end[i] - strlen(num);
+            tcol = C_WHITE;
+            t_str(num);
+        }
 #endif
     }
 }
@@ -2528,8 +2553,8 @@ unsigned char fight_run(void)
     fq_rounds = 0;
     mx_font();
 #ifndef FIGHT_BOT
-    memcpy(FN_CHARS1, fn_buf, FN_COLS1 * 16);           /* the names */
-    memcpy(FN_CHARS2, fn_buf + FN_COLS1 * 16, (36 - FN_COLS1) * 16);
+    memcpy(FN_CHARS1, fn_buf, FN_ICONS + FN_COLS1 * 16);    /* the names */
+    memcpy(FN_CHARS2, fn_buf + FN_ICONS + FN_COLS1 * 16, (36 - FN_COLS1) * 16);
 #endif
     set_up();
     mx_colour();

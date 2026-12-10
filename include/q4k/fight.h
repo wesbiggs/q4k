@@ -86,9 +86,11 @@ typedef struct {
     unsigned int  xp_each;              /* experience a foe is worth */
     unsigned int  to_level;             /* what the next level still wants,
                                            or 0: none to be had */
+    unsigned int  gold;                 /* the party's, for the panel to
+                                           show; the caller pays the win */
 } Fight;
 
-/* 155 bytes; src/fight/block.c lays the same things down in the same order
+/* 157 bytes; src/fight/block.c lays the same things down in the same order
    for the module, and head.s refuses to link if that is not as long. */
 
 #define FIGHT        ((Fight *)(FIGHT_BASE + 3))

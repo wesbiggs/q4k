@@ -438,7 +438,7 @@ def blocks():
              [0x4800, 0x4BFF, "fchars", "video",
               "Field: characters ($58-$7F: the names' columns 16-35)"],
              [0x4C00, 0x4FFF, "fletters", "video",
-              "Letters (from ROM; $E0-$FF: the names' columns 0-15)"],
+              "Letters (from ROM; $DD-$DF: coin, draught, arrow; $E0-$FF: the names' columns 0-15)"],
              [0x5000, 0x51FF, "fmon", "video",
               "Monster's sprites (s.*, eight blocks at most)"],
              [0x5200, 0x52BF, "fskins", "video",
@@ -456,7 +456,7 @@ def blocks():
                "the names' glyphs and code, FNAMES, %d bytes, once drawn)"
                % (seg(fight, "FNAMES")[1] - seg(fight, "FNAMES")[0] + 1)),
              B(seg(fight, "FNAMEBUF"), "fnames", "fbss",
-               "The party's names in Puyallup, drawn (names.s)"),
+               "The coin, draught and arrow, and the party's names in Puyallup (names.s)"),
              [town_bss[0][0], town_bss[0][1], "townbss", "tbss", "owtown BSS"],
              [0xC000, packed[1], "packed", "fbss",
               "Packed field file, as loaded (the largest, %s)"
