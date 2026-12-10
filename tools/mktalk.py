@@ -11,17 +11,31 @@ what the keepers and Maldrath say the first time the party meets them
 (FOES, in the order of the dungeons and then Maldrath: owtown.c's meet();
 they give nothing). The Makefile puts them on the open world's d81 under
 those names, and src/lib/talk.c loads one into the talk's buffer
-(src/lib/talkbuf.s) when it is needed. Each is a PRG whose load address is ignored, then entries of
+(src/lib/talkbuf.s) when it is needed. Each is a PRG whose load address is
+ignored, then entries of
 
-    flags            0 a greeting or a rumour, 1 a topic; | 0x80: give,
-                     | 0x40: ends (the talk is over once it is said)
+    flags            0 a greeting or a rumour, 1 a topic; | 0x02: it has
+                     topics under it, | 0x04: back, | 0x08: home (a label
+                     and an empty text), | 0x40: ends (the talk is over once
+                     it is said), | 0x80: give
     lo << 4 | hi     the quest stages it fits, inclusive
+    parent           topics only: the number of the topic it is under (the
+                     topics are numbered from 0 in the file's order), or
+                     0xFF at the top
+    condition        topics only: 0xFF none; a topic's number, shown once
+                     that topic has been asked in this talk; | 0x80, shown
+                     until then
     label, NUL       topics only
     text, NUL        ASCII
 
 and a 0xFF where the next flags would be. Every file must fit in ROOM bytes,
 the talk's buffer (TALK_SIZE in the Makefile): anything longer would load
 over whatever follows the talk's engine.
+
+    tools/mktalk.py --check FILE
+
+reads FILE as it reads assets/talk.txt, checks every section and packs it,
+and writes nothing (tests/talk/branches.txt, which `make` checks).
 """
 
 import json
@@ -38,12 +52,16 @@ FOES = ["gaoler", "drowned", "warden", "maldrath"]
 
 LAST_STAGE = 10      # Q_REWARDED
 HOST_LAST = 9        # the host is sent 9 for 10, so its 9 means 9-10 here
-MAX_TOPICS = 9       # keys 1-9; 0 is Leave
+MAX_TOPICS = 9       # keys 1-9; RUN/STOP leaves
+MAX_DEPTH = 4        # talk.c's MAX_DEEP: lines under topics, at most ">>>>"
+MAX_NUMBERED = 64    # a condition's topic number is six bits
 MAX_LABEL = 16       # two columns of 20: digit, space, label, gap
 MAX_TEXT = 200       # about six rows of the transcript's twelve
 PROC_INN = "wayside" # every inn town_gen makes; inn.c's proc_inn_id
 
-GREET, TOPIC, ENDS, GIVE, END = 0x00, 0x01, 0x40, 0x80, 0xFF
+GREET, TOPIC, KIDS, BACK, HOME, ENDS, GIVE, END = \
+    0x00, 0x01, 0x02, 0x04, 0x08, 0x40, 0x80, 0xFF
+NONE, NOT = 0xFF, 0x80
 
 
 def die(where, msg):
@@ -102,20 +120,38 @@ def check_text(text, where, limit):
         die(where, "%d characters, the most is %d" % (len(text), limit))
 
 
+class Entry:
+    """A line of talk.txt, or a rumour."""
+
+    def __init__(self, flags, lo, hi, label, text, where, depth=0):
+        self.flags, self.lo, self.hi = flags, lo, hi
+        self.label, self.text, self.where = label, text, where
+        self.depth = depth
+        self.name = None        # `#name`: what a condition calls it
+        self.cond = None        # (name, shown until it is asked)
+        self.parent = None      # the topic it is under, an Entry
+        self.num = None         # its number among the file's topics
+
+    def is_topic(self):
+        return bool(self.flags & TOPIC)
+
+
 def parse_talk(path=TALK):
-    """{npc: [(flags, lo, hi, label, text, where)]}"""
+    """{npc: [Entry]}, each section's topics numbered, parented and their
+    conditions resolved."""
     npcs = {}
     cur = None
     last = None
+    under = []                  # under[d]: the last topic at depth d
     for n, raw in enumerate(open(path), 1):
         where = "%s:%d" % (path, n)
         line = raw.rstrip("\n")
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if line[0] in " \t":
-            if last is None:
+            if last is None or last.text is None:
                 die(where, "continues nothing")
-            last[4] += " " + line.strip()
+            last.text += " " + line.strip()
             continue
         m = re.fullmatch(r"\[npc (\w+)\].*", line)
         if m:
@@ -124,29 +160,99 @@ def parse_talk(path=TALK):
                 die(where, "npc %s twice" % cur)
             npcs[cur] = []
             last = None
+            under = []
             continue
         if cur is None:
             die(where, "before any [npc ID]")
+        depth = len(line) - len(line.lstrip(">"))
+        line = line[depth:]
         fields = [f.strip() for f in line.split("|")]
         head = fields[0].split()
         kind = head[0] if head else ""
-        marks = head[2:]
-        if kind not in ("greet", "topic") or len(head) < 2 \
-                or len(set(marks)) != len(marks) \
-                or any(m not in ("give", "ends") for m in marks):
-            die(where, "expected greet|topic STAGES [give] [ends] | ...")
-        if kind != "topic" and "ends" in marks:
-            die(where, "only a topic ends a talk")
-        want = 3 if kind == "topic" else 2
+        if kind not in ("greet", "topic", "back", "home"):
+            die(where, "expected greet, topic, back or home")
+        rest = head[1:]
+        spec = "*"
+        if rest and re.fullmatch(r"\*|\d+(-\d+)?", rest[0]):
+            spec = rest.pop(0)
+        elif kind in ("greet", "topic"):
+            die(where, "%s needs its STAGES" % kind)
+        marks, name, cond = [], None, None
+        while rest:
+            word = rest.pop(0)
+            if word in ("give", "ends") and kind == "topic" and word not in marks:
+                marks.append(word)
+            elif word == "give" and kind == "greet" and word not in marks:
+                marks.append(word)
+            elif word.startswith("#") and kind == "topic" and name is None \
+                    and re.fullmatch(r"#\w+", word):
+                name = word[1:]
+            elif word == "if" and kind != "greet" and cond is None and rest \
+                    and re.fullmatch(r"!?\w+", rest[0]):
+                word = rest.pop(0)
+                cond = (word.lstrip("!"), word.startswith("!"))
+            else:
+                die(where, "expected greet STAGES [give] | TEXT, "
+                    "topic STAGES [give] [ends] [#NAME] [if [!]NAME] "
+                    "| LABEL | TEXT, or back|home [STAGES] [if [!]NAME] | LABEL")
+        want = {"greet": 2, "topic": 3, "back": 2, "home": 2}[kind]
         if len(fields) != want:
             die(where, "%s takes %d fields" % (kind, want))
-        lo, hi = stages(head[1], where)
-        flags = (TOPIC if kind == "topic" else GREET) \
-            | (GIVE if "give" in marks else 0) | (ENDS if "ends" in marks else 0)
-        label = fields[1] if kind == "topic" else None
-        last = [flags, lo, hi, label, fields[-1], where]
-        npcs[cur].append(last)
+        lo, hi = stages(spec, where)
+        if kind == "greet":
+            if depth:
+                die(where, "a greeting is said before any topic: no >")
+            e = Entry(GREET | (GIVE if marks else 0), lo, hi, None,
+                      fields[1], where)
+        else:
+            if depth > MAX_DEPTH:
+                die(where, "%d deep, the most is %d" % (depth, MAX_DEPTH))
+            if depth > len(under):
+                die(where, "no topic above it to be under")
+            if kind != "topic" and not depth:
+                die(where, "%s at the top goes nowhere" % kind)
+            flags = TOPIC
+            if kind == "topic":
+                flags |= (GIVE if "give" in marks else 0) \
+                    | (ENDS if "ends" in marks else 0)
+                text = fields[2]
+            else:
+                flags |= BACK if kind == "back" else HOME
+                text = None
+            e = Entry(flags, lo, hi, fields[1], text, where, depth)
+            e.name, e.cond = name, cond
+            del under[depth:]
+            if depth:
+                e.parent = under[depth - 1]
+                e.parent.flags |= KIDS
+            if kind == "topic":
+                under.append(e)
+        last = e
+        npcs[cur].append(e)
+    for npc, entries in npcs.items():
+        number(entries, npc)
     return npcs
+
+
+def number(entries, npc):
+    """Number the topics and turn the conditions' names into numbers."""
+    names = {}
+    topics = [e for e in entries if e.is_topic()]
+    if len(topics) > MAX_NUMBERED:
+        die(npc, "%d topics, the most is %d" % (len(topics), MAX_NUMBERED))
+    for i, e in enumerate(topics):
+        e.num = i
+        if e.name is not None:
+            if e.name in names:
+                die(e.where, "#%s twice in [npc %s]" % (e.name, npc))
+            names[e.name] = e
+    for e in topics:
+        if e.cond is not None and e.cond[0] not in names:
+            die(e.where, "if %s: no topic in [npc %s] is #%s"
+                % (e.cond[0], npc, e.cond[0]))
+        if e.flags & KIDS and e.flags & ENDS:
+            die(e.where, "ends the talk, so the topics under it are never shown")
+    return names
 
 
 def parse_hints(path=HINTS):
@@ -163,41 +269,80 @@ def parse_hints(path=HINTS):
             hi = LAST_STAGE
         for i, inn in enumerate(inns):
             if inn in h.get("inns", [inn]):
-                out[i].append([GREET, lo, hi, None, h["text"], where])
+                out[i].append(Entry(GREET, lo, hi, None, h["text"], where))
     return out
 
 
+def exclusive(a, b):
+    """Whether two topics are never shown together: one shown once a topic
+    is asked, the other until then."""
+    return a.cond is not None and b.cond is not None \
+        and a.cond[0] == b.cond[0] and a.cond[1] != b.cond[1]
+
+
 def check(entries, name, rumours):
-    for flags, lo, hi, label, text, where in entries:
-        check_text(text, where, MAX_TEXT)
-        if label is not None:
-            check_text(label, where, MAX_LABEL)
+    for e in entries:
+        if e.text is not None:
+            check_text(e.text, e.where, MAX_TEXT)
+        if e.label is not None:
+            check_text(e.label, e.where, MAX_LABEL)
     for s in range(LAST_STAGE + 1):
-        fit = [e for e in entries if e[1] <= s <= e[2]]
-        if not any(e[0] & TOPIC == GREET for e in fit):
+        fit = [e for e in entries if e.lo <= s <= e.hi]
+        if not any(not e.is_topic() for e in fit):
             die(name, "nothing to %s at stage %d"
                 % ("say" if rumours else "greet with", s))
-        topics = [e for e in fit if e[0] & TOPIC]
-        if len(topics) > MAX_TOPICS:
-            die(name, "%d topics at stage %d, the most is %d"
-                % (len(topics), s, MAX_TOPICS))
-        labels = [e[3] for e in topics]
-        if len(set(labels)) != len(labels):
-            die(name, "the same topic twice at stage %d" % s)
+        menus = {}
+        for e in fit:
+            if e.is_topic():
+                menus.setdefault(e.parent, []).append(e)
+        for parent, topics in menus.items():
+            where = "the top" if parent is None else parent.where
+            # The most a menu can show: what has no condition, and for each
+            # name, whichever of its two sides has more.
+            most = len([e for e in topics if e.cond is None])
+            for n in set(e.cond[0] for e in topics if e.cond is not None):
+                most += max(len([e for e in topics if e.cond == (n, False)]),
+                            len([e for e in topics if e.cond == (n, True)]))
+            if most > MAX_TOPICS:
+                die(name, "%d topics under %s at stage %d, the most is %d"
+                    % (most, where, s, MAX_TOPICS))
+            for i, a in enumerate(topics):
+                for b in topics[i + 1:]:
+                    if a.label == b.label and not exclusive(a, b):
+                        die(name, "%r twice under %s at stage %d"
+                            % (a.label, where, s))
 
 
 def pack(entries):
     out = bytearray([0x00, 0x40])        # load address, which LOAD ignores
-    for flags, lo, hi, label, text, where in entries:
-        out += bytes([flags, lo << 4 | hi])
-        if label is not None:
-            out += label.encode("ascii") + b"\0"
-        out += text.encode("ascii") + b"\0"
+    for e in entries:
+        out += bytes([e.flags, e.lo << 4 | e.hi])
+        if e.is_topic():
+            out.append(NONE if e.parent is None else e.parent.num)
+            if e.cond is None:
+                out.append(NONE)
+            else:
+                n, until = e.cond
+                num = [t for t in entries if t.name == n][0].num
+                out.append(num | (NOT if until else 0))
+            out += e.label.encode("ascii") + b"\0"
+        out += (e.text or "").encode("ascii") + b"\0"
     out.append(END)
     return out
 
 
+def check_only(path):
+    """--check: every section of a file like talk.txt checked and packed."""
+    for npc, entries in parse_talk(path).items():
+        check(entries, npc, False)
+        size = len(pack(entries)) - 2
+        print("talk %-8s %4d bytes" % (npc, size))
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--check":
+        check_only(sys.argv[2])
+        return
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     outdir = sys.argv[1]
@@ -222,7 +367,7 @@ def main():
     for i, n in enumerate(FOES):
         if n not in npcs:
             die(TALK, "has no [npc %s]" % n)
-        if any(e[0] & GIVE for e in npcs[n]):
+        if any(e.flags & GIVE for e in npcs[n]):
             die(n, "gives, but a fight follows its talk (owtown.c's no_gift)")
         files[first + i] = (npcs[n], n, False)
 

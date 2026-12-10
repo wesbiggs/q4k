@@ -8,18 +8,39 @@
 #
 #   [npc ID]  Name, for the reader only (ID is towns.txt's)
 #   greet STAGES [give] | what they say when you walk up
-#   topic STAGES [give] [ends] | Menu label | what they say when you ask
+#   topic STAGES [give] [ends] [#NAME] [if [!]NAME] | Menu label | what
+#                they say when you ask
+#   back [STAGES] [if [!]NAME] | Menu label      up one level
+#   home [STAGES] [if [!]NAME] | Menu label      back to the first topics
 #
 # STAGES is the quest stage (Q_* in include/q4k/game.h, 0-10): one, a range
-# like 2-8, or * for all of them. A greeting is picked at random from those
-# that fit the stage, and every stage needs at least one. At most nine topics
-# may fit any one stage; Leave is always 0. `give` hands over whatever the
-# conversation has earned (quest_after_talk() in src/q4k.c) when the line is
-# said, and nothing else does. `ends` ends the talk once the line is said and
-# a key pressed, without the player choosing to leave. A line that starts with white space carries on
-# the one before it. Plain ASCII only, and keep a line under about 200
-# characters: the transcript holds twelve rows. Give no directions -- the
-# land is made fresh every game.
+# like 2-8, or * for all of them (back and home are * if none is given). A
+# greeting is picked at random from those that fit the stage, and every
+# stage needs at least one. At most nine topics may fit any one menu at a
+# stage; RUN/STOP leaves. `give` hands over whatever the conversation has
+# earned (quest_after_talk() in src/lib/gift.c) when the line is said, and
+# nothing else does. `ends` ends the talk once the line is said and a key
+# pressed, without the player choosing to leave. A line that starts with
+# white space carries on the one before it. Plain ASCII only, and keep a
+# line under about 200 characters: the transcript holds twelve rows. Give no
+# directions -- the land is made fresh every game.
+#
+# Branches. A line that starts with > is under the topic above it with one
+# > fewer: once that topic is asked, its answer is said and the lines under
+# it are the menu (up to >>>>). `back` goes up a level and `home` to the
+# first topics; RUN/STOP still leaves from anywhere, so a branch needs
+# neither. #NAME names a topic; `if NAME` shows a line only once that topic
+# has been asked in this talk, and `if !NAME` only until then (two topics
+# may share a label if one is `if NAME` and the other `if !NAME`). Nothing
+# is remembered after the talk ends. For example:
+#
+#   topic * #road | The road | Which way are you headed?
+#   > topic *     | North    | Cold up there.
+#   > topic *     | South    | Warm, and full of thieves.
+#   > back        | Back
+#   topic * if road | Thanks | Mind the passes.
+#
+# tests/talk/branches.txt has every form, and `make` checks it.
 
 [npc smith]  Garrett the Smith, Millford
 greet 0     | So the king's letter found you. Nobody leaves Millford without

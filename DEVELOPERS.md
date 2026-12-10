@@ -190,7 +190,12 @@ from the seed. CLAUDE.md has the two traps disk access sets on this machine.
 disk when you walk up to them, and the player picks a topic from a menu. The
 lines are [assets/talk.txt](assets/talk.txt), by quest stage; a line marked
 `give` is the one that hands over what the quest needs, and leaving without
-hearing it gets you nothing. The inns' rumours are
+hearing it gets you nothing. A talk can branch: a topic can have topics of
+its own under it (`>` in talk.txt), which become the menu once it is asked,
+with `back` and `home` lines to go up a level or to the first topics, and a
+topic can be shown only once another has been asked in the same talk, or only
+until then (`#name`, `if name`, `if !name`; nothing is kept after the talk).
+[src/lib/talkwalk.s](src/lib/talkwalk.s) finds what fits the menu. The inns' rumours are
 [assets/hints.json](assets/hints.json), loaded when you buy an ale.
 [tools/mktalk.py](tools/mktalk.py) packs one file per person (`0` to `8`, by
 `NPC_*`) and per inn (`9` to `11`) onto the disk, and checks that each fits
