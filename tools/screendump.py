@@ -684,6 +684,44 @@ def ow_names(mon, screen, charset_base):
     return out
 
 
+# The multicolour fight's names (src/fight/names.s): drawn as stname.s
+# draws them, on the panel's rows 21 and 22, a member's nine columns from
+# 1 + 10 * m; column k of the 36 is characters $E0 + 2k and the one after
+# (k < 16), else $38 + 2k and the one after. The party is the fight's
+# block's (include/q4k/fight.h), at its start.
+FIGHT_PARTY, FIGHT_COUNT, FIGHT_NAME_ROW = 0x5803, 84, 21
+
+
+def fight_names(mon, screen, charset_base):
+    """{(column, row): letter} for the names the fight's panel shows rightly."""
+    block = mon.mem_get(FIGHT_PARTY, FIGHT_PARTY + FIGHT_COUNT)
+    chars = mon.mem_get(charset_base, charset_base + 0x7FF)
+    out, gl = {}, None
+    y = FIGHT_NAME_ROW
+    for m in range(min(block[FIGHT_COUNT], 4)):
+        x0 = 1 + 10 * m
+        tops = [2 * k + (0xE0 if k < 16 else 0x38)
+                for k in range(NAME_SLOT * m, NAME_SLOT * (m + 1))]
+        cells = [(screen[y * SCR_W + x0 + c], screen[(y + 1) * SCR_W + x0 + c])
+                 for c in range(NAME_SLOT)]
+        if cells != [(a, a + 1) for a in tops]:
+            continue
+        raw = block[OW_ACTOR * m + OW_NAME:OW_ACTOR * m + OW_NAME + 9]
+        name = bytes(raw).split(b"\0")[0][:8]
+        gl = gl or pf_glyphs()
+        want = name_strip(name, gl)
+        got = [list(chars[a * 8:a * 8 + 8]) + list(chars[b * 8:b * 8 + 4])
+               for a, b in cells]
+        if got != want or any(any(chars[b * 8 + 4:b * 8 + 8])
+                              for _, b in cells):
+            continue            # (row 22's lines under the name are blank)
+        text = to_text_name(name)
+        for c in range(NAME_SLOT):
+            out[(x0 + c, y)] = text[c] if c < len(text) else " "
+            out[(x0 + c, y + 1)] = " "
+    return out
+
+
 def to_text_name(name):
     return "".join(chr(b + 0x20) if 0x41 <= b <= 0x5A else
                    chr(b - 0x80) if 0xC1 <= b <= 0xDA else chr(b)
@@ -1000,7 +1038,8 @@ def read_state(mon, args):
         sprites = marked = hw_sprites(vic, pointers)
     sprite_data = {p * 64: mon.mem_get(bank + p * 64, bank + p * 64 + 62)
                    for p in {sp[2] for sp in sprites}}
-    names = ow_names(mon, screen, charset_base) if ow_engine else {}
+    names = (ow_names(mon, screen, charset_base) if ow_engine else
+             fight_names(mon, screen, charset_base) if args.mux else {})
     return dict(names=names,
         screen=screen, colors=colors, lowercase=lowercase,
         rom_charset=rom_charset, charset_base=charset_base,

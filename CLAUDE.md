@@ -30,6 +30,7 @@ in that tag's history.
 | Towns, castle, roofs, people, talk trigger | `src/ow/town.c` |
 | Dungeons, their monsters, their fog | `src/ow/dungeon.c`, `src/ow/foes.s` |
 | Party's lines in the text window, code below `$0801` | `src/ow/stlow.s`, `src/ow/stname.s` (the names, in Puyallup) |
+| The fight's panel: the names in Puyallup, as the party's lines | `src/fight/names.s`, `show_party()` in `src/fight/fight.c` |
 | `L`, looking about the map | `src/ow/look.s` |
 | Bootstrap, splash, building the lands | `src/openworld.c`, `src/lib/ow_splash.s`, `src/lib/ow_boot.s` |
 | Loader, program hand-off, STOP handling | `src/lib/ow_run.s`, `src/lib/ow_back.c`, `include/q4k/ow.h` (`OWB`) |
@@ -274,7 +275,8 @@ option). What to know before using it:
 - The party's names in the text window are drawn, not characters: the dump
   shows a name only where the character set holds exactly Puyallup's
   drawing of the game block's name (`ow_names()`), and the cell codes
-  otherwise.
+  otherwise. The same for the fight's panel (`fight_names()`, with
+  `--mux`, from the fight's block).
 - A shop, an inn or a talk is shown on a bitmap drawn from the text screen
   (`scrbm.s`): the dump reads the text screen, as before. A portrait's
   words are only in the bitmap (`openworld-portrait` peeks it).

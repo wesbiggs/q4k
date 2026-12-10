@@ -18,8 +18,10 @@ it (include/q4k/fight.h has the addresses):
 
     $4000  the screen: 18 rows of field, a row of solid black, 6 of spaces
     $4400  the field's facts: FI_* in fight.h
-    $4800  its characters, 128 at most (character 0 is the solid one); the
-           letters go after them, at $4C00, from the ROM
+    $4800  its characters, 88 at most (character 0 is the solid one): the
+           fight draws the party's names in the last 40 of the 128, $58-$7F
+           (src/fight/names.s); the letters go after them, at $4C00, from
+           the ROM
 
 A monster's sprites (assets/monsters.txt) are a file too, 64 bytes a frame,
 loaded at $5000: two frames, or eight for a body of four sprites (top left,
@@ -68,7 +70,8 @@ NUM_DEFINES = [("FIGHT_SPR_BASE", "rat"), ("FIGHT_SPR_WASP", "wasp"),
 
 FW, FH = 20, 9
 SCREEN, INFO, CHARS, MONSPR = 0x4000, 0x4400, 0x4800, 0x5000
-MAXCHARS = 128
+MAXCHARS = 0x58         # the fight draws the party's names in $58-$7F
+                        # (src/fight/names.s)
 FONT_SPACE = 0xA0           # the ROM's space, where the fight puts the letters
 # The facts, from INFO: fight.h's FI_*.
 FI_PAL, FI_HX, FI_HY, FI_MX, FI_MY, FI_ROCK, FI_NCHARS = 0, 3, 4, 5, 6, 7, 11

@@ -4,12 +4,21 @@
 ; The file's load address, the jump at $5800 that fight_call() goes through
 ; (include/q4k/fight.h), and what a program's startup would have done for
 ; it: the BSS cleared, every time, since nothing is kept between fights.
-; The block the caller fills in follows the jump (block.c).
+; The block the caller fills in follows the jump (block.c). Before that,
+; the party's names are drawn in Puyallup (names.s), with code and glyphs
+; the BSS is laid over; not in FIGHTBOT (NO_NAMES), which keeps them as
+; text.
 
         .import         _fight_run
         .import         __BSS_RUN__, __BSS_SIZE__
         .import         _party, _fq_end
         .importzp       ptr1
+.ifndef NO_NAMES
+        .import         fn_draw
+.else
+        .segment "FNAMES"       ; (where the BSS starts: cfg/c64-fight.cfg)
+        .byte   0
+.endif
 
         .segment "LOADADDR"
         .addr   * + 2
@@ -23,7 +32,11 @@
 
         .segment "CODE"
 
-start:  lda     #<__BSS_RUN__
+start:
+.ifndef NO_NAMES
+        jsr     fn_draw
+.endif
+        lda     #<__BSS_RUN__
         sta     ptr1
         lda     #>__BSS_RUN__
         sta     ptr1+1
