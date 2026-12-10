@@ -24,6 +24,14 @@
 static const char msg_reward[]   = "The king rewards you 1,000 gold!";
 static const char msg_praise[]   = "The king praises your valour.";
 #pragma rodata-name (pop)
+/* And these in CHDATA3, for the room in MAIN the talk's branches took. */
+#pragma rodata-name (push, "CHDATA3")
+static const char msg_sigil[]    = "The king gives you the Iron Sigil.";
+static const char msg_ship[]     = "The king lends you his ship.";
+static const char msg_tidal[]    = "Vane gives you the Tidal Key.";
+static const char msg_ashen[]    = "Mother Ash gives you the Ashen Key.";
+static const char msg_forge[]    = "Garrett reforges Dragonbane.";
+#pragma rodata-name (pop)
 
 /* Who the player is talking to, for quest_after_talk. */
 unsigned char talking_to;
@@ -82,11 +90,11 @@ const char *quest_after_talk(unsigned char granted)
 		     && (granted == GRANT_SIGIL || granted == GRANT_OPEN)) {
 	    quest_stage = Q_QUESTED;
 	    give(IT_SIGIL);
-	    return "The king gives you the Iron Sigil.";
+	    return msg_sigil;
 	  } else if (has(IT_EMBER) && !has(IT_SHIP)
 		     && granted == GRANT_OPEN) {
 	    give(IT_SHIP);
-	    return "The king lends you his ship.";
+	    return msg_ship;
 	  }
 	  break;
 
@@ -95,7 +103,7 @@ const char *quest_after_talk(unsigned char granted)
                 && (granted == GRANT_TIDAL || granted == GRANT_OPEN)) {
                 quest_stage = Q_TIDAL;
                 give(IT_TIDAL);
-                return "Vane gives you the Tidal Key.";
+                return msg_tidal;
             }
             break;
 
@@ -104,7 +112,7 @@ const char *quest_after_talk(unsigned char granted)
                 && (granted == GRANT_ASHEN || granted == GRANT_OPEN)) {
                 quest_stage = Q_ASHEN;
                 give(IT_ASHEN);
-                return "Mother Ash gives you the Ashen Key.";
+                return msg_ashen;
             }
             break;
 
@@ -122,7 +130,7 @@ const char *quest_after_talk(unsigned char granted)
                 quest_stage = Q_FORGED;
                 give(IT_BLADE);
                 bear_dragonbane();
-                return "Garrett reforges Dragonbane.";
+                return msg_forge;
             }
             break;
 

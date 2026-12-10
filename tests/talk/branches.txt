@@ -1,0 +1,16 @@
+# A conversation that branches, for tools/mktalk.py --check (`make` runs
+# it): every form assets/talk.txt can take. Not on the disk.
+
+[npc sample]  A sample, nowhere
+greet *     | Well met.
+topic * #road | The road  | Which way are you headed?
+> topic * #north | North  | Cold up there.
+>> topic *  | The pass    | Snowed in until spring.
+>> back     | Back
+>> home     | Start over
+> topic *   | South       | Warm, and full of thieves.
+> topic * if north | Furs | You will want them, going north.
+> back      | Back
+topic * if !road | Who are you | Nobody you need to know.
+topic * if road  | Who are you | The one who told you about the road.
+topic * ends | Goodbye     | Safe travels.
