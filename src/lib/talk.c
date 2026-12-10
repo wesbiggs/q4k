@@ -8,6 +8,13 @@
  * player picks a topic from a menu instead of typing. Only the offline build
  * archives this module, and only the networked one dialog.c, line.c and
  * modem.c.
+ *
+ * A talk branches: a topic may have topics of its own under it, which are
+ * the menu once its answer is said, and a back or a home among them goes up
+ * a level or to the top. A topic may be shown only once another has been
+ * asked, or only until then (a bit a topic, for this talk alone: nothing of
+ * it is kept after). Which entries fit is src/lib/talkwalk.s's, and
+ * tools/mktalk.py has the file's layout.
  */
 
 #include <cbm.h>
@@ -32,12 +39,16 @@
 /* Read-only data goes in the charset's spare glyphs (CHDATA2 in the cfgs). */
 #pragma rodata-name ("CHDATA2")
 
-/* An entry in a file: flags, the stages as lo << 4 | hi, a topic's label,
-   the text. tools/mktalk.py says more. */
+/* An entry in a file: flags, the stages as lo << 4 | hi, and a topic's
+   parent, condition and label, then the text. tools/mktalk.py says more. */
 #define T_TOPIC  0x01
+#define T_KIDS   0x02   /* topics under it: the menu after its answer */
+#define T_BACK   0x04   /* up a level: a label, no text */
+#define T_HOME   0x08   /* to the top */
 #define T_ENDS   0x40   /* the talk is over once it is said */
 #define T_GIVE   0x80
 #define T_END    0xFF
+
 
 /* The inns' files come after the people's; every generated inn shares the
    last. */
@@ -53,8 +64,17 @@
 
 extern unsigned char talk[];        /* talkbuf.s: the end of this engine */
 
+/* talkwalk.s: the greetings and topics that fit, and the way down the
+   branches. */
+unsigned char *__fastcall__ tk_greet(unsigned char n);
+unsigned char *__fastcall__ tk_topic(unsigned char n);
+void tk_reset(void);
+void tk_mark(void);
+void tk_into(void);
+extern unsigned char tk_found;      /* how many tk_greet()/tk_topic() passed */
+extern unsigned char tk_deep;       /* how far down the branches */
+
 static unsigned char held = NONE;   /* the file talk[] holds */
-static unsigned char found;         /* how many find() passed */
 static unsigned char told = NONE;   /* the last pick, not to be told twice running */
 static char seg[SCR_W + 1];
 static const char *(*gift)(unsigned char granted);
@@ -91,33 +111,10 @@ static char *text_of(unsigned char *e)
     char *s = (char *)e + 2;
 
     if (*e & T_TOPIC) {
+        s += 2;
         s += strlen(s) + 1;
     }
     return s;
-}
-
-/* The `n`th entry of `kind` that fits the quest stage, counting from 0, or 0
-   if there are not that many; either way `found` says how many it passed. */
-static unsigned char *find(unsigned char kind, unsigned char n)
-{
-    unsigned char *e = talk;
-    char *s;
-    unsigned char r;
-
-    found = 0;
-    while (*e != T_END) {
-        r = e[1];
-        if ((*e & T_TOPIC) == kind
-            && quest_stage >= (r >> 4) && quest_stage <= (r & 0x0F)) {
-            if (found == n) {
-                return e;
-            }
-            ++found;
-        }
-        s = text_of(e);
-        e = (unsigned char *)s + strlen(s) + 1;
-    }
-    return 0;
 }
 
 /* A greeting, or a rumour, that fits the stage, at random. */
@@ -125,16 +122,16 @@ static unsigned char *pick(void)
 {
     unsigned char n;
 
-    find(0, NONE);
-    if (!found) {
+    tk_greet(NONE);
+    if (!tk_found) {
         return 0;
     }
-    n = (unsigned char)(rand() % found);
-    if (n == told && found > 1 && ++n == found) {
+    n = (unsigned char)(rand() % tk_found);
+    if (n == told && tk_found > 1 && ++n == tk_found) {
         n = 0;
     }
     told = n;
-    return find(0, n);
+    return tk_greet(n);
 }
 
 /* Say an entry, and hand over what it gives. */
@@ -163,10 +160,10 @@ static unsigned char menu(void)
     unsigned char *e;
 
     ts_topic(TS_ALL, 0);
-    for (i = 0; (e = find(T_TOPIC, i)) != 0; ++i) {
+    for (i = 0; (e = tk_topic(i)) != 0; ++i) {
         seg[0] = KEY_1 + i;
         seg[1] = 0x20;
-        strcpy(seg + 2, (char *)e + 2);
+        strcpy(seg + 2, (char *)e + 4);
         ts_topic(i, seg);
     }
     return i;
@@ -175,7 +172,7 @@ static unsigned char menu(void)
 unsigned char dialog_talk(unsigned char npc, const char *name,
                           const char *(*given)(unsigned char granted))
 {
-    unsigned char n, key;
+    unsigned char n, key, f;
     unsigned char *e;
 
     gift = given;
@@ -188,9 +185,14 @@ unsigned char dialog_talk(unsigned char npc, const char *name,
     }
     ts_ready(npc);              /* nothing more from the disk */
 
+    tk_reset();
     say(pick());
     for (;;) {
         n = menu();
+        if (!n && tk_deep) {
+            tk_deep = 0;        /* nothing under here fits: the top */
+            continue;
+        }
         key = ts_key();
         if (key == KEY_STOP) {
             ts_close();
@@ -198,11 +200,24 @@ unsigned char dialog_talk(unsigned char npc, const char *name,
         }
         key -= KEY_1;
         if (key < n) {
-            e = find(T_TOPIC, key);
-            str_asc(str_lit(seg, "> "), (char *)e + 2);
+            e = tk_topic(key);
+            f = *e;
+            if (f & T_HOME) {
+                tk_deep = 0;
+                continue;
+            }
+            if (f & T_BACK) {
+                --tk_deep;      /* (never at the top: mktalk.py) */
+                continue;
+            }
+            tk_mark();
+            str_asc(str_lit(seg, "> "), (char *)e + 4);
             ts_ask(seg);
             say(e);
-            if (*e & T_ENDS) {
+            if (f & T_KIDS) {
+                tk_into();
+            }
+            if (f & T_ENDS) {
                 /* Theirs to end, not the player's: a key to read it by. */
                 ts_topic(TS_ALL, 0);
                 str_lit(seg, "Press a key");

@@ -718,9 +718,12 @@ $(MUSIC_STAMP): assets/music.txt $(SIDS) $(wildcard assets/music/*.sid) \
 
 TALK_STAMP := $(BUILD)/talk/.stamp
 
+# (tests/talk/branches.txt is every form a talk can take, checked here so
+# that a change to mktalk.py that breaks one is found though no talk uses it.)
 $(TALK_STAMP): assets/talk.txt assets/hints.json tools/mktalk.py \
-               include/q4k/town_data.h src/lib/town_data.c
+               include/q4k/town_data.h src/lib/town_data.c tests/talk/branches.txt
 	@rm -rf $(BUILD)/talk
+	tools/mktalk.py --check tests/talk/branches.txt >/dev/null
 	tools/mktalk.py $(BUILD)/talk $(TALK_SIZE)
 	@touch $@
 

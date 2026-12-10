@@ -39,7 +39,7 @@ in that tag's history.
 | Screens of text: shops, inns, help (`?`), spoils | `src/owtown.c`, `src/lib/shop.c`, `inn.c`, `help.c`, `ow_tmap.c` |
 | Shops, inns, talks, help shown on a bitmap: the name (and help's headings) in Puyallup, the rest proportional | `src/lib/scrbm.s`, `include/q4k/scrbm.h`, `src/ow/nametext.s`, `src/ow/scrsmall.s` |
 | The party screen (`I`): gear, spells, treasure maps | `src/lib/ow_plook.c` (in owparty, on its bitmap) |
-| Conversations and portraits | `src/owtalk.c`, `src/lib/talk.c`, `gift.c`, `src/ow/talkpic.c`, `src/ow/picshow.s` |
+| Conversations and portraits | `src/owtalk.c`, `src/lib/talk.c`, `talkwalk.s` (branches), `gift.c`, `src/ow/talkpic.c`, `src/ow/picshow.s`, `assets/talk.txt` (head: the format) |
 | Making the party, figures, pronouns, skin | `src/owparty.c`, `src/lib/ow_figure.c`, `ow_party.c`, `include/q4k/actor.h`, `tools/figures.py` |
 | Bitmap text in the intro's font (intro, party) | `src/ow/partytext.s`, `include/q4k/pgtext.h`, `tools/mkgeosfont.py`, `assets/fonts/puyallup.cvt` |
 | The story's gates and the quest | `src/lib/gift.c`, `src/lib/quest.c`, `refuse()` in the engine |
