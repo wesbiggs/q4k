@@ -530,12 +530,14 @@ $(BUILD)/ow/picshow.o: src/ow/picshow.s src/ow/vic2/font.inc assets/vic2/lib/v2i
 # vic2orious's scroll demo), -t none as picshow.s is. tools/mkintro.py lays
 # out assets/intro.txt in the GEOS font Puyallup, 12 point
 # (assets/fonts/puyallup.cvt), which tools/mkgeosfont.py makes into v2t's
-# font.inc for the intro and the party's making (src/ow/ptext.s).
+# font.inc for the intro and the party's making (src/ow/ptext.s). The
+# story's pictures ("@ FILE" in it) are in assets/intro.
 V2T_FONT := $(BUILD)/v2t/font.inc
 $(V2T_FONT): assets/fonts/puyallup.cvt tools/mkgeosfont.py tools/mkcvt.py
 	tools/mkgeosfont.py --out $@
 INTRO_INC := $(BUILD)/intro/intro.inc
-$(INTRO_INC): assets/intro.txt tools/mkintro.py tools/mkgeosfont.py tools/mkcvt.py assets/fonts/puyallup.cvt
+$(INTRO_INC): assets/intro.txt tools/mkintro.py tools/mkgeosfont.py tools/mkcvt.py assets/fonts/puyallup.cvt \
+    $(wildcard assets/intro/*.png assets/intro/*.v2i)
 	tools/mkintro.py --out $(BUILD)/intro
 $(BUILD)/ow/intro.o: src/ow/intro.s $(INTRO_INC) $(V2T_FONT) assets/vic2/lib/v2t.inc
 	@mkdir -p $(dir $@)

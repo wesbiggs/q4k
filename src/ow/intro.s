@@ -20,6 +20,14 @@
 ; clipped to that row and ORed in). Until it is ready the scroll waits.
 ; 24-row mode: the screen shows page lines v..v+191, v = base + 7 - s.
 ;
+; Pictures (mkintro.py's "@ FILE"): hires, on whole character rows of the
+; page that hold no text, so a row of one is copied in where a row of text
+; would be drawn (render), and its colours, a cell each, are set with the
+; rows' (colours, which rewrites every row that holds a picture or held
+; one). That is at most about a frame's work more a row, of the 32 (PAL)
+; or 40 (NTSC) frames a row has; the room they take is the program's,
+; below $4000 (9 bytes a cell).
+;
 ; It scrolls up by itself, a pixel every intro_scroll's A frames, until
 ; the page's line SCR_VMAX is at the top, and then stays. Any key (the
 ; KERNAL's buffer: the interrupt chains to the KERNAL's, which reads the
@@ -42,7 +50,10 @@ IRQ_LN  = 250                           ; below the last visible line in both sy
 
 p       = $FB                           ; 2 bytes each: pointers
 q       = $FD
-z       = $57                           ; (BASIC's float scratch)
+z       = $57                           ; (BASIC's float scratch, $57-$5E)
+pz      = $59                           ; a picture's bytes
+pp      = $5B                           ; scr_pr for the rows prepared (colours)
+qq      = $5D                           ; scr_pr for the rows shown before
 
         .code
 
@@ -219,6 +230,10 @@ render: sta     rr
         lda     p+1
         adc     #0
         sta     q+1
+        lda     p                       ; (where a picture's row goes)
+        sta     rowp
+        lda     p+1
+        sta     rowp+1
         lda     #0
         ldy     #160
 :       dey
@@ -245,7 +260,11 @@ render: sta     rr
         sta     q
         bcc     :+
         inc     q+1
-:       clc                             ; first line and count from the row tables
+:       lda     q
+        sta     jrow
+        lda     q+1
+        sta     jrow+1
+        clc                             ; first line and count from the row tables
         lda     q
         adc     #<scr_first
         sta     p
@@ -263,7 +282,7 @@ render: sta     rr
         adc     #>scr_cnt
         sta     p+1
         lda     (p),y
-        beq     @done
+        beq     picrow
         sta     ln
 @line:  ldx     li                      ; y = line's page y - pb + 8 * VOFF (0..255)
         sec
@@ -291,19 +310,80 @@ render: sta     rr
         inc     li
         dec     ln
         bne     @line
+        ; then the row's picture, if it has one (a row of text has none)
+
+; copy page row jrow's picture row, if it has one, to the row cleared (rowp)
+picrow: clc
+        lda     jrow
+        adc     #<scr_pr
+        sta     p
+        lda     jrow+1
+        adc     #>scr_pr
+        sta     p+1
+        ldy     #0
+        lda     (p),y
+        beq     @done
+        tay                             ; picture row Y: from pr_bl/bh, 8 * pr_w bytes
+        lda     pr_bl,y
+        sta     pz
+        lda     pr_bh,y
+        sta     pz+1
+        lda     pr_nlo,y
+        sta     nlo
+        lda     pr_nhi,y
+        sta     nhi
+        lda     #0                      ; to rowp + 8 * pr_c0
+        sta     p+1
+        lda     pr_c0,y
+        asl
+        rol     p+1
+        asl
+        rol     p+1
+        asl
+        rol     p+1
+        clc
+        adc     rowp
+        sta     p
+        lda     p+1
+        adc     rowp+1
+        sta     p+1
+        ldy     #0
+        lda     nhi                     ; a whole page first (a picture over 32 cells)
+        beq     @part
+:       lda     (pz),y
+        sta     (p),y
+        iny
+        bne     :-
+        inc     pz+1
+        inc     p+1
+@part:  ldx     nlo
+        beq     @done
+:       lda     (pz),y
+        sta     (p),y
+        iny
+        dex
+        bne     :-
 @done:  rts
 
 ; colour bitmap X's rows for base pb: those whose colour (scr_rc) differs from what they
-; show now (for base cb, all if that is unknown)
+; show now (for base cb, all if that is unknown), and those that hold a picture's row
+; now or held one (scr_pr), whose cells take the picture's colours
 colours:
         stx     cx
-        jsr     prow                    ; p = scr_rc + pb / 8
+        jsr     prow                    ; p = scr_rc + pb / 8, pp = scr_pr + pb / 8
         clc
         adc     #<scr_rc
         sta     p
         lda     q+1
         adc     #>scr_rc
         sta     p+1
+        clc
+        lda     q
+        adc     #<scr_pr
+        sta     pp
+        lda     q+1
+        adc     #>scr_pr
+        sta     pp+1
         lda     #0
         sta     call
         lda     cbhi,x                  ; q = scr_rc + cb
@@ -314,7 +394,14 @@ colours:
         cmp     #$FF
         bne     :+
         dec     call                    ; unknown: all of them
-:       clc
+:       clc                             ; qq = scr_pr + cb
+        lda     q
+        adc     #<scr_pr
+        sta     qq
+        lda     q+1
+        adc     #>scr_pr
+        sta     qq+1
+        clc
         lda     q
         adc     #<scr_rc
         sta     q
@@ -330,13 +417,37 @@ colours:
         tay
         lda     (p),y
         bit     call
-        bmi     :+
+        bmi     @set
         cmp     (q),y
+        bne     @set
+        lda     (pp),y                  ; a picture's row, now or before
+        ora     (qq),y
         beq     @next
-:       ldy     #39
+        lda     (p),y
+@set:   ldy     #39
 :       sta     (z),y
         dey
         bpl     :-
+        txa
+        tay
+        lda     (pp),y
+        beq     @next
+        tay                             ; picture row Y: its cells' colours
+        lda     pr_cl,y                 ; (pr_cl/ch less pr_c0: by screen column)
+        sta     pz
+        lda     pr_ch,y
+        sta     pz+1
+        lda     pr_c0,y
+        clc
+        adc     pr_w,y
+        sta     cend
+        lda     pr_c0,y
+        tay
+:       lda     (pz),y
+        sta     (z),y
+        iny
+        cpy     cend
+        bne     :-
 @next:  clc
         lda     z
         adc     #40
@@ -504,6 +615,11 @@ it:     .res 2                          ; interrupt: base wanted
 pb:     .res 2                          ; main: base being prepared
 pfront: .res 1
 rr:     .res 1                          ; render: row
+rowp:   .res 2                          ; render: the row's first byte
+jrow:   .res 2                          ; render: its page row
+nlo:    .res 1                          ; picrow: bytes to copy
+nhi:    .res 1
+cend:   .res 1                          ; colours: past a picture's last column
 li:     .res 1                          ; render: line
 ln:     .res 1                          ; render: lines left
 
