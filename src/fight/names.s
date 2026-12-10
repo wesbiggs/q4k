@@ -16,8 +16,12 @@
 ;   columns 16-35  $58-$7F, the field's last 40 ($4AC0-$4BFF): no field
 ;                  uses them (tools/mkfields.py's MAXCHARS)
 ;
-; so a party of one or two takes none of the field's. fight.c's show_party
-; puts the codes on the screen; fn_buf is the 36 columns as the character
+; so a party of one or two takes none of the field's. Before them in the
+; letters, $DD-$DF ($4EE8-$4EFF), are the coin, the draught and the arrow
+; of the open world's party lines (tools/mkowfont.py's, ow_icons.inc), for
+; the panel's gold, draughts and arrows: ROM graphics too, which no text
+; in the fight has. fight.c's show_party puts the codes on the screen;
+; fn_buf is the three pictures and then the 36 columns, as the character
 ; set wants them, which fight_run copies there in two pieces once the field
 ; and the letters are in place.
 ;
@@ -40,12 +44,16 @@ COL_B     = 16                  ; sixteen bytes each, twelve of them lines
 PF_H      = 12
 SLOT_PX   = SLOT * 8            ; a name is cut off at its slot's end
 
+ICON_B    = 3 * 8               ; the three pictures, before the columns
+
         .segment "FNAMEBUF"
-_fn_buf:  .res  COLS * COL_B
+_fn_buf:  .res  ICON_B
+fn_cols:  .res  COLS * COL_B
 
         .segment "FNAMES"
 
         .include "../ow/ow_pfont.inc"
+        .include "../ow/ow_icons.inc"
 
 ; fn_draw -- each member's name into fn_buf, as stname.s's st_names_init
 ; draws it: each glyph's byte columns ORed in at the pen's pixel, shifted
@@ -68,20 +76,25 @@ lo:     .res    1
 slot:   .res    2               ; the member's first column in fn_buf
 
 fn_draw:
+        ldx     #ICON_B - 1     ; the pictures
+:       lda     ow_icons,x
+        sta     _fn_buf,x
+        dex
+        bpl     :-
         lda     #0              ; (FNAMEBUF is not cleared)
         tax
-:       sta     _fn_buf,x
-        sta     _fn_buf + $100,x
+:       sta     fn_cols,x
+        sta     fn_cols + $100,x
         inx
         bne     :-
-:       sta     _fn_buf + $200,x
+:       sta     fn_cols + $200,x
         inx
         cpx     #COLS * COL_B - $200
         bne     :-
         sta     mem
-        lda     #<_fn_buf
+        lda     #<fn_cols
         sta     slot
-        lda     #>_fn_buf
+        lda     #>fn_cols
         sta     slot+1
 @member:
         lda     mem

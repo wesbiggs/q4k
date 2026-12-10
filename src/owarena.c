@@ -285,6 +285,7 @@ static unsigned char fight_with(unsigned char n)
     f->party_level = party_level;
     f->potions     = potions;
     f->arrows      = arrows;
+    f->gold        = gold;
     for (i = 0; i < party_count; ++i) {
         f->tunic[i] = tunic(party[i].name);
     }

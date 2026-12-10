@@ -381,6 +381,7 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
     f->party_level = party_level;
     f->potions     = potions;
     f->arrows      = arrows;
+    f->gold        = gold;
     for (i = 0; i < party_count; ++i) {
         f->tunic[i] = G->tunic[i];  /* (the party screen's to change) */
     }
