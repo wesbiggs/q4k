@@ -10,8 +10,8 @@ assets/splash-kit/docs/v2t-format.md). vic2orious makes one from the
 character ROM, as this does: the ROM's lowercase set (the second 2K), each
 glyph trimmed to the columns with ink and given one column of spacing, a
 blank glyph four wide, and ASCII mapped to the set as the game's text.c
-maps it (a-z, A-Z, digits and punctuation; what the set has no glyph for is
-a blank). The result is checked in, so that the build needs no ROM: run
+maps it (a-z, A-Z, digits and punctuation; ^ is the up arrow, for the help
+screen's key; what the set has no glyph for is a blank). The result is checked in, so that the build needs no ROM: run
 this again only to change the font. 8 pixels high, so a line is a
 character row and nothing shares a row's colours. It goes in RODATA
 whatever segment includes it: owtalk's PICCODE has no room for it.
@@ -31,7 +31,7 @@ def screen_code(a):
         return a - 65 + 0x41
     if 97 <= a <= 122:
         return a - 97 + 1
-    return {91: 0x1B, 93: 0x1D}.get(a)
+    return {91: 0x1B, 93: 0x1D, 94: 0x1E}.get(a)
 
 
 def main():

@@ -384,14 +384,19 @@ def blocks():
               "Text charset, with read-only data in its spare glyphs"],
              [0x4000, 0x63FF, "townbitmap", "video",
               "Bitmap ($4000) and its colours ($6000) the shops, inns and "
-              "keepers' talks are shown on (scrbm.s); in the file, what is "
-              "done with first: charset_install, the towns' tables, the "
-              "title's Puyallup (nametext.s)"],
+              "keepers' talks and help are shown on (scrbm.s); in the file, "
+              "what is done with first: charset_install, the towns' tables, "
+              "the title's Puyallup (nametext.s, copied to TRUN)"],
              B(town_high, "townhigh", "town",
                "owtown high: shops, inn, arms, bestiary, the bitmap's letters"),
              [town_high[1] + 1, od[1], "owdatastale", "stale",
               "OW-DATA, partly overwritten (reloaded on the way back)"],
-         ] + town_bss + top},
+         ] + town_bss + [
+             [seg(town, "TITLECODE")[0], seg(town, "TITLEDATA")[1],
+              "titlerun", "town",
+              "The title's and help's headings' Puyallup (nametext.s), "
+              "copied here from the bitmap's area first thing (TRUN)"],
+         ] + top},
         {"id": "owtalk", "name": "Talk",
          "sub": "owtalk: a conversation with someone with no portrait",
          "blocks": low + loader + [textscr] + talk_lo + [

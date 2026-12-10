@@ -189,9 +189,10 @@ void ts_ready(unsigned char npc)
     memset(COLOR_RAM, COLOR_BLACK, 720);   /* the name, unseen, for now */
     nt_bitmap = (unsigned int)NAMEBUF;
     nt_screen = (unsigned int)NAMECOL;
-    nt_x = 0;
-    nt_cols = NAMEMAX;
-    nt_ink = COLOR_YELLOW;
+    sb_x = 0;
+    sb_row = 0;
+    sb_cols = NAMEMAX;
+    sb_ink = COLOR_YELLOW;
     nt_draw(name);
     MEMSIZ = 0xCF00;
     music_pause();

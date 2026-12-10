@@ -27,9 +27,10 @@
  * A shop, an inn and a keeper's talk are drawn on the text screen as ever,
  * and shown on a bitmap drawn from it (src/lib/scrbm.s): the name at the
  * top in the intro's font, Puyallup, and the rest in the talk screens'
- * proportional letters (src/ow/nametext.s, src/ow/scrsmall.s). The bitmap
- * is in VIC bank 1, $4000-$63E7, where cfg/c64-owtown.cfg keeps only what
- * runs before it is first shown.
+ * proportional letters (src/ow/nametext.s, src/ow/scrsmall.s), and so is
+ * the help screen, whose headings are Puyallup too. The bitmap is in VIC
+ * bank 1, $4000-$63E7, where cfg/c64-owtown.cfg keeps only what runs
+ * before it is first shown (the title's code is copied out of its way).
  *
  * The music the engine was playing carries on here where it paused
  * (src/lib/ow_play.s); a fight plays its own scene's (ow_fight.c's
@@ -84,45 +85,73 @@ extern unsigned char owt_nowait;    /* the pause need not wait for VICE */
 unsigned char *const sb_bitmap = (unsigned char *)0x4000;
 unsigned char *const sb_screen = (unsigned char *)0x6000;
 const unsigned char  sb_d018   = 0x80;
+extern char _TITLECODE_LOAD__[], _TITLECODE_RUN__[], _TITLECODE_SIZE__[];
+extern char _TITLEDATA_LOAD__[], _TITLEDATA_RUN__[], _TITLEDATA_SIZE__[];
 
 /* ?: the open world's keys (the game's help.c has the game's), and what
-   the quest wants next (quest.c's, as the game's help screen has it). */
+   the quest wants next (quest.c's, as the game's help screen has it). On
+   the bitmap (q4k/scrbm.h): the headings, the title's row and HEADS', in
+   Puyallup, which takes two rows; the rest in the proportional letters,
+   the keys white and the words light grey: s_help's lines, on h_rows,
+   start with a key, and _ goes from one to the other.
+   One space between them and the words go on after the key (scrsmall.s);
+   two or more keep their column. */
+#define HEADS ((1ul << 2) | (1ul << 8) | (1ul << 16) | (1ul << 21))
+
+static const char *const s_help[] = {
+    "W A S D_ or cursor keys, or a stick",
+    "Q E Z X_ diagonally; _1 2_ slow, fast",
+    "_Walk into people to talk or trade",
+    "+_ or fire: go in, down, or dig; _-_ up",
+    "P_   The worst hurt drinks a draught",
+    "L_   Look about the map (SPACE, STOP)",
+    "I_   The party, their gear, maps",
+    "F1_  Save; _F3_ Restore; _RUN/STOP_ Quit",
+    "M_   Music; _SHIFT+M_ effects",
+    "?_   This screen; _SPACE_ party lines",
+    "_Each in turn: walk into foe to strike",
+    "^_ aims, _SPACE_ shoots; _*_ casts a spell",
+    "SPACE_ guards; all flee by a side gap",
+};
+
+static const unsigned char h_rows[] = {
+    4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 18, 19, 20
+};
+
 static void help(void)
 {
+    unsigned char i, ink;
+    const char *t;
+
+    scr_want();
+    sb_heads = HEADS;
     textcolor(COLOR_YELLOW);
     cputsxy(1, 0, "Quest for the King");
     /* The world's seed (SHIFT+F1 at the title makes a world from one) */
     str_num(str_lit(eng_text, "Seed "), lore_seed);
-    text_put(30, 0, eng_text, COLOR_GRAY2);
-    textcolor(COLOR_GRAY1);
-    chlinexy(0, 1, 40);
-    chlinexy(0, 19, 40);
+    text_put(28, 0, eng_text, COLOR_GRAY2);
     textcolor(COLOR_LIGHTBLUE);
     cputsxy(1, 2, "Moving");
-    cputsxy(1, 7, "Commands");
-    cputsxy(1, 15, "In a fight");
-    cputsxy(1, 20, "Your task");
-    textcolor(COLOR_WHITE);
-    cputsxy(3, 3, "W A S D, the cursor keys or a stick");
-    cputsxy(3, 4, "Q E Z X  diagonally; 1 2  slow, fast");
-    cputsxy(3, 5, "Walk into people to talk or trade");
-    cputsxy(3, 6, "+ or fire  go in, down, or dig;  - up");
-    cputsxy(3, 8, "P  The worst hurt drinks a draught");
-    cputsxy(3, 9, "L  Look about the map (SPACE, STOP)");
-    cputsxy(3, 10, "I  The party, their gear, maps");
-    cputsxy(3, 11, "F1 Save          F3 Restore");
-    cputsxy(3, 12, "M  Music   SHIFT+M  Effects");
-    cputsxy(3, 13, "?  This screen    SPACE  Party lines");
-    cputsxy(3, 14, "RUN/STOP  Quit to the title");
-    cputsxy(3, 16, "Each in turn: walk into foe to strike");
-    cputsxy(3, 17, "^ aims, SPACE shoots; * casts a spell");
-    cputsxy(3, 18, "SPACE guards; all flee by a side gap");
+    cputsxy(1, 8, "Commands");
+    cputsxy(1, 16, "In a fight");
+    cputsxy(1, 21, "Your task");
+    for (i = 0; i < sizeof s_help / sizeof s_help[0]; ++i) {
+        t = s_help[i];
+        gotoxy(3, h_rows[i]);
+        ink = COLOR_WHITE;
+        for (; *t; ++t) {
+            if (*t == '_') {
+                ink ^= COLOR_WHITE ^ COLOR_GRAY3;
+            } else {
+                textcolor(ink);
+                cputc(*t);
+            }
+        }
+    }
     textcolor(COLOR_LIGHTGREEN);
-    cputsxy(1, 21, quest_line(0));
-    cputsxy(1, 22, quest_line(1));
-    textcolor(COLOR_GRAY2);
-    cputsxy(1, 24, "Press any key");
-    cgetc();
+    cputsxy(1, 23, quest_line(0));
+    cputsxy(1, 24, quest_line(1));
+    scr_key();
 }
 
 /* --- Before a keeper's fight, or Maldrath's ----------------------------------
@@ -177,6 +206,10 @@ int main(void)
 {
     unsigned char mode = OWB->mode, stage;
 
+    /* The title's Puyallup (src/ow/nametext.s), out of the bitmap's way
+       for good (cfg/c64-owtown.cfg's TRUN) */
+    memcpy(_TITLECODE_RUN__, _TITLECODE_LOAD__, (unsigned)_TITLECODE_SIZE__);
+    memcpy(_TITLEDATA_RUN__, _TITLEDATA_LOAD__, (unsigned)_TITLEDATA_SIZE__);
     if (mode < OWB_SHOP || mode > OWB_HOARD || mode == OWB_LOAD
         || mode == OWB_PARTY) { /* (owtalk's and owparty's) */
         cputs("Load OPENWORLD: it builds the world.");

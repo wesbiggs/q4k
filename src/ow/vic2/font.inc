@@ -12,7 +12,7 @@ v2t_font_w:
         .byte 7,7,7,7,7,7,7,7
         .byte 7,5,7,7,7,8,7,7
         .byte 7,7,7,7,7,7,7,8
-        .byte 7,7,7,5,4,5,4,4
+        .byte 7,7,7,5,4,5,7,4
         .byte 4,7,7,6,7,7,6,7
         .byte 7,5,6,7,5,8,7,7
         .byte 7,7,7,7,7,7,7,8
@@ -25,7 +25,7 @@ v2t_font_nb:
         .byte 1,1,1,1,1,1,1,1
         .byte 1,1,1,1,1,1,1,1
         .byte 1,1,1,1,1,1,1,1
-        .byte 1,1,1,1,0,1,0,0
+        .byte 1,1,1,1,0,1,1,0
         .byte 0,1,1,1,1,1,1,1
         .byte 1,1,1,1,1,1,1,1
         .byte 1,1,1,1,1,1,1,1
@@ -38,11 +38,11 @@ v2t_font_lo:
         .byte <(v2t_font_data+248),<(v2t_font_data+256),<(v2t_font_data+264),<(v2t_font_data+272),<(v2t_font_data+280),<(v2t_font_data+288),<(v2t_font_data+296),<(v2t_font_data+304)
         .byte <(v2t_font_data+312),<(v2t_font_data+320),<(v2t_font_data+328),<(v2t_font_data+336),<(v2t_font_data+344),<(v2t_font_data+352),<(v2t_font_data+360),<(v2t_font_data+368)
         .byte <(v2t_font_data+376),<(v2t_font_data+384),<(v2t_font_data+392),<(v2t_font_data+400),<(v2t_font_data+408),<(v2t_font_data+416),<(v2t_font_data+424),<(v2t_font_data+432)
-        .byte <(v2t_font_data+440),<(v2t_font_data+448),<(v2t_font_data+456),<(v2t_font_data+464),<(v2t_font_data+0),<(v2t_font_data+472),<(v2t_font_data+0),<(v2t_font_data+0)
-        .byte <(v2t_font_data+0),<(v2t_font_data+480),<(v2t_font_data+488),<(v2t_font_data+496),<(v2t_font_data+504),<(v2t_font_data+512),<(v2t_font_data+520),<(v2t_font_data+528)
-        .byte <(v2t_font_data+536),<(v2t_font_data+544),<(v2t_font_data+552),<(v2t_font_data+560),<(v2t_font_data+568),<(v2t_font_data+576),<(v2t_font_data+584),<(v2t_font_data+592)
-        .byte <(v2t_font_data+600),<(v2t_font_data+608),<(v2t_font_data+616),<(v2t_font_data+624),<(v2t_font_data+632),<(v2t_font_data+640),<(v2t_font_data+648),<(v2t_font_data+656)
-        .byte <(v2t_font_data+664),<(v2t_font_data+672),<(v2t_font_data+680),<(v2t_font_data+0),<(v2t_font_data+0),<(v2t_font_data+0),<(v2t_font_data+0),<(v2t_font_data+0)
+        .byte <(v2t_font_data+440),<(v2t_font_data+448),<(v2t_font_data+456),<(v2t_font_data+464),<(v2t_font_data+0),<(v2t_font_data+472),<(v2t_font_data+480),<(v2t_font_data+0)
+        .byte <(v2t_font_data+0),<(v2t_font_data+488),<(v2t_font_data+496),<(v2t_font_data+504),<(v2t_font_data+512),<(v2t_font_data+520),<(v2t_font_data+528),<(v2t_font_data+536)
+        .byte <(v2t_font_data+544),<(v2t_font_data+552),<(v2t_font_data+560),<(v2t_font_data+568),<(v2t_font_data+576),<(v2t_font_data+584),<(v2t_font_data+592),<(v2t_font_data+600)
+        .byte <(v2t_font_data+608),<(v2t_font_data+616),<(v2t_font_data+624),<(v2t_font_data+632),<(v2t_font_data+640),<(v2t_font_data+648),<(v2t_font_data+656),<(v2t_font_data+664)
+        .byte <(v2t_font_data+672),<(v2t_font_data+680),<(v2t_font_data+688),<(v2t_font_data+0),<(v2t_font_data+0),<(v2t_font_data+0),<(v2t_font_data+0),<(v2t_font_data+0)
 v2t_font_hi:
         .byte >(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+8),>(v2t_font_data+16),>(v2t_font_data+24),>(v2t_font_data+32),>(v2t_font_data+40),>(v2t_font_data+48)
         .byte >(v2t_font_data+56),>(v2t_font_data+64),>(v2t_font_data+72),>(v2t_font_data+80),>(v2t_font_data+88),>(v2t_font_data+96),>(v2t_font_data+104),>(v2t_font_data+112)
@@ -51,11 +51,11 @@ v2t_font_hi:
         .byte >(v2t_font_data+248),>(v2t_font_data+256),>(v2t_font_data+264),>(v2t_font_data+272),>(v2t_font_data+280),>(v2t_font_data+288),>(v2t_font_data+296),>(v2t_font_data+304)
         .byte >(v2t_font_data+312),>(v2t_font_data+320),>(v2t_font_data+328),>(v2t_font_data+336),>(v2t_font_data+344),>(v2t_font_data+352),>(v2t_font_data+360),>(v2t_font_data+368)
         .byte >(v2t_font_data+376),>(v2t_font_data+384),>(v2t_font_data+392),>(v2t_font_data+400),>(v2t_font_data+408),>(v2t_font_data+416),>(v2t_font_data+424),>(v2t_font_data+432)
-        .byte >(v2t_font_data+440),>(v2t_font_data+448),>(v2t_font_data+456),>(v2t_font_data+464),>(v2t_font_data+0),>(v2t_font_data+472),>(v2t_font_data+0),>(v2t_font_data+0)
-        .byte >(v2t_font_data+0),>(v2t_font_data+480),>(v2t_font_data+488),>(v2t_font_data+496),>(v2t_font_data+504),>(v2t_font_data+512),>(v2t_font_data+520),>(v2t_font_data+528)
-        .byte >(v2t_font_data+536),>(v2t_font_data+544),>(v2t_font_data+552),>(v2t_font_data+560),>(v2t_font_data+568),>(v2t_font_data+576),>(v2t_font_data+584),>(v2t_font_data+592)
-        .byte >(v2t_font_data+600),>(v2t_font_data+608),>(v2t_font_data+616),>(v2t_font_data+624),>(v2t_font_data+632),>(v2t_font_data+640),>(v2t_font_data+648),>(v2t_font_data+656)
-        .byte >(v2t_font_data+664),>(v2t_font_data+672),>(v2t_font_data+680),>(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+0)
+        .byte >(v2t_font_data+440),>(v2t_font_data+448),>(v2t_font_data+456),>(v2t_font_data+464),>(v2t_font_data+0),>(v2t_font_data+472),>(v2t_font_data+480),>(v2t_font_data+0)
+        .byte >(v2t_font_data+0),>(v2t_font_data+488),>(v2t_font_data+496),>(v2t_font_data+504),>(v2t_font_data+512),>(v2t_font_data+520),>(v2t_font_data+528),>(v2t_font_data+536)
+        .byte >(v2t_font_data+544),>(v2t_font_data+552),>(v2t_font_data+560),>(v2t_font_data+568),>(v2t_font_data+576),>(v2t_font_data+584),>(v2t_font_data+592),>(v2t_font_data+600)
+        .byte >(v2t_font_data+608),>(v2t_font_data+616),>(v2t_font_data+624),>(v2t_font_data+632),>(v2t_font_data+640),>(v2t_font_data+648),>(v2t_font_data+656),>(v2t_font_data+664)
+        .byte >(v2t_font_data+672),>(v2t_font_data+680),>(v2t_font_data+688),>(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+0),>(v2t_font_data+0)
 v2t_font_data:
         .byte $c0,$c0,$c0,$c0,$00,$00,$c0,$00
         .byte $cc,$cc,$cc,$00,$00,$00,$00,$00
@@ -117,6 +117,7 @@ v2t_font_data:
         .byte $fc,$0c,$18,$30,$60,$c0,$fc,$00
         .byte $f0,$c0,$c0,$c0,$c0,$c0,$f0,$00
         .byte $f0,$30,$30,$30,$30,$30,$f0,$00
+        .byte $00,$30,$78,$fc,$30,$30,$30,$30
         .byte $00,$00,$78,$0c,$7c,$cc,$7c,$00
         .byte $00,$c0,$c0,$f8,$cc,$cc,$f8,$00
         .byte $00,$00,$78,$c0,$c0,$c0,$78,$00

@@ -24,6 +24,13 @@ void scr_off(void);
    is wanted. */
 unsigned char scr_key(void);
 
+/* Headings: bit n is row n, which is drawn in Puyallup, as the title is,
+   over rows n and n + 1 (whose text is not drawn); rows 2-23. Set after
+   scr_want(); nothing clears it (owtown shows one such screen a run).
+   Only where nametext's code stays for good (owtown: cfg/c64-owtown.cfg's
+   TRUN), not in owtalk. */
+extern unsigned long sb_heads;
+
 /* --- what the program provides ------------------------------------------ */
 
 /* Where the bitmap and its cells' colours are, in VIC bank 1, and $D018's
@@ -40,12 +47,12 @@ extern unsigned int  sb_x;
 extern unsigned char sb_row, sb_cols, sb_ink;
 void __fastcall__ sb_small(const char *ascii);
 
-/* src/ow/nametext.s: the title in Puyallup, in character rows 0 and 1 of
-   the bitmap at nt_bitmap (colours at nt_screen), which it empties first:
-   nt_cols cells from nt_x, in nt_ink. In TITLECODE: only until the bitmap
-   is first shown. */
-extern unsigned int  nt_bitmap, nt_screen, nt_x;
-extern unsigned char nt_cols, nt_ink;
+/* src/ow/nametext.s: the title in Puyallup, in character rows sb_row and
+   sb_row + 1 of the bitmap at nt_bitmap (colours at nt_screen), which it
+   empties first from sb_x's cell to the right edge: sb_cols cells from
+   sb_x, in sb_ink, as sb_small() would. In TITLECODE: in owtalk, only
+   until the bitmap is first shown; owtown runs it from TRUN. */
+extern unsigned int  nt_bitmap, nt_screen;
 void __fastcall__ nt_draw(const char *ascii);
 
 #endif /* Q4K_SCRBM_H */

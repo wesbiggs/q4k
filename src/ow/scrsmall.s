@@ -5,19 +5,25 @@
 ; the Makefile's copy, build/ow/sm/font.inc, is in HIDATA), as owtalk's
 ; portrait shows them and owparty's hints are (partytext.s's pg_small, which
 ; this is): ORed into a character row at any x. The renderer has emptied the
-; row and coloured its cells first.
+; row and coloured its cells first. A run that a change of colour alone
+; began goes on after the one before it rather than at its own column
+; (flow, below): the help screen's keys and words.
 ;
 ; The bitmap is cfg/c64-owtown.cfg's, at $4000 (SB_BITMAP). Zero page:
 ; cc65's ptr1-4 and tmp2-4. Assembled -t none, as picshow.s is.
 
 SB_BITMAP = $4000
+SB_SCREEN = $6000
+TEXT      = $0400
+SPACE     = $20
 
         .export _sb_small
-        .import _sb_x, _sb_row
+        .import _sb_x, _sb_row, _sb_ink
         .importzp ptr1, ptr2, ptr3, ptr4, tmp2, tmp3, tmp4
 
         .bss
-sx:     .res    2               ; the next glyph's x
+sx:     .res    2               ; the next glyph's x (after: the text's end)
+srow:   .res    1               ; the row last drawn on
 
         .segment "HICODE"
 
@@ -39,6 +45,7 @@ _sb_small:
         adc     ptr2+1
         adc     #>SB_BITMAP
         sta     ptr2+1
+        jsr     flow
         lda     _sb_x
         sta     sx
         lda     _sb_x+1
@@ -46,6 +53,8 @@ _sb_small:
 ch:     ldy     #0
         lda     (ptr1),y
         bne     :+
+done:   lda     _sb_row
+        sta     srow
         rts
 :       sec                     ; X = glyph
         sbc     #32
@@ -58,7 +67,7 @@ ch:     ldy     #0
         lda     sx
         cmp     #<(320 - 8)
         bcc     :+
-        rts
+        bcs     done
 :       lda     v2t_font_nb,x
         beq     adv
         lda     v2t_font_lo,x
@@ -119,5 +128,86 @@ adv:    ldy     #0              ; x += its width
         bne     :+
         inc     ptr1+1
 :       jmp     ch
+
+; A run that follows the one before it on the row by one space or none
+; (a change of colour split them) goes on after it, at the next cell but
+; one space on from where that one ended: sb_x moves left, never right,
+; and the cells it takes from the one before are coloured sb_ink. Two
+; spaces or more before it, and it keeps its column, so that tables line
+; up. (The run before is the last drawn, if it was on this row.)
+flow:   lda     _sb_row
+        cmp     srow
+        bne     @keep
+        lda     _sb_x+1         ; tmp2 = its cell
+        lsr
+        lda     _sb_x
+        ror
+        lsr
+        lsr
+        sta     tmp2
+        cmp     #2
+        bcc     @keep
+        lda     ptr2+1          ; ptr4 = the row's text: TEXT + (ptr2 -
+        sec                     ; the bitmap) / 8
+        sbc     #>SB_BITMAP
+        sta     ptr4+1
+        lda     ptr2
+        lsr     ptr4+1
+        ror
+        lsr     ptr4+1
+        ror
+        lsr     ptr4+1
+        ror
+        sta     ptr4
+        lda     ptr4+1
+        clc
+        adc     #>TEXT
+        sta     ptr4+1
+        ldy     tmp2
+        dey
+        lda     (ptr4),y
+        cmp     #SPACE
+        bne     :+
+        dey
+        lda     (ptr4),y
+        cmp     #SPACE
+        beq     @keep
+:       lda     sx              ; x = (the end + 10) & ~7: tmp3/tmp4
+        clc
+        adc     #10
+        and     #$F8
+        sta     tmp3
+        lda     sx+1
+        adc     #0
+        sta     tmp4
+        lda     tmp3            ; not past sb_x
+        cmp     _sb_x
+        lda     tmp4
+        sbc     _sb_x+1
+        bcs     @keep
+        lda     tmp3
+        sta     _sb_x
+        lda     tmp4
+        sta     _sb_x+1
+        lsr                     ; its cells, to tmp2, coloured
+        lda     tmp3
+        ror
+        lsr
+        lsr
+        tay
+        lda     ptr4+1
+        clc
+        adc     #>(SB_SCREEN - TEXT)
+        sta     ptr4+1
+        lda     _sb_ink
+        asl
+        asl
+        asl
+        asl
+:       sta     (ptr4),y
+        iny
+        cpy     tmp2
+        bcc     :-
+@keep:  rts
 
         .include "font.inc"

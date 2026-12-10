@@ -37,7 +37,7 @@ in that tag's history.
 | REU load cache | `src/lib/ow_cache.s`, `ow_cinit.s`, `tools/mkowcache.py`, `include/q4k/owcache.inc` |
 | The game block, saves | `include/q4k/owgame.h`, `src/lib/owgame.c`, `tools/mkowsave.py`, `tools/owsaveconv.py` |
 | Screens of text: shops, inns, help (`?`), spoils | `src/owtown.c`, `src/lib/shop.c`, `inn.c`, `help.c`, `ow_tmap.c` |
-| Shops, inns, talks shown on a bitmap: the name in Puyallup, the rest proportional | `src/lib/scrbm.s`, `include/q4k/scrbm.h`, `src/ow/nametext.s`, `src/ow/scrsmall.s` |
+| Shops, inns, talks, help shown on a bitmap: the name (and help's headings) in Puyallup, the rest proportional | `src/lib/scrbm.s`, `include/q4k/scrbm.h`, `src/ow/nametext.s`, `src/ow/scrsmall.s` |
 | The party screen (`I`): gear, spells, treasure maps | `src/lib/ow_plook.c` (in owparty, on its bitmap) |
 | Conversations and portraits | `src/owtalk.c`, `src/lib/talk.c`, `gift.c`, `src/ow/talkpic.c`, `src/ow/picshow.s` |
 | Making the party, figures, pronouns, skin | `src/owparty.c`, `src/lib/ow_figure.c`, `ow_party.c`, `include/q4k/actor.h`, `tools/figures.py` |
@@ -96,13 +96,15 @@ KERNAL.
   `tools/owsaveconv.py` (bump `OWG_MAGIC`; the bootstrap takes only the
   current version).
 - **owtown's `$4000-$63FF` and owtalk's `$4000-$7F3F` are the bitmap** the
-  shops, inns and talks are shown on (`src/lib/scrbm.s`). Only what is done
-  with before it is first shown may be loaded there: the cfgs' TITLE area
-  (owtown) and HIGH (owtalk). `nametext.s`, the title's code, is in it, and
-  must stay clear of the title's own rows (the bitmap's first `$280` bytes
-  and its colours' first `$50`).
-- **`__RSBUF__` (`$CD00`)** is where owtown's, owtalk's and the flat cfg's
-  BSS stops; check the memory map before taking any of `$CD00-$CE3E`.
+  shops, inns, talks and help are shown on (`src/lib/scrbm.s`). Only what
+  is done with before it is first shown may be loaded there: the cfgs'
+  TITLE area (owtown) and HIGH (owtalk). In owtalk `nametext.s`, the
+  title's code, is in it, and must stay clear of the title's own rows (the
+  bitmap's first `$280` bytes and its colours' first `$50`); owtown copies
+  it to `$C040-$CCFF` (TRUN), where its BSS stops, nearly full.
+- **`__RSBUF__` (`$CD00`)** is where owtalk's and the flat cfg's BSS stops
+  (owtown's TRUN); check the memory map before taking any of
+  `$CD00-$CE3E`.
 - **The vault** (RAM under I/O and the KERNAL, `src/lib/vault.s` head has
   the map): reaching it is all-RAM (`$01 = $34`), so interrupts are off,
   and only code in ordinary RAM that calls nothing of the KERNAL's may run.

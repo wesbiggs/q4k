@@ -5,13 +5,15 @@
 ; (src/lib/scrbm.s, q4k/scrbm.h): owtown's shops, inns and keepers' talks,
 ; and owtalk's talks, the portraits' too (src/ow/talkpic.c).
 ;
-; Drawn once, before the bitmap is shown: the code and the font are in
-; TITLECODE and TITLEDATA, which run only at the start. In owtown they are
-; in the bitmap's own bank (cfg/c64-owtown.cfg's TITLE area), below where
-; the title goes, and in owtalk in the portrait's bank (HIGH): either way
-; the bitmap's rows 2-24, or the portrait, are put over them afterwards.
-; The font's file says RODATA; the Makefile's copy (build/ow/nt/font.inc)
-; says TITLEDATA.
+; The code and the font are in TITLECODE and TITLEDATA. In owtalk they
+; are in the portrait's bank (HIGH), below where the title goes, and the
+; bitmap's rows 2-24, or the portrait, are put over them once the title is
+; drawn: there it is drawn once, before the bitmap is shown. owtown's file
+; has them in the bitmap's own bank (cfg/c64-owtown.cfg's TITLE area), and
+; main() copies them first thing to TRUN, $C040, above its BSS, where they
+; are linked to run and where they stay: its help screen's headings are
+; drawn with them too. The font's file says RODATA; the Makefile's copy
+; (build/ow/nt/font.inc) says TITLEDATA.
 ;
 ; Zero page: v2t.inc's 13 bytes at $3C, BASIC's, which nothing else in
 ; owtown or owtalk uses (owtalk's portrait has $22-$3B).
@@ -21,21 +23,19 @@
 V2T_ZP = $3C
 
         .export _nt_draw
-        .export _nt_bitmap, _nt_screen, _nt_x, _nt_cols, _nt_ink
+        .export _nt_bitmap, _nt_screen
+        .import _sb_x, _sb_row, _sb_cols, _sb_ink
 
         .segment "TITLECODE"    ; (its variables too: owtalk's BSS is full)
 
-_nt_bitmap: .res 2              ; the bitmap drawn into (its row 0)
+_nt_bitmap: .res 2              ; the bitmap drawn into
 _nt_screen: .res 2              ; and its cells' colours
-_nt_x:      .res 2              ; the title's left, in pixels
-_nt_cols:   .res 1              ; the cells from nt_x / 8 it may take
-_nt_ink:    .res 1              ; its colour, 0-15
 text:       .res 2
 
-; void __fastcall__ nt_draw(const char *ascii) -- character rows 0 and 1,
-; all 40 cells, emptied and black; then the text (ASCII) at nt_x, two
-; pixel lines down, clipped to nt_cols cells, the cells it is on coloured
-; nt_ink.
+; void __fastcall__ nt_draw(const char *ascii) -- character rows sb_row
+; and sb_row + 1 (scrbm.s's variables), emptied and black from sb_x's cell
+; to the right edge; then the text (ASCII) at sb_x, two pixel lines down,
+; clipped to sb_cols cells, the cells it is on coloured sb_ink.
 _nt_draw:
         sta     text
         stx     text+1
@@ -48,25 +48,37 @@ _nt_draw:
         lda     _nt_screen+1
         sta     v2t_screen+1
         lda     #0
-        sta     v2t_col
-        sta     v2t_row
         sta     v2t_over
         sta     v2t_lead
-        lda     #40
+        lda     _sb_x+1         ; the cell: nt_x / 8
+        lsr
+        lda     _sb_x
+        ror
+        lsr
+        lsr
+        sta     v2t_col
+        eor     #$FF            ; 40 - it
+        sec
+        adc     #40
         sta     v2t_cols
+        lda     _sb_row
+        sta     v2t_row
+        asl
+        asl
+        asl
+        ora     #2
+        sta     v2t_y
         lda     #2
         sta     v2t_rows
         lda     #0
         jsr     v2t_clear
-        lda     _nt_x
+        lda     _sb_x
         sta     v2t_x
-        lda     _nt_x+1
+        lda     _sb_x+1
         sta     v2t_x+1
-        lda     #2
-        sta     v2t_y
-        lda     _nt_cols
+        lda     _sb_cols
         sta     v2t_cols
-        lda     _nt_ink
+        lda     _sb_ink
         asl
         asl
         asl

@@ -1,0 +1,27 @@
+    +----------------------------------------+
+  0 | Quest for the King         Seed 1      |
+  1 |                                        |
+  2 | Moving                                 |
+  3 |                                        |
+  4 |   W A S D or cursor keys, or a stick   |
+  5 |   Q E Z X diagonally; 1 2 slow, fast   |
+  6 |   Walk into people to talk or trade    |
+  7 |   + or fire: go in, down, or dig; - up |
+  8 | Commands                               |
+  9 |                                        |
+ 10 |   P   The worst hurt drinks a draught  |
+ 11 |   L   Look about the map (SPACE, STOP) |
+ 12 |   I   The party, their gear, maps      |
+ 13 |   F1  Save; F3 Restore; RUN/STOP Quit  |
+ 14 |   M   Music; SHIFT+M effects           |
+ 15 |   ?   This screen; SPACE party lines   |
+ 16 | In a fight                             |
+ 17 |                                        |
+ 18 |   Each in turn: walk into foe to strike|
+ 19 |   ^ aims, SPACE shoots; * casts a spell|
+ 20 |   SPACE guards; all flee by a side gap |
+ 21 | Your task                              |
+ 22 |                                        |
+ 23 | Take all three stones to Garrett, the  |
+ 24 | smith in Millford, to forge Dragonbane.|
+    +----------------------------------------+

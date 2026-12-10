@@ -10,16 +10,22 @@
 ;
 ;   row 0      the title, which is the name of whoever is spoken to or of
 ;              the shop, in the intro's font, Puyallup (src/ow/nametext.s),
-;              over rows 0 and 1; row 1's rule goes under it, in row 2.
-;              Drawn once, when the bitmap first comes up: its code is gone
-;              once the bitmap is (q4k/scrbm.h's nt_draw()). Rows 1 and 2
-;              of the text screen are not drawn.
-;   rows 3-24  the rest in the talk screens' letters, the character ROM's
+;              over rows 0 and 1; row 1's rule, if it has one, goes under
+;              it, in row 2. Drawn once, when the bitmap first comes up:
+;              in owtalk its code is gone once the bitmap is (q4k/scrbm.h's
+;              nt_draw()). Row 1 of the text screen is not drawn, nor row 2
+;              under a rule.
+;   rows 2-24  the rest in the talk screens' letters, the character ROM's
 ;              made proportional (src/ow/vic2/font.inc), as owtalk's
 ;              portraits show them: a row's words start where they start on
 ;              the text screen, and so does each run of them that two
 ;              spaces or a change of colour begins, so that lists and
-;              prices still line up. A row of chline()'s rule is a line.
+;              prices still line up (owtown's sb_small() lets a run that a
+;              change of colour alone began go on after the one before:
+;              src/ow/scrsmall.s). A row of chline()'s rule is a line.
+;   headings   rows that sb_heads names are drawn as the title is, run by
+;              run, in Puyallup over the row and the next (the help
+;              screen's, in owtown, where the title's code stays).
 ;
 ; Colour is per cell, the text's on black: the colour RAM's, which goes on
 ; standing for the text screen as it always has.
@@ -31,9 +37,9 @@
 ; room: the C was three times the size.
 
         .export _scr_want, _scr_key, _scr_off
-        .export _sb_x, _sb_row, _sb_cols, _sb_ink
+        .export _sb_x, _sb_row, _sb_cols, _sb_ink, _sb_heads
         .import _sb_bitmap, _sb_screen, _sb_d018, _sb_small
-        .import _nt_draw, _nt_bitmap, _nt_screen, _nt_x, _nt_cols, _nt_ink
+        .import _nt_draw, _nt_bitmap, _nt_screen
         .import _cgetc
         .importzp ptr1, ptr2, ptr3, ptr4, tmp1, tmp2
 
@@ -41,7 +47,6 @@ TEXT    = $0400
 COLRAM  = $D800
 SPACE   = $20
 RULE    = $40                   ; chline()'s character
-FIRST   = 3                     ; rows 0-2 are the title's
 RULE_AT = 3                     ; the pixel line a row's rule is on
 TRULE   = 1                     ; the title's rule's, in row 2
 
@@ -55,6 +60,7 @@ _sb_x:    .res 2
 _sb_row:  .res 1
 _sb_cols: .res 1
 _sb_ink:  .res 1
+_sb_heads: .res 4               ; the headings' rows, a bit each
 want:   .res 1                  ; scr_want() asked for it
 up:     .res 1                  ; it is shown
 sum1:   .res 25                 ; each row's sums, as last drawn
@@ -63,6 +69,8 @@ vic:    .res 4                  ; $DD00, $D011, $D016, $D018 as they were
 buf:    .res 41                 ; a run of text, as the font's ASCII
 rr:     .res 1                  ; the row
 all:    .res 1                  ; sync: every row
+first:  .res 1                  ; the first row under the title
+big:    .res 1                  ; the row is a heading
 start:  .res 1                  ; a run's first cell
 next:   .res 1                  ; the next run's
 ink:    .res 1
@@ -151,60 +159,15 @@ _scr_off:
         sta     up
 @done:  rts
 
-; The title from row 0 (where it starts, its colour), the rest of the
-; bitmap emptied, the rule under the title if row 1 has one; every row.
+; The title, row 0, drawn first (before the rest goes over nametext's
+; code, in owtalk); the rest of the bitmap emptied, the rule under the
+; title if row 1 has one; every row.
 open:
-        ldy     #0
-:       lda     TEXT,y
-        cmp     #SPACE
-        bne     :+
-        iny
-        cpy     #40
-        bne     :-
-:       tya                     ; nt_x = y * 8
-        asl
-        asl
-        asl
-        sta     _nt_x
         lda     #0
-        rol
-        sta     _nt_x+1
-        lda     #40
-        sty     tmp1
-        sec
-        sbc     tmp1
-        sta     _nt_cols
-        lda     COLRAM,y
-        and     #$0F
-        sta     _nt_ink
-        ldx     #0
-@copy:  cpy     #40
-        beq     @trim
-        lda     TEXT,y
-        jsr     ascii
-        sta     buf,x
-        inx
-        iny
-        bne     @copy
-@trim:  dex
-        bmi     @end
-        lda     buf,x
-        cmp     #SPACE
-        beq     @trim
-@end:   inx
-        lda     #0
-        sta     buf,x
-        lda     _sb_bitmap
-        sta     _nt_bitmap
-        lda     _sb_bitmap+1
-        sta     _nt_bitmap+1
-        lda     _sb_screen
-        sta     _nt_screen
-        lda     _sb_screen+1
-        sta     _nt_screen+1
-        lda     #<buf           ; (before the rest goes over its code)
-        ldx     #>buf
-        jsr     _nt_draw
+        jsr     rowptrs
+        lda     #1
+        sta     big
+        jsr     drawrow
         lda     _sb_bitmap      ; rows 2-24 empty
         clc
         adc     #<640
@@ -225,6 +188,7 @@ open:
         ldx     #<(1000 - 80)
         lda     #>(1000 - 80)
         jsr     zero
+        ldx     #2
         lda     TEXT + 40
         cmp     #RULE
         bne     :+
@@ -238,14 +202,32 @@ open:
         sta     rto
         lda     COLRAM + 40
         jsr     rule
-:       lda     #1
+        ldx     #3
+:       stx     first
+        lda     #1
 
-; sync: A = 1, every row from FIRST drawn; 0, those whose sums changed.
+; sync: A = 1, every row under the title drawn; 0, those whose sums
+; changed. A heading's row (sb_heads) and the next are drawn as one.
 sync:
         sta     all
-        lda     #FIRST
+        lda     first
         sta     rr
-@row:   lda     rr
+@row:   lda     rr              ; a heading?
+        lsr
+        lsr
+        lsr
+        tax
+        lda     rr
+        and     #7
+        tay
+        lda     _sb_heads,x
+:       lsr
+        dey
+        bpl     :-
+        lda     #0
+        rol
+        sta     big
+        lda     rr
         jsr     rowptrs
         lda     #0
         sta     s1
@@ -283,25 +265,35 @@ sync:
         lda     s2
         sta     sum2,x
         jsr     drawrow
-@next:  inc     rr
-        lda     rr
+@next:  lda     rr
+        sec                     ; (+ 1, and 1 more for a heading)
+        adc     big
+        sta     rr
         cmp     #25
-        bne     @row
+        bcc     @row
         rts
 
-; Row rr of the text screen, drawn again (rowptrs is set for it).
+; Row rr of the text screen, drawn again (rowptrs is set for it); with
+; big, a heading, in Puyallup over it and the next.
 drawrow:
-        lda     bp              ; the bitmap's 320 bytes and the 40 cells empty
-        sta     ptr1
+        lda     bp              ; the bitmap's 320 bytes and the 40 cells
+        sta     ptr1            ; empty (twice as many for a heading)
         lda     bp+1
         sta     ptr1+1
         ldx     #<320
         lda     #>320
-        jsr     zero
+        ldy     big
+        beq     :+
+        ldx     #<640
+        lda     #>640
+:       jsr     zero
         lda     rr              ; (zero went through ptr1)
         jsr     rowptrs
         lda     #0
         ldy     #39
+        ldx     big
+        beq     :+
+        ldy     #79
 :       sta     (sp),y
         dey
         bpl     :-
@@ -393,7 +385,12 @@ drawrow:
         sta     _sb_row
         lda     #<buf
         ldx     #>buf
-        jsr     _sb_small
+        ldy     big
+        beq     :+
+        jsr     title
+        jmp     @drawn
+:       jsr     _sb_small
+@drawn:
         lda     rr              ; (sb_small's are cc65's pointers)
         jsr     rowptrs
         ldy     next
@@ -401,6 +398,19 @@ drawrow:
         bcs     :+
         jmp     @run
 :       rts
+
+; The run at A/X in Puyallup (nametext.s), as sb_small() would draw it,
+; but over rows sb_row and sb_row + 1.
+title:
+        ldy     _sb_bitmap
+        sty     _nt_bitmap
+        ldy     _sb_bitmap+1
+        sty     _nt_bitmap+1
+        ldy     _sb_screen
+        sty     _nt_screen
+        ldy     _sb_screen+1
+        sty     _nt_screen+1
+        jmp     _nt_draw
 
 ; A rule on pixel line rline of row (bp, sp), cells rfrom to rto - 1, in
 ; colour A (its low nybble).
@@ -531,11 +541,8 @@ ascii:
         beq     @at
         cmp     #$1B
         bcc     @lower
-        beq     @bracket
-        cmp     #$1D
-        beq     @bracket
         cmp     #$20
-        bcc     @space
+        bcc     @bracket
         cmp     #$40
         bcc     @ok
         beq     @space
@@ -548,5 +555,5 @@ ascii:
 @lower: ora     #$60            ; a-z
         rts
 @bracket:
-        ora     #$40            ; [ ]
+        ora     #$40            ; [ ] and the rest: ^ is the up arrow
         rts
