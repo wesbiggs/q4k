@@ -15,26 +15,60 @@ classic game's.
   dialogue host: the open world (`dist/openworld.d81`) is the game now. The
   0.11.0 tag builds the classic one.
 - The open world scrolls smoothly over multicolour tiles, a pixel or two a
-  frame (`1` or `2` chooses), and the party walks eight ways: the cursor
-  keys, `WASD` or a joystick in port 2, and `Q` `E` `Z` `X` or the stick's
-  diagonals go aslant. Keldmarch lies in the middle of a sea that wraps
-  round both ways, with a continent across the water to each side of it, and
-  roads join its towns, the castle and its four ports; things wander out
-  less often on a road. Ships lie at Keldmarch's ports and the continents'
-  docks: step onto one to board it, and it waits wherever you step off.
-  Those at Keldmarch's ports sail only as the quest moves on.
-- The deep sea flows as the shallows do. While something loads, the icon in
-  the middle of the screen says what is happening: a floppy for a load, a
-  twenty-sided die rolling while the world is built (and before a fight
-  with whatever the dice bring), and the monster a dungeon fight is with,
-  or the person a talk, a shop or an inn is with, flashing in their colour.
-- Places are entered and left by walking, not with `>` and `<`: step onto a
-  town, the castle or a dungeon to go in, onto a way out of a town or the
-  castle to leave, and onto a dungeon's stairs to go down or up (up from the
-  first level is out). The text window says which place you are entering. In
-  a town a building you are not in shows only its roof, which comes off as
-  you step in at the door. A chest opens when you stand on it, and looks
-  open once it is looted.
+  frame (`1` or `2` chooses; two slows to one on land not yet seen), and
+  the party walks eight ways: the cursor keys, `WASD` or a joystick in port
+  2, and `Q` `E` `Z` `X` or the stick's diagonals go aslant. Keldmarch lies
+  in the middle of a sea that wraps round both ways, with a continent across
+  the water to each side of it, small islands in the open sea between them,
+  and a border of open sea round the whole; roads join its towns, the
+  castle and its four ports.
+- The world is lit from the top left: the mountains have snow and a far
+  face in shadow, mountains, forests, houses and walls cast shadows, the
+  towns and the castle on the map are drawn in three dimensions, the party
+  and the monsters are outlined on their shadow side, and the party casts a
+  shadow on the map.
+- What the party has not seen of the land is cloud, and mountains, forest
+  and swamp hide what lies beyond them (in a forest, only the trees round
+  you are seen). What has been seen stays on the map, and a save keeps it.
+  `L` looks about the map: the direction keys move the view over what has
+  been seen while the party stays put and no time passes, `SPACE` brings
+  the view back to the party, and RUN/STOP or `L` ends the look.
+- Monsters roam the land where you can see them, as a dungeon's do: they
+  turn up at the edge of what each step brings into view, or anywhere on
+  the screen as the party comes out of a place, up to four at a time, and
+  come for the party. One that reaches you, or that you walk into, is a
+  fight. They come less often on a road, and never out of cloud.
+- Every land is ringed by shallows, where nothing troubles a ship. Out on
+  the deep sea, which flows as the shallows do, things come up out of the
+  water by the party's level -- a sea snake, a giant crab, a sea serpent, a
+  kraken -- and are fought on the ship's deck: they keep to the water, and
+  most spit at you from it, and the party keeps to the deck; only a killer
+  eagle comes down onto it.
+- One ship, the king's, lies at the port nearest the castle. Bring him the
+  Emberstone out of the Hollow Crown and he lends it: step onto it to board
+  it, and off onto any land, where it waits for you; a diagonal step back
+  aboard is allowed wherever the one ashore was. The quest (`?`) says which
+  way across the sea the next land lies, and "You have a new task!" is
+  shown when a talk or a fight moves the quest on.
+- Each group of small islands has a town or a sea cave on one of them, made
+  for the party's level the first time you go in: its shop sells, and its
+  monsters fight, as the lands for that level do. A sea cave goes down
+  three levels with a chest or two on each, and keeps a chest at its end
+  with gold and something none of the party has yet. You have one go at it:
+  once you climb back out of its first level, it falls in for good.
+- While something loads, the icon in the middle of the screen says what is
+  happening: a floppy for a load, a twenty-sided die rolling while the
+  world is built (and before a fight with whatever the dice bring), and the
+  monster a dungeon fight is with, or the person a talk, a shop or an inn
+  is with, flashing in their colour.
+- Places are entered with `+`, not `>`: stepping onto a town, the castle or
+  a dungeon says its name, and `+` (or the stick's button) goes in. In a
+  town a building you are not in shows only its roof, which comes off as
+  you step in at the door, and you walk out at any edge. On a dungeon's
+  stairs `+` goes down and `-` up (the button, whichever they are); up from
+  the first level is out. A chest opens when you stand on it, and looks
+  open once it is looted. Anywhere else `+` searches where you stand and
+  digs up anything hidden there.
 - Underground the party sees the room it stands in, the squares round it and
   straight along the corridors; the rest is dark until it has been near, and
   what has been seen stays on the map, for every level, until you leave the
@@ -42,36 +76,49 @@ classic game's.
   where they were left, and come for the party once they see it: one that
   reaches you, or that you walk into, is a fight, and one you cannot see is
   not shown. Walk into a keeper to fight it.
-- The two lines under the map show each member's health (green over half,
-  yellow down to a quarter, red under it) and a wizard's magic, with the
-  party's draughts, arrows and gold. Anything said takes them until the next
-  step; `SPACE` hides them for a bigger map.
-- Keys on the map: `L` looks where you stand, `P` is a draught for whoever
-  is worst hurt, `I` is the party screen, `M` and `SHIFT+M` turn the music
-  and the effects off and on, `?` lists the keys and what to do next, and
-  RUN/STOP quits to the title (asking `Y` first). `F1` and `F3` save and
-  restore, as before.
+- The first time the party meets each keeper -- the gaoler, the Drowned
+  King, the Pit Warden -- or Maldrath, they talk before the fight. A topic
+  can end a talk once it is answered, as each of theirs does, and the fight
+  follows that or RUN/STOP.
+- The lines under the map show each member's health (green over half,
+  yellow down to a quarter, red under it) and a wizard's magic, with their
+  name under them, and the party's draughts, arrows and gold by their
+  pictures. Anything said takes them until the next step; `SPACE` hides
+  them for a bigger map.
+- Keys on the map: `+` and `-` as above, `L` looks about, `P` is a draught
+  for whoever is worst hurt, `I` is the party screen, `M` and `SHIFT+M`
+  turn the music and the effects off and on, `?` lists the keys, the
+  world's seed and what to do next, and RUN/STOP quits to the title (asking
+  `Y` first). `F1` and `F3` save and restore, as before.
 - The game saves to its own disk (`ow-save`), and loads the parts of the
   world, the fights, the shops and the conversations from it as they are
   wanted, so keep the disk in the drive. It is made for a fast drive that
   takes a D81 (a TeensyROM, an SD card drive); with an REU, everything
   loaded is kept there after the first time (all of it in a 256K REU or
   bigger), and the screen scrolls through it. A save from 0.11.0 or before will not load.
-- The title picture takes `F1` for a new game and `F3` for the saved one,
-  and a new game's world comes from how long the picture waited: `F5` no
-  longer chooses it. Tam, the princess and the king are shown in a portrait
-  beside what they say.
+- The title picture takes `F1` for a new game and `F3` for the saved one
+  (shown only when the disk has one), and a new game's world comes from how
+  long the picture waited; the left `SHIFT`+`F1` (`F2`) asks for a seed
+  instead, 0 to 255, and the same seed makes the same world. `F5` no longer
+  chooses it. Tam, the princess, the king, Steward Merrit, Garrett the smith
+  and Mistress Coyle are shown in a portrait beside what they say.
+- The story at the start, the party's pages, the names under the map and in
+  a fight, and the name at the top of a talk, a shop, an inn and the `?`
+  screen are in Puyallup, a GEOS font; the rest of those screens is in
+  proportional letters.
 - A party: the king's letter went to strangers, and up to three of them meet
-  in Millford. A new game tells the story and then offers a warrior, an
-  archer and a wizard, named for you. `1`-`3` opens one's page, where `C`
-  changes their class, `N` their name, `P` their pronouns (he/him, she/her,
-  they/them or it), `S` their skin's colour and `T` their tunic's, and DEL
-  sends them home; `A` adds another while there are fewer than three, and
-  RETURN begins, saving the new game. Garrett arms each by class -- a
-  dagger, a hunting bow (and arrows), a staff -- and Millford's gate stays
-  shut until he has. Gold, draughts (one each to start), arrows, experience
-  and the level are the party's; health, arms and a wizard's magic are each
-  member's own. A fourth place is kept for a companion who joins later.
+  in Millford. A new game scrolls the story up the screen (any key goes on)
+  and then offers a warrior, an archer and a wizard, named for you. `1`-`3`
+  opens one's page, where `C` changes their class, `N` their name, `P` their
+  pronouns (he/him, she/her, they/them or it), `S` their skin's colour and
+  `T` their tunic's, and DEL sends them home; `A` adds another while there
+  are fewer than three, and RETURN begins, saving the new game. Garrett arms
+  each by class -- a dagger, a hunting bow (and arrows), a staff -- and
+  Millford's gate stays shut until he has. Gold, draughts (one each to
+  start), arrows, experience and the level are the party's; health, arms and
+  a wizard's magic are each member's own. A fourth place is kept for a
+  companion who joins later. The bowyer sells as many arrows as the quiver
+  has room for, up to ten, at the price for that many.
 - Only a warrior wields anything better than a short sword, only an archer
   draws anything better than a shortbow, and a wizard wears nothing heavier
   than robes, which now go between travel clothes and leather. Whatever is
@@ -85,13 +132,17 @@ classic game's.
   everyone falls. Fleeing takes the whole party: each walks out of a side's
   gap on their own turn, and the fight is fled when the last one is out.
   Sand and swamp are slow going. A monster that comes alone is tougher for
-  each of the party past the first.
+  each of the party past the first. Under the field each member's name is
+  shown under their health, yellow with a `>` for whoever's turn it is,
+  with the party's gold, draughts and arrows by their pictures, and the
+  log is two lines.
 - The up-arrow key (or the stick's button) aims a bow, instead of `F` and a
   direction: a yellow cursor marks the nearest foe in reach with a clear
   line, the direction keys go through the others, `SPACE` looses, and any
   other key lowers the bow without spending the turn. A shot flies straight
   at its foe at any angle, but nothing can be aimed at past a boulder, a
-  tree, a wall, another foe or one of the party.
+  tree, a wall, another foe or one of the party. Monsters shoot and cast
+  the same way, along any clear line, not only the eight directions.
 - Wizards cast (`*`) the spells they have prepared, for magic that comes
   back slowly on the road, fully at an inn and with a level: Spark, Heal,
   Ward, Sleep, Bolt and Blaze, with Spark and Bolt aimed as a bow is. Every
@@ -108,7 +159,7 @@ classic game's.
   from a foe that goes armed, for whoever in the party they would be better
   for, and out on the land a treasure map, which says where on that land
   something is buried. `M` on the party screen lists the maps by the nearest
-  place; stand on the spot and press `L` to dig it up.
+  place; stand on the spot and press `+` to dig it up.
 - The fights are balanced for a party, measured by having the arena play
   itself hundreds of times (`tools/balance.py`). A keeper, Maldrath or any
   monster that comes alone has more health and hits harder for each of the
@@ -117,8 +168,9 @@ classic game's.
   every blow with their own wards and regain a point of magic each round of
   a fight, and Ward is a little stronger.
 - `make` builds the disk and `make run` plays it in VICE (`make run-reu`
-  with a 512K REU); `make playtown TOWN=id` starts a saved game inside one
-  town, for trying it out. CI and `tools/cloud-setup.sh` take cc65 and VICE
+  with a 512K REU, `make run-ntsc-reu` the same on an NTSC machine); `make
+  playtown TOWN=id` starts a saved game inside one town, for trying it out,
+  and `tools/worldmap.py` draws a seed's whole world to scale. CI and `tools/cloud-setup.sh` take cc65 and VICE
   from wesbiggs/c64-cloud-toolchain.
 
 ## 0.11.0 — 2026-11-06
