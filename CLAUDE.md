@@ -74,6 +74,14 @@ in that tag's history.
 - A new hand-written source starts with `SPDX-License-Identifier:
   GPL-3.0-or-later` in its comment syntax; generated ones do not.
 - Generated sources are checked in; `make` regenerates them from `assets/`.
+- **Every commit keeps `CHANGELOG.md`'s Unreleased section up to date**, in
+  that same commit: anything a player would see or do differently, or a
+  change to how the game is built or run, goes in. The section describes
+  the next release as the game now stands, not a list of commits, so change
+  the entry the commit makes untrue rather than adding one after it, and
+  leave out what no player would notice (memory, tests, refactors) and fixes
+  to things no release had. A section becomes a release's notes when it is
+  tagged.
 
 ## Memory: the rules
 
