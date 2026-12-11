@@ -14,7 +14,7 @@
  *
  *   a-o      fight that monster
  *   1-6      the ground: wanderers anywhere, keepers always in a dungeon
- *            room and Maldrath in his lair
+ *            room and Maldrath in its lair
  *   +        how many wanderers come at once, 1 to MAX_FOES
  *   -        how many of the party: a warrior, then an archer, a wizard
  *   F1       the party's level, 1-10
@@ -276,7 +276,7 @@ static unsigned char fight_with(unsigned char n)
     unsigned char i, g, r;
 
     /* Wanderers on the ground chosen; keepers in a dungeon room, Maldrath
-       in his lair, as in the game. */
+       in its lair, as in the game. */
     g = n < num_wanderers ? ground
       : n < num_wanderers + NUM_DUNGEONS ? G_FLOOR : G_LAIR;
 

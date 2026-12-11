@@ -82,7 +82,7 @@ _vault_tile:
         rts
 
 ; void lair_clear(void): once Maldrath is banished (quest_stage >= Q_VICTORY),
-; his lair on home is a pass. Home is made again from the seed on a restore,
+; its lair on home is a pass. Home is made again from the seed on a restore,
 ; so home_ensure() calls this every time it builds it. In MAIN, where there
 ; is room; it calls nothing that is not in ordinary RAM.
         .segment "CODE"

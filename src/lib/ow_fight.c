@@ -7,7 +7,7 @@
  * What turns up is the game's choice (battle.c's battle_wander(): the
  * party's level, a dungeon's depth, and over the sea a quarter of the time
  * the land's own), on the field for the ground it happened on; a keeper
- * is fought in a dungeon room and Maldrath in his lair, with no gap in the
+ * is fought in a dungeon room and Maldrath in its lair, with no gap in the
  * sides; the dead, when L wakes them, as battle_undead() has them. The pay, the levels, the stones and waking in Millford are the
  * game's too (battle.c's award(), q4k.c's keeper_beaten() and died()).
  *
