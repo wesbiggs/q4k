@@ -122,7 +122,7 @@ make run PROG=owarena
 | key | |
 |---|---|
 | `a`-`o` | fight that monster |
-| `1`-`6` | the ground a wanderer is met on; keepers are always in a dungeon room and Maldrath in his lair |
+| `1`-`6` | the ground a wanderer is met on; keepers are always in a dungeon room and Maldrath in its lair |
 | `+` / `-` | how many wanderers come at once / how many of the party |
 | `F1` | the party's level, 1 to 10 |
 | `F3` / `F5` / `F7` | weapon / armour / bow |
@@ -143,7 +143,7 @@ Everything that fights lives in `src/lib/bestiary.c`, typed in
   dungeons show them on the map, and keep their own copy of what that needs: each one's
   picture, colour and speed in `src/ow/foes.s` (natives too), and `from` in
   `src/ow/dungeon.c`. Change a wanderer and change those.
-- `keepers[]`, one per dungeon, and `maldrath`, who is two squares by two.
+- `keepers[]`, one per dungeon, and `maldrath`, which is two squares by two.
 
 A `Monster` is its stats, its glyph and colour, its speed in tenths of a move
 a turn, its size, and optionally a ranged attack: `shot` (strength), `reach`

@@ -79,7 +79,7 @@ t%%%%%%%%%%%%~~%%%%t
 t%%%%%%%%%@%%%%%%%tt
 tt%%~~%%%%%%%%%%%ttt
 
-# Maldrath's lair. He is two squares by two, and there is no way out.
+# Maldrath's lair. It is two squares by two, and there is no way out.
 field lair dungeon_tiles floor size 2 shut
 ####____________####
 ##________________##

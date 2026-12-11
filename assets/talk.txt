@@ -50,8 +50,8 @@ topic 2-6   | Dragonbane  | The blade that can banish Maldrath, broken long
 topic *     | Weapons     | Blades, mail and bows you buy at the castle, or in
               a town over the water. A better blade is cheaper than a burial,
               but only just.
-topic 0-8   | Maldrath    | Steel does not mark him. Two armies learned that.
-              Only Dragonbane can send him off.
+topic 0-8   | Maldrath    | Steel does not mark it. Two armies learned that.
+              Only Dragonbane can send it off.
 topic 9-10  | Maldrath    | Gone, and not coming back while the blade holds.
               My anvil had a hand in that. I will not let anyone forget it.
 topic *     | Millford    | Farms, a forge, Coyle's shop and the Plough and
@@ -75,7 +75,7 @@ topic 0-2   | The others  | Fourth one this year headed for the castle. I
 topic *     | Gossip      | Tam has told the same war story since before I was
               born. Garrett gives daggers away and wonders why he is poor. The
               inn waters its ale. That is Millford.
-topic 0-8   | Maldrath    | He took the Harlow flock in one night, two summers
+topic 0-8   | Maldrath    | It took the Harlow flock in one night, two summers
               back, and burned the barn after, as if to make a point.
 topic 9-10  | Maldrath    | Banished, they say. I will believe it when the
               price of wool comes down.
@@ -97,8 +97,8 @@ topic 9-10  | The army    | Five hundred went with me and none came home but
 topic 0-8   | Advice      | In the open, a gap in the line is a door: walk
               out of a bad fight. In a deep place the keeper bars the door, so
               go down ready.
-topic 0-8   | Maldrath    | Steel does not bite him. I saw a good sword go
-              across his neck and come away notched. The old books say he can
+topic 0-8   | Maldrath    | Steel does not bite it. I saw a good sword go
+              across its neck and come away notched. The old books say it can
               only be banished.
 topic 0-2   | The king    | Matheson is a fair man and a tired one. Nineteen
               years on the throne, and three of them with a dragon on the
@@ -122,7 +122,7 @@ topic 0-8   | Your father | He does not sleep. He sends riders, reads old
 topic *     | My tower    | Father keeps my door locked, for my safety, he
               says. But this castle is old, and old castles have more ways in
               than doors. Not that I would know.
-topic 0-8   | Maldrath    | Since he came the birds have gone quiet in the
+topic 0-8   | Maldrath    | Since it came the birds have gone quiet in the
               forests of Keldmarch. I miss them more than I can say.
 topic 9-10  | Maldrath    | Gone! And the birds came back the very next week.
               I knew they would.
@@ -155,7 +155,7 @@ topic 2-8   | The keepers | The Gaoler holds the Crown, the Drowned King the
               Stair, the Pit Warden Blackpit. None of them will let you run.
 topic 2-7   | The blade   | Three stones, then Garrett's anvil, then the
               blade. That is the whole of it.
-topic 0-8   | Maldrath    | He came over the mountains three winters ago. His
+topic 0-8   | Maldrath    | It came over the mountains three winters ago. Its
               lair is high in a burnt hollow. Everyone knows roughly where.
               Nobody goes.
 topic 9-10  | The kingdom | The fields first, then the walls, then the songs.
@@ -216,7 +216,7 @@ topic 0-2   | Tidal Key   | I keep it, and I will hand it to someone who has
 topic 2-8   | The Stair   | It floods twice a day. That is not a legend, it is
               a tide table. Its keeper is called the Drowned King, which is a
               title, not a pedigree.
-topic 0-8   | Maldrath    | Banished, not slain. He cannot be killed, only sent
+topic 0-8   | Maldrath    | Banished, not slain. It cannot be killed, only sent
               away, and only with Dragonbane. Everyone gets this wrong.
 topic 9-10  | Maldrath    | Banished. I have written it down, with the date
               and the tide. Somebody will get it wrong anyway.
@@ -314,7 +314,7 @@ topic *     | Ashcombe    | Mother Ash keeps her fires a mile off and her door
 topic * ends | Call them off | Off? They have not eaten since the armies came.
               Wake up, my pets. Somebody has come to play.
 
-[npc maldrath]  Maldrath, his lair
+[npc maldrath]  Maldrath, its lair
 greet *     | The gaoler, the drowned one, the warden: all three put down, and
               now you climb up to me. You will find I do not go down so
               easily.
