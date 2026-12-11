@@ -80,6 +80,8 @@ classic game's.
   King, the Pit Warden -- or Maldrath, they talk before the fight. A topic
   can end a talk once it is answered, as each of theirs does, and the fight
   follows that or RUN/STOP.
+- Maldrath is "it" to everyone now, as in the story at the start: the
+  people of Keldmarch no longer call the dragon "he".
 - The lines under the map show each member's health (green over half,
   yellow down to a quarter, red under it) and a wizard's magic, with their
   name under them, and the party's draughts, arrows and gold by their
