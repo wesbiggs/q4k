@@ -20,7 +20,7 @@
 /* Every one is "it" but where the last of its numbers says otherwise
    (MP_*, battle.h): the people (cutthroats, bandits, centaurs, efreets,
    storm giants) are each he, she or they, rolled in the fight; the bog hag
-   is she; the Gaoler, the Drowned King and Maldrath he. */
+   is she; the Gaoler and the Drowned King he. */
 const Wanderer wanderers[] = {
     { 1, { "A rat",        4,  2, 0,  2,  2, T_RAT,      TC_RAT,      13, 1 } },
     { 1, { "A goblin",     7,  3, 1,  4,  6, T_GOBLIN,   TC_GOBLIN,   10, 1 } },
@@ -81,9 +81,9 @@ const Monster keepers[NUM_DUNGEONS] = {
 };
 
 /* Against Dragonbane and Runed plate at level 10, five or six draughts, played
-   out the same way. His health is a byte, like everyone's, so 250 is near all
-   it can be; the rest is in how hard he hits. */
+   out the same way. Its health is a byte, like everyone's, so 250 is near all
+   it can be; the rest is in how hard it hits. */
 const Monster maldrath = {
     "Maldrath", 250, 24, 10, 255, 0, T_DRAGONTL, TC_DRAGONTL, 10, 2,
-    18, 4, SHOT_FIRE | MP_HE
+    18, 4, SHOT_FIRE
 };

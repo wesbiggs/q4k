@@ -88,7 +88,7 @@ typedef struct {
 
 #define OWF_WANDER 0            /* what wanders out at you, on npc's ground */
 #define OWF_KEEPER 1            /* a dungeon's keeper: npc the dungeon */
-#define OWF_DRAGON 2            /* Maldrath, in his lair */
+#define OWF_DRAGON 2            /* Maldrath, in its lair */
 #define OWF_UNDEAD 3            /* the dead, woken by L: npc the ground */
 #define OWF_FOE    4            /* a dungeon's monster that reached the
                                    party, or that it walked into: npc its

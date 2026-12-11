@@ -1409,7 +1409,7 @@ void w_arrived(void)
        look 32 steps long would carry into LAG_WAS_NEW: a slow step.) */
     lag = ((lag & ~LAG_BUSY) + 1) | (wf_q < 4 || eq_left ? LAG_BUSY : 0);
     if (tile_at(hx, hy) == T_LAIR && grid[wy >> 6][wx >> 6] == CELL_HOME) {
-        /* Maldrath: with Dragonbane, until he is banished. */
+        /* Maldrath: with Dragonbane, until it is banished. */
         if (quest_stage < Q_VICTORY) {
             if (items & IT_BLADE) {
                 ow_fight_with(OWF_DRAGON, 0);

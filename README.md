@@ -8,7 +8,7 @@ VICE.
 Letters go out from King Matheson to strangers all over the land: meet in
 Millford, then come to the castle. The dragon Maldrath has been burning
 Keldmarch for three winters and two armies have not come back. The blade that
-can banish him was broken, and its three binding stones are sealed in three
+can banish it was broken, and its three binding stones are sealed in three
 deep places. Take arms from the smith, find the king, and start asking people
 questions.
 
