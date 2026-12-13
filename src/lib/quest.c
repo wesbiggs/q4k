@@ -13,7 +13,9 @@
 #include <q4k/view.h>
 
 /* What to do next, by quest stage. Two lines each, because the useful
-   version of this names the person and the place. */
+   version of this names the person and the place. At most 37 characters
+   a line, '@' as "north" or "south": the help screen (owtown.c) puts them
+   at column 3, and the text screen it is drawn from ends at 39. */
 const char *const quest_task[11][2] = {
   //  1234567890123456789012345678901234567890
     {
@@ -42,11 +44,11 @@ const char *const quest_task[11][2] = {
     },
     {
       "Sail @ with the Ashen Key, open",
-      "Blackpit, and seek the Dragon's Heart."
+      "Blackpit and seek the Dragon's Heart."
     },
     {
-      "Take all three stones to Garrett, the",
-      "smith in Millford, to forge Dragonbane."
+      "Take the three stones to Garrett in",
+      "Millford to forge Dragonbane."
     },
     {
       "Dragonbane is yours. Maldrath's lair",
