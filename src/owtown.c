@@ -149,8 +149,8 @@ static void help(void)
         }
     }
     textcolor(COLOR_LIGHTGREEN);
-    cputsxy(1, 23, quest_line(0));
-    cputsxy(1, 24, quest_line(1));
+    cputsxy(3, 23, quest_line(0));
+    cputsxy(3, 24, quest_line(1));
     scr_key();
 }
 
