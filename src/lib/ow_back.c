@@ -10,7 +10,10 @@
  *
  * Or, after a fight won that left something (OWB_SPOILS, which ow_fight.c
  * sets), owtown again instead, for the spoils: the fight module was loaded
- * over the shop's code that hands them out.
+ * over the shop's code that hands them out. And while a fight is set aside
+ * (I or ? in it: OW_ASIDE), to the screen it was set aside for and back
+ * to the fight: ow_next() says which, src/lib/ow_next.c, a module of its
+ * own for the programs that go there (owtalk has no room for it).
  */
 
 #include <cbm.h>
@@ -24,8 +27,9 @@
    every program that comes back this way, where OW-DATA does not reach. */
 static const unsigned char nostop[3] = { 0xA9, 0x01, 0x60 };
 
-void ow_back(void)
+void __fastcall__ ow_back(const char *next)
 {
+
     /* RUN/STOP, which may have left the talk, may still be down, or still
        flagged in $91: the KERNAL's LOAD gives up when it sees it, with no
        drive error, so wait for it to come up (row 7 of the keyboard, STOP's
@@ -40,7 +44,7 @@ void ow_back(void)
        again now would break it too. */
     POKEW(0x0328, (unsigned)nostop);
 
-    if (OWB->mode != OWB_SPOILS) {
+    if (!next) {
         OWB->mode = OWB_BACK;
         /* Where OW-DATA was: the tile sets and the towns' maps. */
         while (!ow_cload("ow-data", 0)) {
@@ -60,6 +64,8 @@ void ow_back(void)
        and turns the screen on only once its area is drawn. */
     VIC.bordercolor = COLOR_BLACK;
     VIC.bgcolor0 = COLOR_BLACK;
-    ow_run(OWB->mode == OWB_SPOILS ? "owtown"
-           : OW->reu == OW_REU_OK ? "ow-reu" : "ow-cpu");
+    if (!next) {
+        next = OW->reu == OW_REU_OK ? "ow-reu" : "ow-cpu";
+    }
+    ow_run(next);
 }

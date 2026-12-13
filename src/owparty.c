@@ -16,7 +16,9 @@
  * The engine's I loads it too, with OWB_PARTY: the party screen
  * (src/lib/ow_plook.c), on the same bitmap as the making, with the
  * engine's music carried on (src/lib/ow_play.s) as owtown carries it on,
- * and the game block read before and written back after.
+ * and the game block read before and written back after. So does I in a
+ * fight, which owtown sets aside for it (q4k/ow.h's OW_ASIDE): then back
+ * to owtown and the fight (OWB_FIGHT), with its music.
  *
  * Its pages are a bitmap in VIC bank 2 (src/ow/partytext.s), in the
  * intro's font: opened here before they are asked and closed before the
@@ -67,13 +69,16 @@ int main(void)
         pg_open();
         VIC.ctrl1 |= 0x10;      /* the screen on: the loader left it off */
         ow_party_look();
-        /* (no drive: no wait) back to the engine */
-        owt_nowait = ow_cached("ow-data");
+        if (OW_ASIDE) {         /* back to the fight (owtown) */
+            OWB->mode = OWB_FIGHT;
+        }
+        /* (no drive: no wait) back to the engine, or to the fight */
+        owt_nowait = ow_cached(OW_ASIDE ? "owtown" : "ow-data");
         owt_music_off();        /* paused, for the engine to carry on with */
         clrscr();
         pg_close();
         owg_out();
-        ow_back();              /* (never returns) */
+        ow_back(ow_next());     /* (never returns) */
     }
     if (mode == OWB_NEW) {
         pg_open();              /* (the screen stays off until it asks) */
@@ -84,6 +89,6 @@ int main(void)
         clrscr();               /* the text screen empty, then shown */
         pg_close();
     }
-    ow_back();                  /* the engine, at Millford */
+    ow_back(0);                 /* the engine, at Millford */
     return 0;
 }

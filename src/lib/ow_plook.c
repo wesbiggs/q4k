@@ -11,7 +11,10 @@
  * kept in the game block, so the engine and a save have them); S prepares
  * a wizard's spells; M lists the treasure maps carried; RUN/STOP goes
  * back to the game. The skin and the name, like the class, are the
- * party's making's alone (src/lib/ow_party.c, the same program).
+ * party's making's alone (src/lib/ow_party.c, the same program). In a
+ * fight (I, which sets it aside: q4k/ow.h's OW_ASIDE) nobody changes
+ * places and no spell is prepared: the fight goes on with the party as it
+ * stands, and RUN/STOP goes back to it.
  *
  * The pages are owparty's bitmap (q4k/pgtext.h, src/ow/partytext.s), in
  * the intro's font, as the making's are: each line in character rows of
@@ -42,6 +45,7 @@
 #include <q4k/owfig.h>
 #include <q4k/owgame.h>
 #include <q4k/pgtext.h>
+#include <q4k/probe.h>
 #include <q4k/town_data.h>
 
 #define AT(col)   ((col) * 8)  /* a cell's left, in pixels */
@@ -214,15 +218,19 @@ static void page(unsigned char who)
 
     if (party_count > 1) {
         small(1, HINT_R, COLOR_GRAY2, "Cursor left, right  the others");
-        small(1, HINT_R + 1, COLOR_GRAY2,
-              party_count > 2 ? "1-3  Change places" : "1 2  Change places");
+        if (!OW_ASIDE) {
+            small(1, HINT_R + 1, COLOR_GRAY2, party_count > 2
+                  ? "1-3  Change places" : "1 2  Change places");
+        }
     }
     small(1, HINT_R + 2, COLOR_GRAY2, "T  Tunic colour     P  Pronouns");
     small(1, HINT_R + 3, COLOR_GRAY2, "M  Treasure maps");
-    if (known(who) > 1) {
+    if (known(who) > 1 && !OW_ASIDE) {
         small(18, HINT_R + 3, COLOR_GRAY2, "S  Prepare spells");
     }
-    small(1, HINT_R + 4, COLOR_GRAY2, "RUN/STOP  Back to the game");
+    small(1, HINT_R + 4, COLOR_GRAY2,
+          OW_ASIDE ? "RUN/STOP  Back to the fight"
+                   : "RUN/STOP  Back to the game");
 }
 
 /* Which of wizard `who`'s spells are prepared, changed a key at a time over
@@ -427,20 +435,24 @@ void ow_party_look(void)
         page(who);
         fig_show(who, FIG_COL, FIG_ROW);
         for (;;) {
+            PROBE_STAGE = 5;    /* (the tests': it waits for a key, */
             key = fig_key(who);
+            PROBE_STAGE = 2;    /* and has it) */
             k = key & 0x7F;
             if (k == 'p') {
                 ACT_SET_PRON(party[who], pron_next[ACT_PRON(party[who])]);
                 pronouns(who);
             } else if (k == 't') {
                 fig_step(who, 0, key & 0x80);
+            } else if (key == K_STOP || key == K_CRSR_RIGHT
+                       || key == K_CRSR_LEFT || k == 'm') {
+                break;
+            } else if (OW_ASIDE) {
+                /* (in a fight: no S, nor 1-3) */
             } else if (k == 's') {
                 if (known(who) > 1) {
                     break;
                 }
-            } else if (key == K_STOP || key == K_CRSR_RIGHT
-                       || key == K_CRSR_LEFT || k == 'm') {
-                break;
             } else if ((unsigned char)(key - '1') < party_count) {
                 break;
             }

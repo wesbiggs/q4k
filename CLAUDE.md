@@ -121,6 +121,12 @@ KERNAL.
   an NMI between the two bytes jumps through half of each (that hung the
   way back from a fight). Anything that keeps interrupts off for long calls
   `sm_guard()` first, or the text window's raster split is missed.
+- **A fight set aside** (`I` or `?` in it: `include/q4k/fight.h`'s
+  `FH_ASIDE`) waits in the vault at `$F2E8-$F3FF` (`ow.h`'s `OW_ASIDE`)
+  while owparty or owtown's help runs, and is loaded again and carried on.
+  Whatever of the fight lasts from one turn to the next must be in its
+  `FSTATE` (`fight.c`), or a fight carried on loses it; `head.s` keeps that
+  inside `FIGHT_KEEP`.
 - **`local[]` is the font image** (`src/lib/local.s`): install the charset
   (`charset_install()`) before anything writes a map. In an engine it is at
   `$8000` and in no file.

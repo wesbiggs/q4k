@@ -16,6 +16,13 @@
  * everything that runs after the module is here, in CODE, which is below
  * $3800, and reads nothing of HIGH's. What the fight needs of the bestiary
  * (HIGH too) is copied out before the module is loaded.
+ *
+ * I or ? in the fight sets it aside (q4k/fight.h's FH_ASIDE): what it needs
+ * to carry on, and what is needed here after it (the kind of fight, the
+ * monster), is kept under the KERNAL (q4k/ow.h's OW_ASIDE) while owparty
+ * shows the party, or owtown again the help, and both come back here
+ * (OWB_FIGHT, with OW_ASIDE set), where the module is loaded again and
+ * the fight carried on where it was, the party as the screen left it.
  */
 
 #include <cbm.h>
@@ -322,12 +329,31 @@ static const unsigned char roam_ground[] = {
     T_GRASS, T_FOREST, T_SWAMP, T_SHORE, T_FLOOR,
 };
 
+/* A fight set aside, under the KERNAL (OW_ASIDE_AT): the kind of fight
+   (and OWF_LOOT) and its arg, the monster, and the module's FIGHT_KEEP. */
+#define AS_KIND  ((unsigned char *)OW_ASIDE_AT)
+#define AS_FOE   ((Monster *)(OW_ASIDE_AT + 2))
+#define AS_FIGHT ((Fight *)(OW_ASIDE_AT + 2 + sizeof(Monster)))
+typedef char st_aside[2 * (2 + sizeof(Monster) + FIGHT_KEEP
+                           <= OW_ASIDE_SIZE) - 1];
+
 void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
 {
     Fight *f = FIGHT;
-    unsigned char i, r, y, ground, always = kind & OWF_LOOT;
+    unsigned char i, r, y, ground, always, back = OW_ASIDE;
+    unsigned char ka[2];
 
+    if (back) {                 /* one set aside, carried on */
+        aside_get(ka, AS_KIND, 2);
+        aside_get(&foe, AS_FOE, sizeof(Monster));
+        kind = ka[0];
+        arg = ka[1];
+    }
+    always = kind & OWF_LOOT;
     kind &= ~OWF_LOOT;
+    if (back) {
+        goto load;
+    }
     switch (kind) {
     case OWF_KEEPER:
         pick(&keepers[arg], 1);
@@ -370,20 +396,24 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
 
     fight_music(kind == OWF_KEEPER || kind == OWF_DRAGON);
 
+load:
     /* From here the module is over everything above $4000. */
     clrscr();
     while (!ow_cload(kind == OWF_SEA ? SEA_FIGHT_FILE : FIGHT_FILE, 0)) {
         cputsxy(1, 12, "Put the disk back and press a key.");
         cgetc();
     }
-    memcpy(f->party, party, sizeof(party));
-    f->party_count = party_count;
-    f->party_level = party_level;
-    f->potions     = potions;
-    f->arrows      = arrows;
-    f->gold        = gold;
-    for (i = 0; i < party_count; ++i) {
-        f->tunic[i] = G->tunic[i];  /* (the party screen's to change) */
+    if (back) {
+        /* Where it was, the fight's music carried on if it was playing
+           (the screen between has played it on), and the party as that
+           screen left it. */
+        aside_get(f, AS_FIGHT, FIGHT_KEEP);
+        OW_ASIDE = 0;
+        strcpy(foe_name, f->name);
+        f->sprite[0] = 's';     /* (loaded again, below) */
+        f->carry = OWB->song == f->song;
+        f->hold = FH_ASIDE | FH_BACK;
+        goto party_in;
     }
     strcpy(f->name, foe_name);
     f->hp     = foe.hp;
@@ -404,6 +434,23 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
     f->sprite[1] = '.';
     utoa(kind == OWF_SEA ? sea_sprite : sprite_of(foe.glyph), f->sprite + 2,
          10);
+    f->song   = song;
+    f->carry  = carry;
+    f->xp_each  = foe.xp;
+    f->to_level = party_level < MAX_LEVEL
+                ? level_at[party_level] - party_xp : 0;
+    f->hold   = FH_ASIDE;       /* (I and ?) */
+party_in:
+    memcpy(f->party, party, sizeof(party));
+    f->party_count = party_count;
+    f->party_level = party_level;
+    f->potions     = potions;
+    f->arrows      = arrows;
+    f->gold        = gold;
+    for (i = 0; i < party_count; ++i) {
+        f->tunic[i] = G->tunic[i];  /* (the party screen's to change) */
+    }
+    f->quiet  = G->quiet;
     /* The field and the sprites through the REU cache (ow_cache.s), which
        the module does not link: an empty sprite name tells it they are in. */
     while (!ow_cload(f->field, 0) || !ow_cload(f->sprite, 0)) {
@@ -411,13 +458,8 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
         cgetc();
     }
     f->sprite[0] = 0;
-    f->song   = song;
-    f->carry  = carry;
-    f->quiet  = G->quiet;
-    f->xp_each  = foe.xp;
-    f->to_level = party_level < MAX_LEVEL
-                ? level_at[party_level] - party_xp : 0;
 
+    PROBE_STAGE = 2;            /* (until the fight waits: 3) */
     r = fight_call();
 
     /* The music paused where the fight left it, for the engine to carry
@@ -429,6 +471,19 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
     potions = f->potions;
     arrows  = f->arrows;
     foes    = f->foes;
+
+    if (r >= FIGHT_PARTY) {
+        /* I or ?: set aside, for the screen asked for (ow_back() goes
+           there: ow_next()), which comes back here. */
+        ka[0] = kind | always;
+        ka[1] = arg;
+        memcpy(AS_KIND, ka, 2);
+        memcpy(AS_FOE, &foe, sizeof(Monster));
+        memcpy(AS_FIGHT, f, FIGHT_KEEP);
+        OW_ASIDE = 1;
+        OWB->mode = r == FIGHT_PARTY ? OWB_PARTY : OWB_HELP;
+        return;
+    }
 
     /* What came of it, in words: the engine has none. */
     clrscr();

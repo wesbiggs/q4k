@@ -126,6 +126,7 @@ order, and then the monsters move. You walk into a foe to strike.
 | `*` | a wizard casts a prepared spell (Spark and Bolt are aimed the same way) |
 | `SPACE` | stand your ground: take less from the next blow |
 | `P` | the one whose turn it is drinks a healing draught |
+| `I` / `?` | the party screen / the keys and your task, as on the map; RUN/STOP or any key comes back to the fight where it was (nobody changes places, and no spell is prepared, in the middle of a fight) |
 | walk off the side | the gap in the middle of the left or right edge: each of you who reaches it is out, and the fight is fled when the last one is -- but not from a keeper or Maldrath |
 
 Sand and swamp are slow going. A shot flies straight at the foe it is aimed
