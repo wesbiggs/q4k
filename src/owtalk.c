@@ -105,7 +105,7 @@ int main(void)
         OW_NEWTASK = 1;         /* the quest moved on: the engine says so */
     }
     owg_out();
-    ow_back();                  /* the engine, which carries on from the
+    ow_back(0);                 /* the engine, which carries on from the
                                    game block (owgame.h) */
     return 0;
 }

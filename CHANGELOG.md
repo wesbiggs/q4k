@@ -130,7 +130,10 @@ classic game's.
   whoever it would be better for in turn.
 - In a fight everyone stands on the field, fanned out, and takes a turn,
   walking and striking eight ways; monsters go for whoever they can reach
-  soonest. `P` is a draught for whoever's turn it is. A member who falls
+  soonest. `P` is a draught for whoever's turn it is, and `I` (the party
+  screen) and `?` (the help screen) work as on the map, the fight carrying
+  on where it was when you come back to it; in a fight the party screen
+  changes nobody's place and prepares no spells. A member who falls
   gets up after a fight that is won or fled; the fight is lost only when
   everyone falls. Fleeing takes the whole party: each walks out of a side's
   gap on their own turn, and the fight is fled when the last one is out.

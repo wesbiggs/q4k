@@ -34,7 +34,10 @@
  * the party's arrows and spells do (the arrow's picture is copied into its
  * one sprite block for the way it flies: arrow_to()).
  * The up-arrow key shoots, * casts, M is the music and SHIFT+M the effects,
- * as in the open world.
+ * as in the open world. I and ? set the fight aside for the caller's party
+ * and help screens (fight.h's FH_ASIDE), and it carries on where it was
+ * once they are done: FSTATE below. Without FH_ASIDE (the arena), ? shows
+ * a few lines of the fight's own keys over the text rows (help()).
  *
  * Left to whoever called: the experience and the pay (fq_foes says for how
  * many), the levels they bring, and what a monster drops.
@@ -65,6 +68,7 @@ extern unsigned char fq_song, fq_carry, fq_quiet;
 extern unsigned int  fq_rounds;
 extern unsigned int  fq_xp_each, fq_to_level;
 extern unsigned int  fq_gold;
+extern unsigned char fq_hold;          /* FH_*: a fight set aside */
 
 #ifdef FIGHT_BOT
 #define FIGHT_BOT_ON 1
@@ -96,6 +100,7 @@ extern unsigned char ow_tune_on;
 #define K_SHIFT_M    0xCD       /* the effects */
 #define K_SPACE      0x20
 #define K_HELP       0x3F       /* ? */
+#define K_I          0x49       /* the party screen */
 #define K_CRSR_DOWN  0x11
 #define K_CRSR_RIGHT 0x1D
 #define K_CRSR_UP    0x91
@@ -249,6 +254,14 @@ static unsigned char *seen_row[RIM_H];
 static unsigned char hx, hy, mx, my;
 static unsigned char size;
 
+/* What a fight set aside keeps (fight.h's FH_ASIDE): who stands where and
+   how they fare, which turn it is, and the dice (fs_rand: rand()'s seed,
+   the module's DATA). In FSTATE, after the block, cleared for a new
+   fight; the rest is made again from the block, the field and fq_seed. */
+#pragma bss-name (push, "FSTATE")
+#ifndef FIGHT_BOT
+static unsigned char fs_rand[4];
+#endif
 static unsigned char mem_x[MAX_PARTY], mem_y[MAX_PARTY], guard[MAX_PARTY];
 /* What each of the party owes for slow ground, in tenths of a turn: a step
    onto a square costs FF_COST of it, of which a turn pays 10, and a turn
@@ -260,21 +273,23 @@ static unsigned char act, ward, sleep;
 /* Who of the party has got away by a side: off the field, their turns
    skipped, until the rest follow them out (or fall). */
 static unsigned char gone[MAX_PARTY], fled_n;
-
-/* Member `i` is on the field: standing, and not got away. */
-static unsigned char here(unsigned char i)
-{
-    return party[i].hp && !gone[i];
-}
 static unsigned char rel, lone, lone_bank, fury;
-
-static unsigned char foes, alive, cur;
+static unsigned char foes, alive;
 static unsigned char foe_x[MAX_FOES], foe_y[MAX_FOES];
 static unsigned char foe_pace[MAX_FOES];
 static unsigned int  foe_hp[MAX_FOES];
 /* Each one's pronouns (PRON_*, actor.h), from the monster's (MP_* in
    fq_kind's top bits: a person's rolled for each), and the last to fall. */
 static unsigned char foe_pron[MAX_FOES], fell;
+#pragma bss-name (pop)
+extern unsigned char _FSTATE_RUN__[], _FSTATE_SIZE__[], _DATA_RUN__[];
+static unsigned char cur;
+
+/* Member `i` is on the field: standing, and not got away. */
+static unsigned char here(unsigned char i)
+{
+    return party[i].hp && !gone[i];
+}
 
 static const char *const p_subj[4] = { "They", "He", "She", "It" };
 static const char *const p_obj[4]  = { "them", "him", "her", "it" };
@@ -1415,7 +1430,6 @@ static void party_start(void)
 {
     unsigned char i, k, x, y, cx, cy, hx0 = F_INFO[FI_HX], hy0 = F_INFO[FI_HY];
 
-    memcpy((void *)(SPR_SKIN * 64 + 0x4000), fight_skins, 3 * 64);
     for (i = 0; i < party_count; ++i) {
         cx = hx0 + form_x[i];
         cy = hy0 + form_y[i];
@@ -1438,9 +1452,16 @@ static void party_start(void)
         mem_x[i] = x;
         mem_y[i] = y;
     }
+}
+
+/* Their sprites where they stand, and their colours. */
+static void party_show(void)
+{
+    unsigned char i, k;
+
+    memcpy((void *)(SPR_SKIN * 64 + 0x4000), fight_skins, 3 * 64);
     for (i = 0; i < party_count; ++i) {
-        guard[i] = 0;
-        if (party[i].hp) {
+        if (here(i)) {
             v_put(i, mem_x[i], mem_y[i]);
         }
         vs_col[i] = fq_tunic[i] & 15;           /* their clothes, */
@@ -2231,8 +2252,25 @@ static void set_up(void)
                      | wall[n + RIM_W] | wall[n + RIM_W + 1];
         }
     }
+#ifndef FIGHT_BOT
+    if (fq_hold & FH_BACK) {
+        /* A fight set aside, carried on: the field is as it was (the
+           scatter is fq_seed's), and the rest is in FSTATE, the dice too,
+           where the fight was when it stopped. */
+        memcpy(_DATA_RUN__, fs_rand, sizeof(fs_rand));
+        party_show();
+        for (x = 0; x < foes; ++x) {
+            if (foe_hp[x]) {
+                foe_place(x);
+            }
+        }
+        poses();
+        return;
+    }
+#endif
     act = NONE;
     party_start();
+    party_show();
 
     /* One that comes alone is the tougher for each of the party past the
        first: battle.c's LONE_HP. */
@@ -2269,10 +2307,27 @@ static void set_up(void)
     poses();
 }
 
+#ifndef FIGHT_BOT
+/* I or ?: the fight set aside for the caller's screen (fight.h), the dice
+   kept with the rest of FSTATE. */
+static unsigned char aside(unsigned char why)
+{
+    memcpy(fs_rand, _DATA_RUN__, sizeof(fs_rand));
+    return why;
+}
+#endif
+
 static unsigned char fight(void)
 {
     unsigned char key, dir, nx, ny, dmg, spent, i;
 
+#ifndef FIGHT_BOT
+    if (fq_hold & FH_BACK) {
+        i = act;                /* (its turn had begun) */
+        turn_to(i);
+        goto again;
+    }
+#endif
     /* "A goblin comes at you!", "5 goblins come at the party!" How to
        strike and flee is the help's (?). */
     foes_name(msg, fq_name, foes);
@@ -2305,6 +2360,9 @@ static unsigned char fight(void)
                 goto turn_done;
             }
             for (;;) {
+#ifndef FIGHT_BOT
+again:
+#endif
                 show_party();
                 show_foe();
 
@@ -2372,8 +2430,21 @@ static unsigned char fight(void)
                         break;
 
                     case K_HELP:                 /* no turn spent */
+#ifndef FIGHT_BOT
+                        if (fq_hold & FH_ASIDE) {
+                            return aside(FIGHT_HELP);   /* the caller's */
+                        }
+#endif
                         help();
                         continue;
+
+#ifndef FIGHT_BOT
+                    case K_I:                    /* the party screen */
+                        if (fq_hold & FH_ASIDE) {
+                            return aside(FIGHT_PARTY);
+                        }
+                        continue;
+#endif
 
                     case K_M:                    /* no turn spent */
                         fq_quiet ^= 1;
@@ -2550,7 +2621,13 @@ unsigned char fight_run(void)
     }
     unpack();
     srand(fq_seed);
-    fq_rounds = 0;
+#ifndef FIGHT_BOT
+    if (!(fq_hold & FH_BACK))
+#endif
+    {
+        fq_rounds = 0;
+        memset(_FSTATE_RUN__, 0, (unsigned)_FSTATE_SIZE__);
+    }
     mx_font();
 #ifndef FIGHT_BOT
     memcpy(FN_CHARS1, fn_buf, FN_ICONS + FN_COLS1 * 16);    /* the names */

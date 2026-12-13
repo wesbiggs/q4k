@@ -139,8 +139,9 @@ unsigned char __fastcall__ ow_cached(const char *name);
 void ow_cinit(void);
 
 /* From another program of the open world's back to the engine, which
-   carries on from the game block (src/lib/ow_back.c). Does not return. */
-void ow_back(void);
+   carries on from the game block (src/lib/ow_back.c), with `next` 0; or
+   to the program `next` names (ow_next()'s). Does not return. */
+void __fastcall__ ow_back(const char *next);
 
 /* A floppy disk blinking in the middle of the screen, from now until an
    engine has the screen: the machine is busy. */
@@ -208,6 +209,23 @@ void ow_roads(void);
    1 for that, as the engine tests bit 0 (LSR). Zero from a reset, which
    clears page 2. Past OW_TESTCPU. */
 #define OW_NEWTASK    (*(unsigned char *)0x02F2)
+
+/* A fight set aside: I or ? in a fight (q4k/fight.h's FH_ASIDE). owtown
+   (src/lib/ow_fight.c) keeps what the fight needs to carry on under the
+   KERNAL, at OW_ASIDE_AT, sets this to 1 and goes to the screen asked for:
+   owparty's party screen (OWB_PARTY), or owtown again for help (OWB_HELP),
+   which come back to owtown with OWB_FIGHT, where the fight is carried on
+   and this cleared. Zero from a reset, as OW_NEWTASK. ow_back() goes
+   where it says (ow_next()). */
+#define OW_ASIDE      (*(unsigned char *)0x02F3)
+#define OW_ASIDE_AT   0xF2E8    /* to $F3FF: 280 bytes */
+#define OW_ASIDE_SIZE 280
+void __fastcall__ aside_get(void *dst, const void *src, unsigned char n);
+
+/* The program ow_back() is to load instead of the engine, or 0: owtown
+   for a fight's spoils (OWB_SPOILS) or for a fight set aside (OW_ASIDE),
+   or owparty for its party screen (src/lib/ow_next.c). */
+const char *ow_next(void);
 
 unsigned char ow_video(void);
 /* Show the picture at OW_SPLASH_AT until F1, SHIFT+F1 or F3: OW_KEY_F1,

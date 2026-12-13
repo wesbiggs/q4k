@@ -12,6 +12,7 @@
         .import         _fight_run
         .import         __BSS_RUN__, __BSS_SIZE__
         .import         _party, _fq_end
+        .import         __FSTATE_RUN__, __FSTATE_SIZE__, __DATA_SIZE__
         .importzp       ptr1
 .ifndef NO_NAMES
         .import         fn_draw
@@ -28,7 +29,13 @@
 
 ; The block is where fight.h says it is, and as long.
         .assert _party = $5803, lderror, "the fight's block has moved"
-        .assert _fq_end - _party = 157, lderror, "the fight's block: see FIGHT_BLK_SIZE"
+        .assert _fq_end - _party = 158, lderror, "the fight's block: see fight.h"
+; And the fight's own state right after it, inside what a caller keeps of a
+; fight set aside (fight.h's FIGHT_KEEP); the module's DATA is rand()'s seed
+; alone, which fight.c keeps there too (fs_rand).
+        .assert __FSTATE_RUN__ = _fq_end + 1, lderror, "FSTATE is not after the block"
+        .assert __FSTATE_RUN__ + __FSTATE_SIZE__ - _party <= 240, lderror, "the fight's state: see FIGHT_KEEP"
+        .assert __DATA_SIZE__ = 4, lderror, "the fight's DATA is more than rand()'s"
 
         .segment "CODE"
 

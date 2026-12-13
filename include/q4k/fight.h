@@ -88,15 +88,33 @@ typedef struct {
                                            or 0: none to be had */
     unsigned int  gold;                 /* the party's, for the panel to
                                            show; the caller pays the win */
+    /* Setting the fight aside for a while (FH_*): the caller's screens. */
+    unsigned char hold;
 } Fight;
 
-/* 157 bytes; src/fight/block.c lays the same things down in the same order
+/* 158 bytes; src/fight/block.c lays the same things down in the same order
    for the module, and head.s refuses to link if that is not as long. */
+
+/* A fight set aside. With FH_ASIDE in `hold`, I and ? end the fight for
+   now, FIGHT_PARTY or FIGHT_HELP, with everything it needs to carry on in
+   the block and the FIGHT_KEEP bytes from it: the fight's own state
+   (FSTATE, cfg/c64-fight.cfg, which head.s keeps inside them). The caller
+   keeps those bytes, shows its screen, loads the module again, puts them
+   back, adds FH_BACK, and calls: the fight carries on at the same turn,
+   with the same dice to come, on the same field. The party in the block
+   may have been changed meanwhile, as far as the party screen changes it
+   (colours, pronouns), but not reordered. Without FH_ASIDE (the arena), ?
+   is the fight's own few lines of help and I nothing. */
+#define FH_ASIDE     1
+#define FH_BACK      2
+#define FIGHT_KEEP   240
 
 #define FIGHT        ((Fight *)(FIGHT_BASE + 3))
 #define fight_call() (((unsigned char (*)(void))FIGHT_BASE)())
 
 #define FIGHT_NODISK 3          /* after BATTLE_WON, _FLED and _DEAD */
+#define FIGHT_PARTY  4          /* set aside (FH_ASIDE) for the party screen */
+#define FIGHT_HELP   5          /* ... or for the help screen */
 
 /* --- inside the module ---------------------------------------------------- */
 

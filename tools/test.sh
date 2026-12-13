@@ -308,6 +308,32 @@ u_ow_fight() {
     fi
 }
 
+# A fight set aside: openworld-fight's goblin, with ? (the help screen,
+# owtown again) and I (the party screen, owparty) pressed in it, once on
+# the first turn and once more after four turns standing firm, a step
+# and two more: each sets the fight aside (q4k/fight.h's FH_ASIDE) under
+# the KERNAL, goes to its screen (stage 5 while it waits for its key) and
+# comes back to the fight, which carries on where it was, with the same
+# dice to come: so it ends as openworld-fight does, 4 4 15, and nothing is
+# left set aside (OW_ASIDE, $02F3, 0). Each key waits for the screen that
+# takes it, since owtown and owparty empty the keyboard as they start.
+u_ow_aside() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke enc_always=1 \
+        --keys dd --then '3:?' --then 5:j --then 3:i --then '5:\x03' \
+        --then '3:    ' --then 3:i --then '5:\x03' --then '3:  w' \
+        --then '3:?' --then 5:j --then "3:$(printf 'w%.0s' $(seq 19))" \
+        --settle 40 --until-peek party+2=4 --until-peek party+88:2=4 \
+        --until-peek party+90:2=15 \
+        --peek party+2 --peek party+88:2 --peek party+90:2 --peek '$02F3' \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "4 4 15 0 " ]; then
+        result PASS openworld-aside
+    else
+        result FAIL openworld-aside "health, experience, gold, set aside: ${got:-?}; not 4 4 15 0"
+    fi
+}
+
 # The monsters about on the overworld (roam.s): enc_always=4 lets them
 # out in spite of OWG_CALM and makes every roll one, so the first steps
 # east bring four into view, one on each edge they show; a rat comes for
@@ -640,7 +666,7 @@ run_unit() {
         checkmap) u_checkmap ;;
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
-        openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|\
+        openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
@@ -650,6 +676,7 @@ run_unit() {
                 openworld-recolour) u_ow_recolour ;;
                 openworld-colour) u_ow_colour ;;
                 openworld-fight) u_ow_fight ;;
+                openworld-aside) u_ow_aside ;;
                 openworld-spoils) u_ow_spoils ;;
                 openworld-dig) u_ow_dig ;;
                 openworld-foes) u_ow_foes ;;
@@ -677,7 +704,7 @@ run_unit() {
 # Every unit, the slowest first (from CI's timings), so that what starts
 # last is short and the run does not wait on one long case at the end.
 all_units() {
-    echo openworld-save checkisle openworld-foes openworld-fight \
+    echo openworld-save checkisle openworld-foes openworld-aside openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
     echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \

@@ -18,7 +18,12 @@
  *                       fight module, which loads over this program's code
  *                       above $4000: what runs after it is below); a
  *                       keeper's or Maldrath's has a talk first, the
- *                       first time (meet())
+ *                       first time (meet()). I or ? in it sets it aside
+ *                       (q4k/ow.h's OW_ASIDE) for owparty's party screen,
+ *                       or for this program again with OWB_HELP, and
+ *                       either comes back to it: the help here and then
+ *                       the fight, at once; the party screen with
+ *                       OWB_FIGHT
  *   OWB_SPOILS          what a fight won left behind, arms or a treasure
  *                       map (src/lib/ow_tmap.c): this program again, loaded
  *                       by itself after the fight (ow_back()), since the
@@ -64,6 +69,7 @@
 #include <q4k/ow.h>
 #include <q4k/owgame.h>
 #include <q4k/owtmap.h>
+#include <q4k/probe.h>
 #include <q4k/help.h>
 #include <q4k/scrbm.h>
 #include <q4k/shop.h>
@@ -151,7 +157,9 @@ static void help(void)
     textcolor(COLOR_LIGHTGREEN);
     cputsxy(3, 23, quest_line(0));
     cputsxy(3, 24, quest_line(1));
+    PROBE_STAGE = 5;            /* (the tests': it waits for its key, */
     scr_key();
+    PROBE_STAGE = 2;            /* and has it) */
 }
 
 /* --- Before a keeper's fight, or Maldrath's ----------------------------------
@@ -205,6 +213,7 @@ static void meet(unsigned char kind, unsigned char arg)
 int main(void)
 {
     unsigned char mode = OWB->mode, stage;
+    const char *t;
 
     /* The title's Puyallup (src/ow/nametext.s), out of the bitmap's way
        for good (cfg/c64-owtown.cfg's TRUN) */
@@ -253,12 +262,19 @@ int main(void)
         land = G->land;
         inn_open(OWB->arg);
         break;
-    case OWB_FIGHT:             /* the fight module, over HIGH */
-        meet(OWB->arg, OWB->npc);
-        ow_fight(OWB->arg, OWB->npc);
-        break;
     case OWB_HELP:
         help();
+        if (!OW_ASIDE) {
+            break;
+        }
+        scr_off();              /* the text screen, for the fight */
+        owt_music_off();        /* paused again, for the fight to carry on */
+        /* (and back to the fight set aside) */
+    case OWB_FIGHT:             /* the fight module, over HIGH */
+        if (!OW_ASIDE) {        /* (met already, if it was set aside) */
+            meet(OWB->arg, OWB->npc);
+        }
+        ow_fight(OWB->arg, OWB->npc);
         break;
     case OWB_HOARD:             /* a sea cave's chest (shop.c) */
         cave_hoard(OWB->arg);
@@ -270,14 +286,16 @@ int main(void)
     }
     scr_off();                  /* the text screen, as ow_back() wants it */
     /* (no drive: no wait) back to the engine, or to this program again
-       for a fight's spoils (OWB_SPOILS, which ow_fight() sets) */
-    owt_nowait = ow_cached(OWB->mode == OWB_SPOILS ? "owtown" : "ow-data");
+       for a fight's spoils (OWB_SPOILS, which ow_fight() sets), or to the
+       screen a fight is set aside for (ow_next()) */
+    t = ow_next();
+    owt_nowait = ow_cached(t ? t : (const char *)"ow-data");
     owt_music_off();            /* paused, for the engine to carry on with */
     if (quest_stage != stage) {
         OW_NEWTASK = 1;         /* for the engine to say */
     }
     owg_out();
-    ow_back();                  /* the engine, which carries on from the
+    ow_back(t);                 /* the engine, which carries on from the
                                    game block (owgame.h) */
     return 0;
 }

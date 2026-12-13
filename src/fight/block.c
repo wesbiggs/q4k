@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * Quest for the King -- the multicolour fight: the block its caller fills
- * in (the Fight of include/q4k/fight.h), as the module sees it.
+ * in (the Fight of include/q4k/fight.h), as the module sees it. The fight's
+ * own state, which a fight set aside keeps (FSTATE: fight.c), follows it.
  *
  * The party and what it carries go by the game's own names, so that the
  * game's arms.c links against them unchanged; the rest is fq_*. They are
@@ -29,5 +30,6 @@ unsigned char fq_song, fq_carry, fq_quiet;
 unsigned int  fq_rounds;
 unsigned int  fq_xp_each, fq_to_level;
 unsigned int  fq_gold;
+unsigned char fq_hold;
 unsigned char fq_end;           /* only its address: the end of the block */
 #pragma bss-name (pop)

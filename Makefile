@@ -67,7 +67,7 @@ HIMODS   := arms panel actor quest ow_figure
 # constants and costs about a tenth of their size: the screens of text lose
 # nothing by it. Not the generators, whose timing was measured with it.
 # Changing this list needs the objects rebuilt: flags are not dependencies.
-SMALLMODS  := shop inn help arms talk gift ow_tmap ow_plook
+SMALLMODS  := shop inn help arms talk gift ow_tmap ow_plook ow_back ow_next
 $(foreach m,$(SMALLMODS),$(eval $(BUILD)/lib/$(m).o: OPT := -Or))
 
 # What copies the character set in (charset_define.o's charset_install())

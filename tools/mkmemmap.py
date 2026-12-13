@@ -226,6 +226,9 @@ def blocks():
          "The open sea's islands: 46 bytes a cell (ow_isles.c, isles.h)"],
         [0xF2E0, 0xF2E7, "islpar", "keep",
          "isl_draw's arguments and the scratch's (ISL_PARAMS)"],
+        [0xF2E8, 0xF3FF, "aside", "keep",
+         "A fight set aside for the party screen or help (I or ? in it): "
+         "the module's block and state, and owtown's (ow.h's OW_ASIDE)"],
         [0xF400, 0xF5FF, "islcode", "keep",
          "ow-isles: the islands' drawing, run here (isl_draw.s)"],
         [0xF600, 0xF600 + 512 + 4 * 248 - 1, "wfog", "keep",
