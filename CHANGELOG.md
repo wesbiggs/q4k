@@ -142,7 +142,10 @@ classic game's.
   each of the party past the first. Under the field each member's name is
   shown under their health, yellow with a `>` for whoever's turn it is,
   with the party's gold, draughts and arrows by their pictures, and the
-  log is two lines.
+  log is two lines. Where the field is crowded, whoever's turn it is, the
+  cursor and a shot never flicker; the others of the party lose the colour
+  of their skin before anything else, and the monsters flicker before the
+  party does.
 - The up-arrow key (or the stick's button) aims a bow, instead of `F` and a
   direction: a yellow cursor marks the nearest foe in reach with a clear
   line, the direction keys go through the others, `SPACE` looses, and any

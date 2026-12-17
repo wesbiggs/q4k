@@ -165,6 +165,8 @@ typedef struct {
 #define MX_SPRITES   16
 extern unsigned char vs_x[MX_SPRITES], vs_xh[MX_SPRITES], vs_y[MX_SPRITES];
 extern unsigned char vs_ptr[MX_SPRITES], vs_col[MX_SPRITES];
+extern unsigned char mx_act;            /* whose turn it is: never left
+                                           out of a crowd (mux.s) */
 extern unsigned char mx_frame;          /* counts the frames */
 extern unsigned char mx_drops;          /* sprites the last plan had no room
                                            for */

@@ -144,12 +144,14 @@ extern unsigned char ow_tune_on;
 #define C_YELLOW 7
 
 /* The sprites asked of mux.s: the party, the monsters (or the four
-   quarters of a big one), whatever is flying, and the cursor. */
+   quarters of a big one), whatever is flying, and the cursor. mux.s ranks
+   them by these numbers (rank_of), for who is left out of a crowd first. */
 #define V_FOE    4
 #define V_SHOT   10
 #define V_CUR    11
 #define V_SKIN   12             /* 12-15: each member's skin, over them */
 extern const unsigned char fight_skins[];   /* fight_data.s: SPR_SKIN's */
+
 
 #define ROW_FOE   19
 #define ROW_PARTY 20            /* the party's first row */
@@ -409,6 +411,7 @@ static void frame(void)
         vs_xh[V_SKIN + i] = vs_xh[i];
         vs_y[V_SKIN + i]  = vs_y[i] ? vs_y[i] + anim : 0;
     }
+    mx_act = act;               /* never left out of a crowd (mux.s) */
     mx_plan();
 #ifndef FIGHT_BOT
     mx_wait();                  /* (the autoplayer does not wait to see) */

@@ -29,6 +29,18 @@
 ; starts its sort one sprite on, so that among those level with each other
 ; it is another's turn: a crowd flickers, and nobody vanishes.
 ;
+; Not everyone may go, though. Each sprite has a rank, by its number
+; (rank_of, after fight.c's V_*), but whoever's turn it is (mx_act, which
+; the fight sets) and their skin rank 0, as the cursor and a shot do: 0
+; must be shown, and the higher the rank the sooner it is left out. A newcomer
+; with no room looks at the six it would follow, and if any of them ranks
+; higher, the highest (the first of them, if level) is left out instead and
+; the plan is made again without it, as often as that takes: so in a crowd
+; it is the waiting members' skins that go first, then the monsters, then
+; the waiting members themselves. Those level with each other take turns,
+; as before. The sort is not made again: the ones left out are marked in
+; it, and skipped.
+;
 ; Two plans are kept, and the interrupt at the bottom of the frame takes up
 ; a new one whole, so the main program never changes what a frame is being
 ; drawn from.
@@ -51,7 +63,7 @@
 ; The CIA's timer interrupt is off while this runs, as in the prototype
 ; (src/ow/smooth.s).
 
-        .export _vs_x, _vs_xh, _vs_y, _vs_ptr, _vs_col
+        .export _vs_x, _vs_xh, _vs_y, _vs_ptr, _vs_col, _mx_act
         .export _mx_frame, _mx_drops, _mx_most
         .export _mx_font, _mx_colour, _mx_start, _mx_stop
         .export _mx_plan, _mx_wait
@@ -59,6 +71,7 @@
         .import ow_tune_irq
 
 NV       = 16                   ; sprites to ask for
+MAX_SKIN = 4                    ; the last four: the party's skins
 SCREEN   = $4000
 INFO     = $4400
 FONT     = $4C00
@@ -85,6 +98,7 @@ _vs_xh:  .res NV                ; ... and the ninth bit
 _vs_y:   .res NV                ; 0: this one is off
 _vs_ptr: .res NV                ; which block
 _vs_col: .res NV
+_mx_act: .res 1                 ; whose turn: their sprites rank 0
 _mx_frame: .res 1
 _mx_drops: .res 1
 _mx_most:  .res 1
@@ -123,7 +137,8 @@ oi:     .res 1
 line:   .res 1
 tmpx:   .res 1
 ord:    .res NV
-asgy:   .res NV
+asgv:   .res NV                 ; each entry's sprite, by its place in ord
+nexcl:  .res 1                  ; how many are left out (their bit 7 in ord)
 
 ; What the caller's machine looked like.
 old18:  .res 1
@@ -140,6 +155,9 @@ bits:   .byte $01,$02,$04,$08,$10,$20,$40,$80
 nbits:  .byte $FE,$FD,$FB,$F7,$EF,$DF,$BF,$7F
 ena:    .byte $03,$07,$0F,$1F,$3F,$7F,$FF   ; the corners, and n of the plan's
 real_of: .byte 2,3,4,5,6,7,2,3,4,5,6,7,2,3,4,5   ; an entry's real sprite
+; How soon each is left out (fight.c): the party, the monsters, the shot,
+; the cursor, the party's skins.
+rank_of: .byte 1,1,1,1, 2,2,2,2,2,2, 0, 0, 3,3,3,3
 
         .segment "CODE"
 
@@ -149,7 +167,7 @@ real_of: .byte 2,3,4,5,6,7,2,3,4,5,6,7,2,3,4,5   ; an entry's real sprite
 _mx_plan:
         lda     #0              ; whatever was ready is withdrawn: after
         sta     pending         ; this the interrupt will not swap plans
-        sta     _mx_drops
+        sta     nexcl
         lda     cur
         eor     #16
         sta     base
@@ -202,28 +220,38 @@ _mx_plan:
         bne     @outer          ; (always)
 
 @sorted:
+        lda     nexcl           ; (again, from here, after one is left out)
+        sta     _mx_drops
         lda     #0
         sta     m
         sta     k
 @as:    ldy     k
         cpy     n
-        bcs     @done
-        ldx     ord,y           ; X: the sprite
+        bcc     :+
+        jmp     @done
+:       lda     ord,y
+        bmi     @next           ; left out: counted already
+        tax                     ; X: the sprite
         ldy     m
         cpy     #NREAL
         bcc     @take           ; (its line is not looked at)
         cpy     #NV
         bcs     @drop
-        lda     asgy-NREAL,y    ; when the one six before is done
+        stx     tmpx            ; when the one six before is done
+        ldx     asgv-NREAL,y
+        lda     ord,x
+        tax
+        lda     _vs_y,x
+        ldx     tmpx
         clc
         adc     #TALL
         sta     line
         adc     #MARGIN         ; (carry clear: y is under 200)
         cmp     _vs_y,x
         beq     @take
-        bcs     @drop           ; this one starts too soon after
-@take:  lda     _vs_y,x
-        sta     asgy,y
+        bcs     @bump           ; this one starts too soon after
+@take:  lda     k
+        sta     asgv,y
         tya
         ora     base
         tay                     ; Y: the entry
@@ -250,7 +278,39 @@ _mx_plan:
         bne     @next           ; (always)
 @drop:  inc     _mx_drops
 @next:  inc     k
-        bne     @as             ; (always)
+        jmp     @as
+
+        ; No room for X, entry Y: whichever of the six before ranks highest,
+        ; if higher than X, is left out in its place, and the plan made
+        ; again.
+@bump:  jsr     rank
+        sta     keyy            ; the rank to beat
+        lda     #$FF
+        sta     key             ; and who: none yet
+        tya
+        sec
+        sbc     #NREAL
+        tay
+@bl:    ldx     asgv,y
+        lda     ord,x
+        tax
+        jsr     rank
+        cmp     keyy
+        bcc     @bn
+        beq     @bn
+        sta     keyy
+        lda     asgv,y
+        sta     key
+@bn:    iny
+        cpy     m
+        bne     @bl
+        ldx     key
+        bmi     @drop           ; none: X goes without, as before
+        lda     ord,x
+        ora     #$80
+        sta     ord,x
+        inc     nexcl
+        jmp     @sorted
 
 @done:  ldx     base
         lda     m
@@ -267,6 +327,20 @@ _mx_plan:
         sta     rot
 :       lda     #1
         sta     pending
+        rts
+
+; Sprite X's rank, in A; X kept. (No one's turn is $FF: then X - 12 is $FF
+; only for the cursor, which ranks 0 anyway.)
+rank:   cpx     _mx_act
+        beq     @keep
+        txa
+        sec
+        sbc     #NV - MAX_SKIN
+        cmp     _mx_act
+        beq     @keep
+        lda     rank_of,x
+        rts
+@keep:  lda     #0
         rts
 
 ; void mx_wait(void) -- until the frame's first interrupt has run.
