@@ -1566,15 +1566,18 @@ static unsigned char trace(unsigned char tx, unsigned char ty,
    (lx, ly), two frames a step: the arrow's picture the nearest of its
    eight. FIGHTBOT, which no one watches, has no room for it (it would pull
    in the C library's multiply and divide), so its monsters' shots land
-   unseen. */
+   unseen.
+   k and n are ints on purpose: cc65 does int * unsigned char unsigned, and
+   divided unsigned, a shot flying up or left started off by a long way and
+   went the wrong way. */
 #ifdef FIGHT_BOT
 #define fly(kind)
 #else
 static void fly(unsigned char kind)
 {
-    static int dx, dy;
+    static int dx, dy, k, n, at;
     static unsigned int px;
-    static unsigned char k, n, ax, ay, py;
+    static unsigned char ax, ay, py;
     static signed char sx, sy;
 
     dx = ((int)lx - ox) << 4;
@@ -1595,9 +1598,11 @@ static void fly(unsigned char kind)
     px = 24 + ((unsigned int)ox << 4);
     n = path_n << 1;
     for (k = 1; k <= n; ++k) {
-        vs_x[V_SHOT]  = (unsigned char)(px + dx * k / n);
-        vs_xh[V_SHOT] = (unsigned char)((px + dx * k / n) >> 8) & 1;
-        vs_y[V_SHOT]  = py + (signed char)(dy * k / n);
+        at = px + dx * k / n;
+        vs_x[V_SHOT]  = (unsigned char)at;
+        vs_xh[V_SHOT] = (unsigned char)(at >> 8) & 1;
+        /* (by the low byte: 8 rows down is +128, no signed char) */
+        vs_y[V_SHOT]  = py + (unsigned char)(dy * k / n);
         frame();
     }
     vs_y[V_SHOT] = 0;
