@@ -75,8 +75,8 @@ and you start at Millford's gate.
 | `1` / `2` | walk one or two pixels a frame (two slows to one on new land while the fog catches up) |
 | `RUN/STOP` | quit to the title (asks `Y` first) |
 
-![The overworld: the party on the road out of Millford, with a river, the
-fog of what is not yet seen, and monsters about](./docs/overworld.png)
+![The overworld: the party on the grass outside Millford, with a road, a
+river, the fog of what is not yet seen, and monsters about](./docs/overworld.png)
 
 What is said is said in the two lines under the map, where the party's health
 (and a wizard's magic), draughts and arrows are otherwise. Walk into someone
