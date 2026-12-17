@@ -56,9 +56,16 @@ import mkgeosfont  # noqa: E402
 SCREEN_LINES = 192      # 24-row mode: what the screen shows of the page
 VOFF = 4                # intro.s: a line may start 32 pixels above its row
 BLACK = 0
-TITLE = (7 << 4) | BLACK        # yellow, as the party screen's heading
-BODY = (13 << 4) | BLACK        # light green, as its story was
-LAST = (12 << 4) | BLACK        # mid grey: "press a key"
+WHITE = 1
+LIGHT_BLUE = 3
+GREEN = 5
+YELLOW = 7
+LIGHT_GREEN = 13
+MID_GREY = 12
+BODY =    (LIGHT_BLUE << 4)       | BLACK # main body text, no prefix
+HEADING = (LIGHT_GREEN << 4) | BLACK # text prefixed with '#'
+SUBHEAD = (GREEN << 4)       | BLACK # text prefixed with '##'
+NOTE =    (MID_GREY << 4)    | BLACK # text prefixed with '~'
 
 
 # The C64's colours (Pepto's palette, as vic2orious draws them), for a .png.
@@ -260,9 +267,11 @@ def layout(gl, h, text, cols, leading, folder="."):
             continue
         clr = BODY
         if para.startswith("# "):
-            clr, para = TITLE, para[2:]
+            clr, para = HEADING, para[2:]
+        elif para.startswith("## "):
+            clr, para = SUBHEAD, para[2:]
         elif para.startswith("~ "):
-            clr, para = LAST, para[2:]
+            clr, para = NOTE, para[2:]
         for ln in wrap(gl, para, px):
             if width(gl, ln) > px:
                 raise SystemExit("mkintro: %r is wider than %d cells" % (ln, cols))

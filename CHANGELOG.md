@@ -108,20 +108,21 @@ classic game's.
   a fight, and the name at the top of a talk, a shop, an inn and the `?`
   screen are in Puyallup, a GEOS font; the rest of those screens is in
   proportional letters.
-- A party: the king's letter went to strangers, and up to three of them meet
-  in Millford. A new game scrolls the story up the screen, with pictures
-  between its paragraphs (any key goes on), and then offers a warrior, an
-  archer and a wizard, named for you. `1`-`3` opens one's page, where `C`
-  changes their class, `N` their name, `P` their pronouns (he/him, she/her,
-  they/them or it), `S` their skin's colour and `T` their tunic's, and DEL
-  sends them home; `A` adds another while there are fewer than three, and
-  RETURN begins, saving the new game. Garrett arms each by class -- a
-  dagger, a hunting bow (and arrows), a staff -- and Millford's gate stays
-  shut until he has. Gold, draughts (one each to start), arrows, experience
-  and the level are the party's; health, arms and a wizard's magic are each
-  member's own. A fourth place is kept for a companion who joins later. The
-  bowyer sells as many arrows as the quiver has room for, up to ten, at the
-  price for that many.
+- A party: the king's letter went to strangers, and up to three of them
+  meet in Millford. A new game scrolls the story up the screen, with
+  pictures between its paragraphs and the title and credits at its end (any
+  key goes on), and then offers a warrior, an archer and a wizard, named
+  for you. `1`-`3` opens one's page, where `C` changes their class, `N`
+  their name, `P` their pronouns (he/him, she/her, they/them or it), `S`
+  their skin's colour and `T` their tunic's, and DEL sends them home; `A`
+  adds another while there are fewer than three, and RETURN begins, saving
+  the new game. Garrett arms each by class -- a dagger, a hunting bow (and
+  arrows), a staff -- and Millford's gate stays shut until he has. Gold,
+  draughts (one each to start), arrows, experience and the level are the
+  party's; health, arms and a wizard's magic are each member's own. A
+  fourth place is kept for a companion who joins later. The bowyer sells as
+  many arrows as the quiver has room for, up to ten, at the price for that
+  many.
 - Only a warrior wields anything better than a short sword, only an archer
   draws anything better than a shortbow, and a wizard wears nothing heavier
   than robes, which now go between travel clothes and leather. Whatever is
