@@ -75,11 +75,23 @@ and you start at Millford's gate.
 | `1` / `2` | walk one or two pixels a frame (two slows to one on new land while the fog catches up) |
 | `RUN/STOP` | quit to the title (asks `Y` first) |
 
+![The overworld: the party on the road out of Millford, with a river, the
+fog of what is not yet seen, and monsters about](./docs/overworld.png)
+
 What is said is said in the two lines under the map, where the party's health
 (and a wizard's magic), draughts and arrows are otherwise. Walk into someone
 to talk to them, open their shop, or take a seat at their inn. Stand on a
 chest to open it. Innkeepers sell a mug of ale, and with it a rumour; beds put
 the whole party back to full health, and the wizards' magic with it.
+
+<p>
+<img src="./docs/town.png" width="49%" alt="Millford: the party in its streets, among the roofs">
+<img src="./docs/shop.png" width="49%" alt="The castle's smithy: what it sells, at what price">
+</p>
+
+Some have a portrait, and you choose what to ask them about:
+
+![Princess Elowyn, in her tower, on her father](./docs/portrait.png)
 
 ### The party
 
@@ -87,6 +99,11 @@ Each of the party has their own health and arms; the gold, the draughts, the
 arrows, the experience and the level are shared. Garrett the smith arms each
 by class: a dagger for a warrior, a hunting bow and a quiver for an archer, a
 staff for a wizard. Millford's gate stays shut until he has.
+
+<p>
+<img src="./docs/garrett.png" width="49%" alt="Garrett the smith arms the party">
+<img src="./docs/party.png" width="49%" alt="The party screen: a warrior's arms, level, gold, draughts and arrows">
+</p>
 
 - **Warriors** hit hardest and last longest, and only a warrior can wield
   anything better than a short sword.
@@ -118,6 +135,8 @@ Things wander out at you as you cross open ground (less often on the roads);
 in a dungeon they are on the map, and come for you once they see you. A fight
 is on a field of the ground you were on. Each of the party takes a turn in
 order, and then the monsters move. You walk into a foe to strike.
+
+![A fight on the grass: the party of three and two goblins](./docs/fight.png)
 
 | key | |
 |---|---|
@@ -162,6 +181,9 @@ you see the room you stand in, the squares round you and straight along the
 corridors; the rest is dark until you have been near it, and stays on the map
 once you have, for every level, until you leave the dungeon. A monster you
 cannot see is not shown.
+
+![A dungeon's first level: two rooms seen, a chest, and the rest
+dark](./docs/dungeon.png)
 
 You see what is in your line of sight: mountains and forest hide what
 lies beyond them (in a forest, only the trees about you), and what you have
