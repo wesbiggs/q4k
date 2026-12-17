@@ -89,9 +89,11 @@ in that tag's history.
 `.map` after any change; `docs/memmap.html` shows what is free per region
 (`make` redraws it when an address moves). Regions that are full or nearly:
 the world's overlay, OW-CPU's MAIN, HIGH, OWLO, TAIL, the roam halves, the
-loading icon, FIGHTBOT, owtalk's MAIN and BSS. Room is usually found by
-moving code to assembly, to `ow-data` (COMMON), to TAIL, or under the
-KERNAL.
+loading icon, FIGHTBOT, owtalk's MAIN and BSS, and the fight module, code
+and BSS together, which must end within owtown's talk buffer or the pay
+lands on owtown's game (`mkmemmap.py --fit`, run by the disk's rule, says
+by how much). Room is usually found by moving code to assembly, to
+`ow-data` (COMMON), to TAIL, or under the KERNAL.
 
 - **`$CF00-$CFFF` is the probe page** (`include/q4k/probe.h`) in every cfg.
   Above what the probe uses, `$CF14` on is the loading icon's in the engines

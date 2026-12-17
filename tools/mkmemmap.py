@@ -3,6 +3,7 @@
 """The open world's memory map, as a page: docs/memmap.html.
 
     tools/mkmemmap.py [OUT]
+    tools/mkmemmap.py --fit     only fit(): the fight modules beside owtown
 
 Where every byte of the C64 goes in each mode of the open world (the
 splash, the bootstrap building the lands, owparty, the engine in each of
@@ -478,6 +479,24 @@ def blocks():
     return modes, reu_note
 
 
+def fit():
+    """A fight module (fight, and seafight at sea) loads over owtown, which
+    keeps the game in its BSS meanwhile and puts the pay into it after:
+    the module may run over owtown's talk buffer, first in that BSS (no inn
+    follows a fight), and no further. Past it, the pay lands on whatever
+    the module left there, silently. The disk's rule runs this on every
+    build; check() sees the fight's own overlap only when the page is
+    redrawn."""
+    top = seg(read_map("owtown"), "TALKBSS")[1]
+    for name in ("fight", "seafight"):
+        segs = read_map(name)
+        end = max(e for s, e in segs.values() if s >= 0x5400)
+        if end > top:
+            die("%s reaches $%04X, past owtown's talk buffer ($%04X): %d "
+                "bytes over owtown's game (cfg/c64-owtown.cfg)"
+                % (name, end, top, end - top))
+
+
 def check(mode):
     """No two blocks of a mode may overlap: if they do, the build moved
     something this file places by hand."""
@@ -489,7 +508,11 @@ def check(mode):
 
 
 def main():
+    if sys.argv[1:] == ["--fit"]:
+        fit()
+        return
     out = sys.argv[1] if len(sys.argv) > 1 else OUT
+    fit()
     modes, notes = blocks()
     data = {"modes": modes, "notes": notes}
     page = open(TEMPLATE).read()

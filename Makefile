@@ -428,10 +428,13 @@ $(DIST)/ow-save.prg: tools/mkowsave.py tools/isleref.py tools/mktowns.py
 # any other); the screens of text and the conversations (owtown, owtalk) and
 # the talk's files (tools/mktalk.py); and the fights (src/lib/ow_fight.c):
 # the module and its fields and sprites, as the arena's disk has them.
+# First, the fight modules must stop short of owtown's game (mkmemmap.py's
+# fit()): a module that reaches it loses the pay without a word.
 $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
 	    $(DIST)/owparty.prg $(DIST)/owseed.prg $(DIST)/owintro.prg \
 	    $(BUILD)/music/.stamp $(BUILD)/talk/.stamp $(DIST)/fight.prg $(DIST)/seafight.prg \
-	    $(BUILD)/fight/disk/.stamp $(OWSETS)
+	    $(BUILD)/fight/disk/.stamp $(OWSETS) tools/mkmemmap.py
+	tools/mkmemmap.py --fit
 	$(C1541) -format "openworld,01" d81 $@ >/dev/null
 	$(C1541) -attach $@ -write $(DIST)/openworld.prg openworld \
 	    -write $(DIST)/splash-p.prg splash-p -write $(DIST)/splash-n.prg splash-n \
