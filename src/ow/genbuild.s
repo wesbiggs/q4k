@@ -12,7 +12,7 @@
 ; into the world's code by name (tools/owslots.py).
 
         .export _w_gen
-        .import _isle_begin, _isle_work, _local
+        .import _isle_begin, _isle_work, _local, elev_local
         .import vault_enter, vault_leave, sm_guard
         .import gen_d, gen_leave, _gen_state
         .importzp ptr1, ptr2
@@ -33,6 +33,7 @@ _w_gen: lda     gen_d
         jsr     _isle_begin
 :       jsr     _isle_work
         bne     :-
+        jsr     elev_local      ; its land's levels (src/lib/elev.s)
         lda     #3              ; the slot is neither land from here on
         sta     _gen_state
         lda     #<_local

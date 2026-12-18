@@ -176,11 +176,12 @@ _wf_row:
         sta     _wf_gy
         jsr     hit             ; (A: its tile)
 @what:  ldx     #1
-        cmp     #T_MOUNTAIN
+        and     #$1F            ; (a level's too: src/lib/elev.s; no other
+        cmp     #T_MOUNTAIN & $1F ; overworld square's is 1, 2 or 6)
         beq     :+
-        cmp     #T_FOREST
+        cmp     #T_FOREST & $1F
         beq     :+
-        cmp     #T_SWAMP
+        cmp     #T_SWAMP & $1F
         beq     :+
         inx
 :       txa

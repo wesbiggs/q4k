@@ -70,6 +70,9 @@ static unsigned char map_drop(void)
         y = (unsigned char)(rand() % h);
         t = vault_peek((l == ISLE_HOME ? HOME_AT : KEPT_AT)
                        + ((unsigned int)y << 6) + x);
+        if (t >= 0xA0) {        /* a level's (src/lib/elev.s): the tile */
+            t = (t & 0x1F) | 0x60;
+        }
         if ((t == T_GRASS || t == T_FOREST || t == T_SHORE || t == T_SWAMP)
             && (x != here_x || y != here_y)) {
             G->tmap[i] = OWG_TMAP(l, x, y);

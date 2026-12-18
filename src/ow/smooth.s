@@ -87,7 +87,7 @@
         .export _sm_npc_ox, _sm_npc_oy, _sm_npc_ptr, _sm_npc_col, _sm_sproff
         .export _sm_vx, _sm_vxh, _sm_vy, _sm_mxdrops   ; (for tests)
         .export _sm_mxwant, _sm_mxdirty
-        .importzp ptr1, ptr2, ptr3, ptr4, sp
+        .importzp ptr1, ptr2, ptr3, ptr4, sp, sreg, tmp1, tmp2, tmp3, tmp4
         .export _sm_stack
         .export sm_char_at, sm_cx, sm_cy, ow_chcol  ; (foes.s: the fog)
         .export sm_fromreu      ; (and 0: the next flip coloured from the
@@ -102,6 +102,14 @@ SKINS    = $7E80                ; the leader's skin, two frames (engine.c
 SKINBLOCK = (SKINS & $3FFF) / 64 ; copies them from ow_skins): sprite 7
 WORLD    = $B000                ; 64x64, page aligned
 SHORE    = $A000                ; the same, for water: land round it (below)
+; sm_shores_rect's rises, in cc65's scratch (the caller is C): a code at
+; or past thr is lower; the square's column and those either side; and the
+; rise's mask as it is made
+thr      = sreg
+ycol     = tmp2
+yl       = tmp3
+yr       = tmp4
+rmask    = tmp1
 D018_A   = ((SCRA & $3FFF) / $400) * 16 + ((CHARS & $3FFF) / $800) * 2
 D018_B   = ((SCRB & $3FFF) / $400) * 16 + ((CHARS & $3FFF) / $800) * 2
 IRQLINE  = 252
@@ -362,6 +370,19 @@ sm_char_at:
         sta     ptr2
         lda     (ptr2),y        ; which edge, 1-4, from ow_qvar[q][mask]
         beq     @plain
+        tax
+        tya                     ; a rise's (all four diagonals set, and
+        and     #$AA            ; more: sm_shores_rect)? The set's last
+        cmp     #$AA            ; metatile's edges, but plain where only
+        bne     @edge           ; the diagonal is lower
+        cpy     #$AA
+        beq     @edge
+        cpx     #4
+        beq     @plain
+        ldy     ts_nmt
+        dey
+        sty     mtv
+@edge:  txa
         sec
         sbc     #1
         sta     vtmp
@@ -521,6 +542,15 @@ _sm_shores_rect:
         clc
         adc     #1
         jsr     loadrow
+        ldy     sy              ; the row above's, for the rises (on the
+        dey                     ; torus, which wraps; ptr3 is the row
+        tya                     ; below's, from loadrow)
+        and     #63
+        tay
+        lda     rowlo,y
+        sta     ptr4
+        lda     rowhi,y
+        sta     ptr4+1
         ldy     sy              ; this row's: WORLD and SHORE + y * 64
         lda     rowlo,y
         sta     ptr1
@@ -533,7 +563,59 @@ _sm_shores_rect:
 
         ldy     _sm_sh_x1
 @col:   lda     (ptr1),y        ; what makes an edge on this square
-        eor     #TBASE & $3F    ; (code - TBASE) & 63
+        cmp     #$E0            ; a rise? Not on the lowest level, ...
+        bcs     @code
+        tax
+        and     #$3E            ; ... only on grass and forest ($60, $61
+        cmp     #$20            ; and a level's, src/lib/elev.s) ...
+        bne     @nat
+        lda     _sm_torus       ; ... and only on the overworld
+        beq     @nat
+        txa                     ; Lower is a code at or past the next
+        and     #$C0            ; level's: $A0 for the highest, $E0 for
+        adc     #$5F            ; the middle (C is set: + $60)
+        sta     thr
+        sty     ycol
+        iny
+        tya
+        and     #63
+        sta     yr
+        dey
+        dey
+        tya
+        and     #63
+        sta     yl
+        ldy     ycol            ; the mask's bits as an edge's, north first
+        lda     (ptr4),y        ; and clockwise, but each diagonal set:
+        cmp     thr             ; a rise's corner never needs it (it is
+        ror     rmask           ; plain where only the diagonal is lower),
+        sec                     ; and so char_at tells a rise's from an
+        ror     rmask           ; edge's (whose are made never all set,
+        ldy     yr              ; below, but for one of only diagonals,
+        lda     (ptr1),y        ; which a rise's with none lower is, and
+        cmp     thr             ; which goes the edge's way)
+        ror     rmask
+        sec
+        ror     rmask
+        ldy     ycol
+        lda     (ptr3),y
+        cmp     thr
+        ror     rmask
+        sec
+        ror     rmask
+        ldy     yl
+        lda     (ptr1),y
+        cmp     thr
+        ror     rmask
+        sec
+        ror     rmask
+        ldy     ycol
+        lda     rmask
+        cmp     #$AA
+        beq     @nat
+        jmp     @store
+@nat:   lda     (ptr1),y
+@code:  eor     #TBASE & $3F    ; (code - TBASE) & 63
         and     #63
         tax
         lda     ow_bsel,x
@@ -604,6 +686,11 @@ _sm_shores_rect:
         ror     dmask
         lda     dmask
         eor     inv
+        sta     dmask           ; no diagonal where a side beside it is
+        and     #$55            ; set, which makes no difference to the
+        asl     a               ; edge (ow_qvar) but that no edge's has
+        eor     #$FF            ; all four, as a rise's has (above)
+        and     dmask
 @store: sta     (ptr2),y
         cpy     _sm_sh_x0
         beq     :+

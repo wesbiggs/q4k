@@ -329,13 +329,18 @@ void place_camera(void)
 }
 
 /* What is really at a square: in a place, local[], where it was built
-   (WORLD has its roofs drawn over it); on the overworld, the window. */
+   (WORLD has its roofs drawn over it); on the overworld, the window, with
+   the land's level taken off. */
 unsigned char tile_at(unsigned char x, unsigned char y)
 {
     if (area != AREA_HOME) {
         return local[LOCAL_AT(x - BIAS, y - BIAS)];
     }
-    return WORLD[((unsigned int)(y & 63) << 6) | (x & 63)];
+    x = WORLD[((unsigned int)(y & 63) << 6) | (x & 63)];
+    if (x >= 0xA0) {           /* a level's (src/lib/elev.s): the tile */
+        x = (x & 0x1F) | 0x60;
+    }
+    return x;
 }
 
 unsigned char passable(unsigned char x, unsigned char y)
@@ -1176,6 +1181,10 @@ static void start(void)
     }
     VIC.bordercolor = COLOR_BLACK;
     take_block();
+    if (OW_FLAT) {              /* home's levels, once, with the screen off */
+        elev_home();
+        OW_FLAT = 0;
+    }
     sm_init();
     st_names_init();            /* (stname.s: the names drawn) */
     sm_sprite(0);

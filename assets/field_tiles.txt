@@ -9,6 +9,10 @@
 
 include overworld.txt
 
+# A field is flat, and its forest has both variants of edges.
+rise
+single
+
 # No clouds on a field (uncode dark, at the end): their join's neighbour
 # flag bit is the tree's here.
 

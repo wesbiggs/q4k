@@ -95,6 +95,7 @@ def parse(path):
     own_codes, own_pass, uncoded = {}, set(), set()
     tiles, sprites = [], []
     offmap = fallback = None
+    rise, single = None, set()
     i = 0
     while i < len(lines):
         f = lines[i].split("#")[0].split()
@@ -200,6 +201,30 @@ def parse(path):
             for n in f[1:]:
                 drawn[n] = [[h[:4] for h in half],
                             [h[4:6] + h[2:4] for h in half], ecol]
+        elif f[0] == "single":
+            # single <terrain>...: their drawn edges in the first variant
+            # only, for both of their tiles (the characters are wanted for
+            # something else); `single` alone, none.
+            single = set(f[1:])
+        elif f[0] == "rise":
+            # rise <colour>: the face of a step down to lower land (the
+            # overworld's levels, src/lib/elev.s), drawn on the higher
+            # square's side toward it: eight rows of four quarters' worth,
+            # south, east, north and west, each as it is in the quarters on
+            # that side; a corner is two of them laid over each other (c
+            # over a over b over the background). `rise` alone, none.
+            if len(f) == 1:
+                rise = None
+                continue
+            rows = [r.split() for r in lines[i:i + 8]]
+            i += 8
+            for n, r in enumerate(rows):
+                if len(r) != 4 or any(len(q) != 4 or set(q) - set(".abc")
+                                      for q in r):
+                    fail(lineno + 1 + n, "want four of 4 of '.abc', got %r"
+                         % " ".join(r))
+            rise = (colour(f[1], lineno, ram=True),
+                    [[r[k] for r in rows] for k in range(4)])
         elif f[0] == "open":
             opens = f[1:]
         elif f[0] == "also":
@@ -335,7 +360,7 @@ def parse(path):
             (fringes, opens, drawn, also, joins, shades, drops, receives),
             offmap,
             fallback,
-            own_codes, own_pass, uncoded)
+            own_codes, own_pass, uncoded, rise, single)
 
 
 def shadow_pixel(words, lineno):
@@ -501,7 +526,7 @@ def build(setname):
     worth printing about it."""
     path = os.path.join(ROOT, "assets", SET_FILE[setname])
     (palette, sprcols, tiles, sprites, shore, fringe, offmap,
-     fallback, own_codes, own_pass, uncoded) = parse(path)
+     fallback, own_codes, own_pass, uncoded, rise, single) = parse(path)
     codes = tile_codes()
     for n in uncoded:
         codes.pop(n, None)
@@ -581,7 +606,8 @@ def build(setname):
                 elif shore and name == "grass":
                     c = beach[q][4] if v == 2 else quad[q]
                 elif name in drawn:
-                    nth = min(by_name[name].index(m), 1)
+                    nth = 0 if name in single else \
+                        min(by_name[name].index(m), 1)
                     # Mirrored for a right-hand quarter only where the open
                     # side is a side: above or below is the same from both,
                     # and a mirrored tree has its shadow on the wrong side.
@@ -616,6 +642,31 @@ def build(setname):
                 else:
                     c = quad[q]
                 blend.append(c)
+
+    # The rises, last: a metatile of no tile code of its own, whose edges
+    # stand in for grass's and the forest's where the land beside is lower
+    # (sm_shores marks the square, char_at looks the edge up here). Its own
+    # characters are grass's, never drawn. Each quarter's beside, above (or
+    # below) and both; the fourth, the diagonal, is the square's own.
+    if rise:
+        rcol, (south, east, north, west) = rise
+        def over(top, under):
+            rank = ".bac"
+            return ["".join(max(t, u, key=rank.index) for t, u in zip(a, b))
+                    for a, b in zip(top, under)]
+        sides = [(west, north), (east, north), (west, south), (east, south)]
+        g = by_name["grass"][0]
+        by_name["rise"] = [len(metatiles)]
+        metatiles.append(list(metatiles[g]))
+        mt_name.append("rise")
+        mt_art.append(mt_art[g])
+        mt_cols.append(mt_cols[g])
+        for q, (h, v) in enumerate(sides):
+            for art_q in (h, v, over(h, v), None):
+                # Grounded as one quarter, the same pieces in two are one
+                # character.
+                blend.append(char(art_glyph(art_q, 0), rcol) if art_q
+                             else metatiles[g][q])
 
     # What each tile code is to its neighbours, for sm_shores: bit 0 land
     # (not water, a pier or a bridge), bit 1 open ground, and a bit more for

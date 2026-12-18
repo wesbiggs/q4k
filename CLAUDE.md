@@ -159,7 +159,7 @@ by how much). Room is usually found by moving code to assembly, to
   the window in the font goes through `sm_say()`, which puts the letters
   back first; nothing may write letters there another way.
 - **No tile set may have more than 160 characters** (`$A0-$FF` are the text
-  window's font; `mkoverworld.py` checks). The overworld set is at 157.
+  window's font; `mkoverworld.py` checks). The overworld set is at 160.
   `$97` is the `exit` tile: no set may take it.
 - **Music lives in `$E7C0-$E9FF`** (header + 512 bytes); `mksid.py disk`
   refuses a tune that goes outside it, uses voice 3 (the effects'), or
@@ -199,7 +199,9 @@ wrong branch pair; `if (c ? f(x) : g(x))` branched on the flags the call
 left, not its value. Spell such tests as nested `if`s, put call results in
 variables, and read the generated `.s` when a condition misbehaves. An
 assembly function returning a char should load A last (`ldx #0`, then
-`lda`): cc65 may test the flags it leaves.
+`lda`): cc65 may test the flags it leaves. Indexing an array by a char
+expression (`a[c >> 2]`) can take the index's high byte from whatever X held
+(src/lib/ow_isles.c): put the index in a variable first.
 
 **cc65 re-encodes character literals to PETSCII.** `'a'` is `$41`, `'A'`
 `$C1`, `'\r'` `$0A`. Right for `conio`, wrong for the screen, the disk's
