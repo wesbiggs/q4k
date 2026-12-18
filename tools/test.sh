@@ -356,6 +356,26 @@ u_ow_fight() {
     fi
 }
 
+# A fight lost: openworld-fight's goblin, with Alaric at 1 health and
+# 101 marks, standing firm until it strikes him down (q4k.c's died(), in
+# ow_fight.c): half the purse (50), mended (22 of 22), and a SPACE later
+# awake in Millford (the game block's area 1, place 0).
+u_ow_fall() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke enc_always=1 \
+        --poke party+2=1 --poke party+90=101 \
+        --keys "ddjjjjjjjjjjjjjjjjjjjj$(printf ' %.0s' $(seq 30))" \
+        --settle 30 --until-peek party+103=1 --until-peek party+90:2=50 \
+        --peek party+2 --peek party+3 --peek party+90:2 --peek party+103 \
+        --peek party+105 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "22 22 50 1 0 " ]; then
+        result PASS openworld-fall
+    else
+        result FAIL openworld-fall "health, of, gold, area, place: ${got:-?}; not 22 22 50 1 0"
+    fi
+}
+
 # A fight set aside: openworld-fight's goblin, with ? (the help screen,
 # owtown again) and I (the party screen, owparty) pressed in it, once on
 # the first turn and once more after four turns standing firm, a step
@@ -583,6 +603,25 @@ u_ow_late() {
     fi
 }
 
+# Hunger (engine.c's hunger()): out of food, a meal due at the first step,
+# Alaric at 2 health, and openworld-late's walk of 44 steps, in which three
+# meals are missed (steps 1, 21 and 41): the first costs him a point, the
+# others nothing, since hunger never takes the last (1 0 3: health, food,
+# and the steps toward the next meal).
+u_ow_starve() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke still=1 \
+        --poke party+201=0 --poke party+202=19 --poke party+2=2 \
+        --keys $LATE_WALK --settle 40 --until-peek steps:2=44 \
+        --peek party+2 --peek party+201 --peek party+202 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "1 0 3 " ]; then
+        result PASS openworld-starve
+    else
+        result FAIL openworld-starve "health, food, meal: ${got:-?}; not 1 0 3"
+    fi
+}
+
 # Into the Hollow Crown from the quick start, for the dungeon's units.
 ow_enter=dddssssssssssssssssdsssssaasaaaaaa+a
 
@@ -773,7 +812,7 @@ run_unit() {
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
-        openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
+        openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -788,6 +827,8 @@ run_unit() {
                 openworld-dig) u_ow_dig ;;
                 openworld-dig-full) u_ow_dig_full ;;
                 openworld-late) u_ow_late ;;
+                openworld-fall) u_ow_fall ;;
+                openworld-starve) u_ow_starve ;;
                 openworld-foes) u_ow_foes ;;
                 openworld-keeper) u_ow_keeper ;;
                 openworld-keeper-talk) u_ow_keeper_talk ;;
@@ -813,10 +854,10 @@ run_unit() {
 # Every unit, the slowest first (from CI's timings), so that what starts
 # last is short and the run does not wait on one long case at the end.
 all_units() {
-    echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight \
+    echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv
 }
 
