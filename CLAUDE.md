@@ -175,7 +175,8 @@ by how much). Room is usually found by moving code to assembly, to
 - NTSC with the CPU engine is the tight case. Measure with `--peek late`
   (missed frames) over a golden's walk (`openworld-sail` for the overworld),
   on PAL and `--vice=-ntsc`, with and without `--vice=-reu`, before and
-  after any change to the engine's per-frame work.
+  after any change to the engine's per-frame work. `tools/test.sh
+  openworld-late` does all four over that walk against a ceiling each.
 - `sm_ink` takes 0-7 only (8-15 is a multicolour character).
 - An NMI breaks the KERNAL's serial transfers: `disk_on()` sets `sm_sproff`
   so the corners' NMI is not started during a load or save.

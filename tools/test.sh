@@ -545,6 +545,44 @@ u_ow_dig_full() {
     fi
 }
 
+# The frame budget (CLAUDE.md, "Timing"): the frames the main loop missed
+# (engine.c's `late`) over openworld-sail's walk east along the coast and
+# out to sea, on PAL and NTSC, with each engine (OW-REU with an REU). Each
+# has a ceiling a little over what it measured when this was written (PAL
+# 19, NTSC 16; OW-REU 11 and 22): work added to the frame a step ends in
+# shows here before it shows anywhere else. With wf_sync left alone, as a
+# game has it, the count is the same run after run. Lower a ceiling when
+# the engine gets faster; raise one only having measured why.
+LATE_WALK=dddddddddddddddeddddddddxxxxxddddddddddxxxxx
+late_of() {
+    tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --poke still=1 --keys $LATE_WALK --stage 2 --settle 60 \
+        --timeout 300 --peek late --peek steps:2 "$@" 2>&1 >/dev/null \
+        | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' '
+}
+u_ow_late() {
+    d=$(mktemp -d)
+    late_of --lbl build/ow-cpu.lbl > "$d/cpu-pal" &
+    late_of --lbl build/ow-cpu.lbl --vice=-ntsc > "$d/cpu-ntsc" &
+    late_of --lbl build/ow-reu.lbl --vice=-reu > "$d/reu-pal" &
+    late_of --lbl build/ow-reu.lbl --vice=-reu --vice=-ntsc > "$d/reu-ntsc" &
+    wait
+    bad=
+    for c in cpu-pal:22 cpu-ntsc:19 reu-pal:14 reu-ntsc:25; do
+        set -- $(cat "$d/${c%%:*}")
+        # (late, then steps: all 44 taken, or the walk went wrong)
+        if [ "${2:-0}" != 44 ] || [ "${1:-999}" -gt "${c#*:}" ]; then
+            bad="$bad ${c%%:*}: ${1:-?} late in ${2:-?} steps (at most ${c#*:} in 44);"
+        fi
+    done
+    rm -rf "$d"
+    if [ -z "$bad" ]; then
+        result PASS openworld-late
+    else
+        result FAIL openworld-late "$bad"
+    fi
+}
+
 # Into the Hollow Crown from the quick start, for the dungeon's units.
 ow_enter=dddssssssssssssssssdsssssaasaaaaaa+a
 
@@ -735,7 +773,7 @@ run_unit() {
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
-        openworld-spoils|openworld-dig|openworld-dig-full|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
+        openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -749,6 +787,7 @@ run_unit() {
                 openworld-spoils) u_ow_spoils ;;
                 openworld-dig) u_ow_dig ;;
                 openworld-dig-full) u_ow_dig_full ;;
+                openworld-late) u_ow_late ;;
                 openworld-foes) u_ow_foes ;;
                 openworld-keeper) u_ow_keeper ;;
                 openworld-keeper-talk) u_ow_keeper_talk ;;
@@ -774,7 +813,7 @@ run_unit() {
 # Every unit, the slowest first (from CI's timings), so that what starts
 # last is short and the run does not wait on one long case at the end.
 all_units() {
-    echo openworld-save openworld-save-full checkisle openworld-foes openworld-aside openworld-fight \
+    echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
     echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
