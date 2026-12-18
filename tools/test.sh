@@ -215,6 +215,33 @@ u_ow_save() {
     rm -f "$saves" "$base"
 }
 
+# F1 on a full disk (a copy, filled up with c1541): the save fails, says
+# so, and leaves the disk's own save (the castle's gate, at wx 186) for F3
+# to find, since the new one is written to OW-TEMP before it takes
+# OW-SAVE's place (src/lib/ow_save.s). Scratching OW-SAVE first, as F1 once
+# did, lost it.
+u_ow_save_full() {
+    base=$(mktemp "${TMPDIR:-/tmp}/q4kow.XXXXXX")
+    full=$base.d81
+    cp dist/openworld.d81 "$full"
+    free=$(c1541 -attach "$full" -list 2>&1 | sed -n 's/^\([0-9]*\) blocks free.*/\1/p')
+    head -c $(( ${free:-0} * 254 )) /dev/zero > "$base.fill"
+    c1541 -attach "$full" -write "$base.fill" filler >/dev/null 2>&1
+    said=$(tools/screendump.py dist/openworld.prg --disk "$full" \
+        --splash quick --lbl build/ow-cpu.lbl --keys 'dddd\x85y' \
+        --settle 30 --until 'The save failed.' 2>/dev/null | grep -c 'The save failed.')
+    wxof() { sed -n 's/.*wx+0 @ .* = \([0-9]*\) .*/\1/p'; }
+    restored=$(tools/screendump.py dist/openworld.prg --disk "$full" \
+        --splash quick --lbl build/ow-cpu.lbl --keys '\x86y' \
+        --settle 40 --until-peek wx:2=186 --peek wx:2 2>&1 >/dev/null | wxof)
+    if [ "${said:-0}" -ge 1 ] && [ "$restored" = 186 ]; then
+        result PASS openworld-save-full
+    else
+        result FAIL openworld-save-full "failure said: ${said:-0}; restored at ${restored:-?}, not 186"
+    fi
+    rm -f "$full" "$base" "$base.fill"
+}
+
 # The princess's portrait (src/ow/talkpic.c): from the castle's gate to
 # the tower, a step into her, padding while owtalk loads (it empties the
 # buffer as it starts), and 2 asks about her father. The screen is a
@@ -707,12 +734,13 @@ run_unit() {
         saveconv) u_saveconv ;;
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
-        openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
+        openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-dig-full|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
                 openworld-save) u_ow_save ;;
+                openworld-save-full) u_ow_save_full ;;
                 openworld-quaff) u_ow_quaff ;;
                 openworld-recolour) u_ow_recolour ;;
                 openworld-colour) u_ow_colour ;;
@@ -746,7 +774,7 @@ run_unit() {
 # Every unit, the slowest first (from CI's timings), so that what starts
 # last is short and the run does not wait on one long case at the end.
 all_units() {
-    echo openworld-save checkisle openworld-foes openworld-aside openworld-fight \
+    echo openworld-save openworld-save-full checkisle openworld-foes openworld-aside openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
     echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \

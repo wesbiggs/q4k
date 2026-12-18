@@ -116,6 +116,10 @@ classic game's.
   party a hit point (never the last one). An inn sells rations at 5 marks
   each. A saved game from before food will not load as it is:
   `tools/owsaveconv.py` brings it up to date, with 20 rations.
+- A save that fails (`F1` on a full disk, or a drive that says no) keeps
+  the last one: the game is written to `OW-TEMP` and takes `OW-SAVE`'s
+  place only once the drive says it is written. The same for the save a
+  new party makes.
 - The party's gold stops at 65535 and its draughts at 99: winnings, a
   dug-up hoard or a chest past either no longer wrap round to almost
   nothing, and the apothecary says the packs are full at 99. (The king's
