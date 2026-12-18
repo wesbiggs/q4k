@@ -163,7 +163,7 @@ def build_world(seed):
         for gx in range(GW):
             k = GRID[gy][gx]
             if k == 5:
-                _, tiles = rr.build(seed)
+                tiles = [rr.plain(t) for t in rr.build(seed)[1]]
                 h, top = ir.HOME_H, 0
             elif k:
                 d = k - 1

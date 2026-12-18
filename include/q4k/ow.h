@@ -168,12 +168,6 @@ void ow_disk_on(void);
    OW_NO_REU, OW_REU_OK, OW_REU_BLIND. */
 unsigned char ow_reu_detect(void);
 
-/* The bootstrap's: roads on home, just built in the vault, joining Millford
-   (isle_fx[0]), the castle, home's town and the four ports, through
-   isle_fx/fy and isle_port_x/y as the build left them (src/lib/ow_roads.s,
-   which uses $4000-$6FFF). */
-void ow_roads(void);
-
 /* --- The splash screen (src/lib/ow_splash.s) --------------------------- */
 
 #define OW_PAL  0
@@ -221,12 +215,6 @@ void ow_roads(void);
 #define OW_ASIDE_AT   0xF2E8    /* to $F3FF: 280 bytes */
 #define OW_ASIDE_SIZE 280
 void __fastcall__ aside_get(void *dst, const void *src, unsigned char n);
-
-/* Home has its land's levels still to come (src/lib/elev.s): set by the
-   bootstrap once it has built home, and cleared by the engine when it has
-   worked them out, the first time it starts. Past OW_ASIDE. */
-#define OW_FLAT       (*(unsigned char *)0x02F4)
-void elev_home(void);
 
 /* The program ow_back() is to load instead of the engine, or 0: owtown
    for a fight's spoils (OWB_SPOILS) or for a fight set aside (OW_ASIDE),

@@ -87,9 +87,8 @@ def level(t):
 
 
 def main():
-    import roadref as rr
-    _, tiles = rr.build(int(sys.argv[1], 0))
-    tiles = levels(list(tiles), 64)
+    import isleref as ir
+    tiles = levels(list(ir.build(int(sys.argv[1], 0), ir.HOME).tiles), 64)
     for y in range(64):
         line = ""
         for t in tiles[y * W:y * W + W]:

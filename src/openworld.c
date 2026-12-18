@@ -8,7 +8,9 @@
  * the disk has one); looks for an REU; loads what the two
  * engines share (OW-DATA) and the music (a SID file, to under the KERNAL);
  * builds Keldmarch with the game's generator into the RAM under the I/O
- * area and lays its roads (src/lib/ow_roads.s), and each of the four continents to see where its places are (an
+ * area, works out its levels and lays its roads, which keep to them
+ * (ow-roads: src/roads/roads.s), and each of the four continents to see
+ * where its places are (an
  * engine builds the one it needs again: there is room to keep one, beside
  * the music); moors a ship beside
  * each port and landing; leaves all of that in the hand-off block
@@ -98,6 +100,16 @@ static void need(const char *name, void *at)
    came, those too, ISL_STATE, which is right after the bits). Nonzero if
    there was a save. */
 #define SAVE_AT ((unsigned char *)0x7000)
+
+/* ow-roads (src/roads/roads.s): home's levels and then its roads, which
+   keep to them. Loaded where the splash's picture was once home is built,
+   and called with home's places in its block, past the JMP it starts
+   with: no room for it here. */
+#define ROADS_AT 0x6000
+#define ROADS_FX ((unsigned char *)ROADS_AT + 3)        /* 5 places */
+#define ROADS_FY (ROADS_FX + 5)
+#define ROADS_PX (ROADS_FY + 5)                         /* 4 ports */
+#define ROADS_PY (ROADS_PX + 4)
 static unsigned int wf_back;
 typedef char st_isl_after[2 * (ISL_STATE == OWG_WFOG + OWG_WFOG_SIZE) - 1];
 typedef char st_isl_below[2 * (ISL_STATE + ISL_CELLS <= OWG_FOG) - 1];
@@ -279,9 +291,14 @@ int main(void)
         OW->ipy[d][1] = isle_fy[1];
         OW->ibiome[d] = isle_biome;
     }
-    isle_build(ISLE_HOME);      /* and home, in place, with its roads */
-    ow_roads();
-    OW_FLAT = 1;                /* its levels: the engine's, as it starts */
+    isle_build(ISLE_HOME);      /* and home, in place, with its levels
+                                   and its roads */
+    need("ow-roads", 0);
+    memcpy(ROADS_FX, isle_fx, 5);
+    memcpy(ROADS_FY, isle_fy, 5);
+    memcpy(ROADS_PX, isle_port_x, 4);
+    memcpy(ROADS_PY, isle_port_y, 4);
+    ((void (*)(void))ROADS_AT)();
     /* The open sea's small islands, under the KERNAL (q4k/isles.h), where
        ow-isl, which the engine draws them with, was loaded beside them. */
     isles_make();

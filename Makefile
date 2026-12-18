@@ -283,7 +283,8 @@ $(DIST)/%.prg: $(BUILD)/%.o $(LIB) $(wildcard cfg/*.cfg)
 OWENG := $(DIST)/ow-cpu.prg $(DIST)/ow-reu.prg
 OWOVL := $(foreach e,cpu reu,$(foreach o,world town dungeon hi tl rl rh,$(DIST)/ow-$(e).$(o)))
 OWFILES := $(DIST)/ow-data.prg $(DIST)/splash-p.prg $(DIST)/splash-n.prg \
-           $(DIST)/ow-save.prg $(DIST)/ow-isl.prg $(DIST)/ow-icon.prg
+           $(DIST)/ow-save.prg $(DIST)/ow-isl.prg $(DIST)/ow-icon.prg \
+           $(DIST)/ow-roads.prg
 
 # The loader's icon's pictures, the disk and the die (src/lib/ow_disk.s),
 # which the bootstrap loads under the KERNAL once.
@@ -296,6 +297,12 @@ $(DIST)/ow-icon.prg: assets/icons.txt tools/mkicons.py
 $(DIST)/ow-isl.prg: src/isl/isl_draw.s cfg/isl.cfg
 	@mkdir -p $(DIST) $(BUILD)/isl
 	$(CL65) -t none -C cfg/isl.cfg -m $(BUILD)/isl/isl.map -o $@ $<
+
+# Home's levels and roads (src/roads/roads.s): a file of its own, which the
+# bootstrap loads where its splash picture was and calls once home is built.
+$(DIST)/ow-roads.prg: src/roads/roads.s cfg/roads.cfg $(BUILD)/q4k.lib
+	@mkdir -p $(DIST) $(BUILD)/roads
+	$(CL65) $(ASFLAGS) -C cfg/roads.cfg -m $(BUILD)/roads/roads.map -o $@ $< $(BUILD)/q4k.lib
 
 # Each engine is a core (engine.c, smooth.s) and three overlays that take
 # turns in one slot (src/ow/engine.h): the world's (world.c, OVWCODE), the
@@ -441,7 +448,7 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 	$(C1541) -attach $@ -write $(DIST)/openworld.prg openworld \
 	    -write $(DIST)/splash-p.prg splash-p -write $(DIST)/splash-n.prg splash-n \
 	    -write $(DIST)/ow-save.prg ow-save -write $(DIST)/ow-data.prg ow-data \
-	    -write $(DIST)/ow-isl.prg ow-isles -write $(DIST)/ow-icon.prg ow-icon \
+	    -write $(DIST)/ow-isl.prg ow-isles -write $(DIST)/ow-roads.prg ow-roads -write $(DIST)/ow-icon.prg ow-icon \
 	    -write $(DIST)/ow-cpu.prg ow-cpu -write $(DIST)/ow-reu.prg ow-reu \
 	    $(foreach f,$(OWOVL),-write $(f) $(notdir $(f))) \
 	    -write $(DIST)/owtown.prg owtown -write $(DIST)/owtalk.prg owtalk \
@@ -472,6 +479,7 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 # TALK_FOES in q4k/dialog.h), each loaded once a game at most, which keeps
 # every other file in a 256K REU.
 OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
+    $(DIST)/ow-roads.prg=ow-roads \
     $(DIST)/ow-icon.prg=ow-icon \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
     $(foreach e,cpu reu,$(foreach o,hi tl world town dungeon,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
@@ -481,7 +489,7 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
     $(foreach t,12 13 14 15,--uncached $(t)) --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
-OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
+OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-roads.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
     $(DIST)/fight.prg $(DIST)/seafight.prg $(DIST)/owparty.prg $(OWSETS) $(BUILD)/music/.stamp \
     $(BUILD)/fight/disk/.stamp $(BUILD)/talk/.stamp tools/mkowcache.py include/q4k/owcache.inc
 

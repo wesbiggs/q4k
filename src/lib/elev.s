@@ -1,8 +1,8 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; Quest for the King -- the overworld land's three levels, worked out once a
-; land is built: home by the engine the first time it starts after the
-; bootstrap built it (OW_FLAT, q4k/ow.h; the bootstrap has no room for this),
-; a continent by the engine's build thread before it goes under the KERNAL
+; land is built: home by the bootstrap, before its roads, which keep to the
+; levels (ow-roads, src/roads/roads.s, which has a copy of this), a
+; continent by the engine's build thread before it goes under the KERNAL
 ; (src/ow/genbuild.s). tools/elevref.py is the same in Python, step for
 ; step, and says how the levels are chosen; tools/roadref.py --machine holds
 ; home up against it.
@@ -27,8 +27,8 @@
 
         .include "zeropage.inc"
 
-        .export elev_level, elev_local, _elev_home
-        .import _local, vault_enter, vault_leave
+        .export elev_level, elev_local
+        .import _local
 
 W       = 64
 NW      = 0                     ; (P),y offsets from the square's north west
@@ -59,15 +59,6 @@ page:   .res 1                  ; its first page
 peel:   .res 1                  ; which ring
 
         .segment "CODE"
-
-; Home, in the vault under the I/O area (64 rows at $D000): all RAM and the
-; interrupts off while it works, a second or two. void elev_home(void).
-_elev_home:
-        jsr     vault_enter
-        lda     #64
-        ldx     #$D0
-        jsr     elev_level
-        jmp     vault_leave
 
 ; The continent in local[], 31 rows (the build thread's).
 elev_local:

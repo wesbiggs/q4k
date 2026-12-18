@@ -33,6 +33,11 @@ classic game's.
   throughout, and the land climbs away from them to the mountains, which
   stand highest, with foothills round them. Forest edges have one shape
   where they had two, to make room in the character set.
+- Keldmarch's roads follow the levels: a road keeps to one level where a
+  short way round lets it, and climbs or drops only where it must, rather
+  than running as straight as it can. Home's levels are worked out while
+  the world is built, with its roads, so there is no pause when the game
+  first starts on a new or loaded world.
 - The small islands of the open sea are where they were meant to be: a
   slip in the compiled code had put some in the open sea round the whole
   and left two cells without any.

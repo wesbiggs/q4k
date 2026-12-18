@@ -53,7 +53,7 @@ in that tag's history.
 | Land generator and its Python model | `src/lib/isle_gen.s`, `tools/isleref.py`, `tools/checkisle.py` |
 | Town generator and model | `src/lib/tgen.s`, `tools/townref.py` |
 | Open sea's islands | `include/q4k/isles.h`, `src/lib/ow_isles.c`, `src/isl/isl_draw.s` |
-| Roads and model | `src/lib/ow_roads.s`, `tools/roadref.py` |
+| Roads and model | `src/lib/ow_roads.s`, `src/roads/roads.s` (ow-roads module), `tools/roadref.py` |
 | Tile sets, edges, fonts | `assets/*tiles*.txt`, `tools/mkoverworld.py`, `tools/mkowfont.py`, `tools/mkowpfont.py` |
 | Music, the theme, SFX | `assets/music.txt`, `tools/mksid.py`, `tools/mkmusic.py`, `src/lib/ow_tune.s`, `ow_play.s`, `sfx.s` |
 | RAM under the ROMs (the vault) | `src/lib/vault.s`, `vault_bank.s` |
