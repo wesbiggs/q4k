@@ -172,14 +172,12 @@ fight:  lda     #0
         pha
         lda     #0
         sta     r_k,x
-        lda     _hx
-        sta     bx
         lda     _hy
         sta     by
-        lda     #1
-        sta     back
+        tay
         lda     _hx
-        ldy     _hy
+        sta     bx
+        inc     back            ; (0 since the engine came in: enter)
         jsr     tileat
         ldx     #3
 @g:     cmp     ground,x
@@ -989,7 +987,11 @@ tileat: and     #63
         ora     #>WORLD
         sta     @at+2
 @at:    lda     WORLD
-        rts
+        cmp     #$A0            ; a level's (src/lib/elev.s): the tile
+        bcc     :+
+        and     #$1F
+        ora     #$60
+:       rts
 
 ; Tile A's place in tiles[] in X, N clear; or N set if it is none of them.
 tidx:   ldx     #NTILES - 1

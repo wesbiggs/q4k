@@ -162,6 +162,7 @@ def machine(seed):
     """The C64's home against the model's, for seed 1 and then `seed`: 0 if
     they are the same, square for square."""
     import screendump as sd
+    import elevref
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     prg = os.path.join(root, "dist", "openworld.prg")
     port = sd.free_port()
@@ -185,6 +186,8 @@ def machine(seed):
                 mon.resume()
                 mon.type_keys("n")
             land, tiles = build(want)
+            # and its levels, which the engine works out as it starts
+            tiles = bytes(elevref.levels(list(tiles), H))
             deadline = time.time() + 120
             while True:
                 mon.resume()

@@ -567,6 +567,27 @@ edges forest
 # its edges alike: blue on the ground a pixel right and two rows below.
 dropshadow forest
 
+# The forest's second variant draws its edges as its first does: those
+# characters are the rises' (below).
+single forest
+
+# The land's levels (src/lib/elev.s): grass, forest, sand and swamp lie at
+# one of three heights, and where a square of grass or forest is higher
+# than the land beside it, a rise is drawn on its side toward the lower:
+# the lip of its top in light green, and below it a face checkered in its
+# own red. South, east, north and west, each as it is in a quarter on that
+# side (a corner is two laid over each other); thickest to the south and
+# east, the sides seen from the top left.
+rise red
+.... ..c. cccc ca..
+.... ...c aaaa ca..
+aaaa ..c. .... ca..
+c.c. ...c .... ca..
+.c.c ..c. .... ca..
+c.c. ...c .... ca..
+.c.c ..c. .... ca..
+cccc ...c .... ca..
+
 # The hero is the leader's class, from assets/monsters.txt (the fight's
 # figures, which the engine has first: tools/figures.py), in the leader's
 # own colour.

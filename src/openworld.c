@@ -281,6 +281,7 @@ int main(void)
     }
     isle_build(ISLE_HOME);      /* and home, in place, with its roads */
     ow_roads();
+    OW_FLAT = 1;                /* its levels: the engine's, as it starts */
     /* The open sea's small islands, under the KERNAL (q4k/isles.h), where
        ow-isl, which the engine draws them with, was loaded beside them. */
     isles_make();

@@ -222,6 +222,12 @@ void ow_roads(void);
 #define OW_ASIDE_SIZE 280
 void __fastcall__ aside_get(void *dst, const void *src, unsigned char n);
 
+/* Home has its land's levels still to come (src/lib/elev.s): set by the
+   bootstrap once it has built home, and cleared by the engine when it has
+   worked them out, the first time it starts. Past OW_ASIDE. */
+#define OW_FLAT       (*(unsigned char *)0x02F4)
+void elev_home(void);
+
 /* The program ow_back() is to load instead of the engine, or 0: owtown
    for a fight's spoils (OWB_SPOILS) or for a fight set aside (OW_ASIDE),
    or owparty for its party screen (src/lib/ow_next.c). */

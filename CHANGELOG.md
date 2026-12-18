@@ -27,6 +27,15 @@ classic game's.
   towns and the castle on the map are drawn in three dimensions, the party
   and the monsters are outlined on their shadow side, and the party casts a
   shadow on the map.
+- The land has three levels, stepped like terraces: a rise faces south and
+  east in a red and green checker, and north and west in a red and a light
+  green line. Lakes and swamps lie in the hollows, each at one level
+  throughout, and the land climbs away from them to the mountains, which
+  stand highest, with foothills round them. Forest edges have one shape
+  where they had two, to make room in the character set.
+- The small islands of the open sea are where they were meant to be: a
+  slip in the compiled code had put some in the open sea round the whole
+  and left two cells without any.
 - What the party has not seen of the land is cloud, and mountains, forest
   and swamp hide what lies beyond them (in a forest, only the trees round
   you are seen). What has been seen stays on the map, and a save keeps it.
