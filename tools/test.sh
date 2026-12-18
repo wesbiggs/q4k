@@ -16,6 +16,8 @@
 # slowest and of any failures comes last. --group runs one half (goldens or
 # cases: group_of() below), which is how CI splits the suite over two
 # machines; NAMEs run just those units; --list prints them.
+# A unit that cannot run for want of what make builds is a SKIP, and fails
+# the run like a FAIL.
 set -eu
 cd "$(dirname "$0")/.."
 self=tools/test.sh
@@ -65,10 +67,14 @@ compare() {
 
     # Capture the failure rather than letting `set -e` abort the whole run:
     # one case that will not boot should be one FAIL, not silence.
-    if ! actual=$("$@" 2>/dev/null); then
+    errs=$(mktemp)
+    if ! actual=$("$@" 2>"$errs"); then
         result FAIL "$name" "did not complete"
+        tail -n 5 "$errs"       # (why: the harness's last words)
+        rm -f "$errs"
         return
     fi
+    rm -f "$errs"
 
     if [ "$bless" = 1 ]; then
         printf '%s\n' "$actual" > "$golden"
@@ -95,6 +101,21 @@ u_golden() {
     fi
     [ -f "$1" ] || { result SKIP "$name" "no $1 -- run make"; return; }
     compare "$name" "$golden" tools/screendump.py "$@"
+}
+
+# Old saves brought up to this version (tools/owsaveconv.py), checked
+# against the disk's save taken back by hand (tools/checksaveconv.py):
+# every change to the game block adds a step there, and none is played.
+u_saveconv() {
+    [ -f dist/ow-save.prg ] || { result SKIP saveconv "no dist/ow-save.prg"; return; }
+    out=$(mktemp)
+    if tools/checksaveconv.py dist/ow-save.prg >"$out" 2>&1; then
+        result PASS saveconv
+    else
+        result FAIL saveconv
+        cat "$out"
+    fi
+    rm -f "$out"
 }
 
 # Cheap and worth doing first: a hand-edited town can wall a person or a
@@ -664,6 +685,7 @@ u_ow_isle() {
 run_unit() {
     case $1 in
         checkmap) u_checkmap ;;
+        saveconv) u_saveconv ;;
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
@@ -708,7 +730,7 @@ all_units() {
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
     echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
-        openworld-roads owarena-arrow-ul checkmap
+        openworld-roads owarena-arrow-ul checkmap saveconv
 }
 
 # Which half of the suite a unit is in, for CI's two machines: the open
@@ -765,7 +787,10 @@ echo "Slowest:"
 awk '/^(PASS|FAIL|SKIP|BLESS) / { t = $3; gsub(/[^0-9]/, "", t); print t, $2 }' \
     "$TEST_OUT.all" | sort -rn | head -8 | awk '{ printf "  %4ds  %s\n", $1, $2 }'
 failed=$(grep '^FAIL' "$TEST_OUT.all" | awk '{ print $2 }' | tr '\n' ' ' || true)
+# A SKIP is something the build did not make: a failure too, or a build
+# that stopped making a program would pass every test that needs it.
+skipped=$(grep '^SKIP' "$TEST_OUT.all" | awk '{ print $2 }' | tr '\n' ' ' || true)
 passed=$(grep -c '^PASS' "$TEST_OUT.all" || true)
 rm -f "$TEST_OUT.all"
-echo "test.sh: $passed passed, ${failed:+failed: }${failed:-none failed}, ${total}s"
-[ -z "$failed" ]
+echo "test.sh: $passed passed, ${failed:+failed: }${failed:-none failed}${skipped:+, skipped (a failure): $skipped}, ${total}s"
+[ -z "$failed" ] && [ -z "$skipped" ]

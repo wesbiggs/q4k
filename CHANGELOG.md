@@ -209,7 +209,10 @@ classic game's.
 - `make` builds the disk and `make run` plays it in VICE (`make run-reu`
   with a 512K REU, `make run-ntsc-reu` the same on an NTSC machine); `make
   playtown TOWN=id` starts a saved game inside one town, for trying it out,
-  and `tools/worldmap.py` draws a seed's whole world to scale. CI and `tools/cloud-setup.sh` take cc65 and VICE
+  and `tools/worldmap.py` draws a seed's whole world to scale. Under `make
+  -j` a generator that writes several sources runs once, not once for each
+  of them at the same time. A test that cannot run because the build did
+  not make what it needs fails the run instead of being skipped. CI and `tools/cloud-setup.sh` take cc65 and VICE
   from wesbiggs/c64-cloud-toolchain.
 
 ## 0.11.0 — 2026-11-06
