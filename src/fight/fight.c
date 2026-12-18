@@ -272,6 +272,10 @@ static unsigned char mire[MAX_PARTY];
 /* ... and what the monster's last step cost past 10 (foe_step()). */
 static unsigned char slow;
 static unsigned char act, ward, sleep;
+/* &party[act], set with it (turn_to()): a pointer is smaller to reach
+   through than party[act], which multiplies by an Actor's 21 bytes each
+   time. */
+static Actor *pa;
 /* Who of the party has got away by a side: off the field, their turns
    skipped, until the rest follow them out (or fall). */
 static unsigned char gone[MAX_PARTY], fled_n;
@@ -864,7 +868,7 @@ static unsigned char bot_alive(void)
 static void bot_cast(unsigned char s, unsigned char arg, unsigned char kind)
 {
     bot_push(K_CAST);
-    if (party[act].ready & (party[act].ready - 1)) {
+    if (pa->ready & (pa->ready - 1)) {
         bot_push(0x31 + s);     /* (one spell ready is cast unasked) */
     }
     if (kind == 1) {
@@ -919,7 +923,7 @@ static unsigned char bot_score(unsigned char x, unsigned char y)
 
 static void bot_plan(void)
 {
-    Actor *a = &party[act];
+    Actor *a = pa;
     unsigned char i, low = NONE, d, best, s, nx, ny, dist;
 
     for (i = 0; i < party_count; ++i) {
@@ -1916,7 +1920,7 @@ static unsigned char hurt_all;
 
 static unsigned char cast(unsigned char *spent)
 {
-    Actor *a = &party[act];
+    Actor *a = pa;
     unsigned char s, who, amount, one;
 #ifdef FIGHT_BOT
     unsigned char dir;
@@ -2049,6 +2053,7 @@ static unsigned char cast(unsigned char *spent)
 static void turn_to(unsigned char i)
 {
     act = i;
+    pa = &party[i];
     hx = mem_x[i];
     hy = mem_y[i];
 }
@@ -2355,8 +2360,8 @@ static unsigned char fight(void)
             }
             turn_to(i);
             guard[i] = 0;
-            if (party[i].mp < party[i].mp_max) {
-                ++party[i].mp;
+            if (pa->mp < pa->mp_max) {
+                ++pa->mp;
             }
             if (mire[i] >= 10) {
                 /* Slow ground: this turn goes on getting through it. */
@@ -2381,10 +2386,10 @@ again:
 
                 switch (key) {
                     case K_FIRE:
-                        if (party[act].cls == CL_WIZARD) {
+                        if (pa->cls == CL_WIZARD) {
                             goto cast_it;    /* a wizard's fire is a spell */
                         }
-                        if (!party[act].bow) {
+                        if (!pa->bow) {
                             say_who(act, " has no bow.");
                             say(msg);
                             continue;
@@ -2399,19 +2404,19 @@ again:
                             continue;                /* no turn spent */
                         }
                         --arrows;
-                        dmg = loose(dir, bow_range[party[act].bow],
+                        dmg = loose(dir, bow_range[pa->bow],
 #else
-                        if (choose(bow_range[party[act].bow],
+                        if (choose(bow_range[pa->bow],
                                    "You lower the bow.") == NONE) {
                             continue;                /* no turn spent */
                         }
                         --arrows;
                         dmg = loose(
 #endif
-                                    bow_atk[party[act].bow]
-                                    + (party[act].cls == CL_ARCHER
+                                    bow_atk[pa->bow]
+                                    + (pa->cls == CL_ARCHER
                                        ? ARCHER_EYE : 0), SHOT_ARROW,
-                                    party[act].bow == NUM_BOWS - 1
+                                    pa->bow == NUM_BOWS - 1
                                         ? "The bolt" : "The arrow");
                         dir = NONE;                  /* shooting is not walking */
                         break;
@@ -2485,7 +2490,7 @@ again:
                         sfx_play(SFX_MELEE);
                         lunge(act, 1, dir);
                         dmg = strike(foe_hp[target],
-                                     weapon_atk[party[act].weapon]);
+                                     weapon_atk[pa->weapon]);
                         foe_sprites(target);
                         flash(fv, fn, nx, ny);
                     } else if (nx >= FW || ny >= FH || wall_at(nx, ny)
