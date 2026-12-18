@@ -388,8 +388,9 @@ static const char *const dungeon_names[NUM_DUNGEONS + 2] = {
 };
 
 /* The castle's comes after the sea caves' indices (game.h). */
-typedef char castle_after_caves[DUN_CASTLE == NUM_DUNGEONS + ISL_CELLS
-                                ? 1 : -1];
+#if DUN_CASTLE != NUM_DUNGEONS + ISL_CELLS
+#error "DUN_CASTLE must follow the sea caves' dungeon indices"
+#endif
 
 /* Just loaded into the slot: the first level of dun_index, on its way up,
    or (resuming) level depth where the hero stood. The screen is off. */
