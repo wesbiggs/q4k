@@ -140,6 +140,7 @@ def stamp(out):
 
 def blocks():
     boot = read_map("openworld")
+    roads = read_map("roads/roads")
     party = read_map("owparty")
     cpu = read_map("ow-cpu")
     reu = read_map("ow-reu")
@@ -331,8 +332,14 @@ def blocks():
              textscr,
              B(span(boot, 0x0801, 0x3FFF), "boot", "boot",
                "Bootstrap: code, land generator"),
-             [0x4000, owdata[0] - 1, "v2stale", "stale",
-              "Splash file, no longer read"],
+             [0x4000, 0x4FFF, "roadgrid", "boot",
+              "Home's roads: the search's grid (ow_roads.s)"],
+             [0x5000, 0x5CFF, "roadq", "boot",
+              "Home's roads: the search's queues"],
+             B(span(roads, 0x6000, 0x6FFF), "roads", "boot",
+               "ow-roads: home's levels and roads, run here (roads.s)"),
+             [span(roads, 0x6000, 0x6FFF)[1] + 1, owdata[0] - 1, "v2stale",
+              "stale", "Splash file, no longer read"],
              od,
              B(seg(boot, "BSS"), "bootbss", "boot", "Bootstrap BSS"),
              B(seg(boot, "HIDATA"), "bootlocal", "boot",

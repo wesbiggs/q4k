@@ -1220,10 +1220,6 @@ static void start(void)
     }
     VIC.bordercolor = COLOR_BLACK;
     take_block();
-    if (OW_FLAT) {              /* home's levels, once, with the screen off */
-        elev_home();
-        OW_FLAT = 0;
-    }
     sm_init();
     st_names_init();            /* (stname.s: the names drawn) */
     sm_sprite(0);

@@ -1,34 +1,47 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; The open world's roads on home (Keldmarch): one network joining Millford,
-; the castle, home's own town and the four ports, laid by the bootstrap
-; (src/openworld.c) once home is built into the vault, and kept there with
-; the land. tools/roadref.py is the same algorithm in Python, step for step,
-; and says why it is this one; tools/checkisle.py compares the two.
+; the castle, home's own town and the four ports, laid once home is built
+; into the vault and given its levels (src/lib/elev.s), and kept there with
+; the land. It runs in ow-roads (src/roads/roads.s), which the bootstrap
+; (src/openworld.c) loads for it. tools/roadref.py is the same algorithm in
+; Python, step for step, and says why it is this one; tools/roadref.py
+; --machine holds the two up against each other.
 ;
-; Prim's algorithm on the grid. A breadth-first search from everything
-; joined so far (Millford at first, then every road and every place joined)
-; stops at the first place not yet joined that it meets, which is so the
-; nearest, and the way back from there to the network is laid as road;
-; again, until no place is left or none can be reached. A road goes only on
-; grass, forest, sand and swamp, never on a mountain or water nor through
-; another place, and four ways. A landing reached is road itself at the
-; end, so the road meets the ship. The way back keeps going the way it was
-; going while that is one nearer, so a road runs straight where it can.
+; Prim's algorithm on the grid. A search from everything joined so far
+; (Millford at first, then every road and every place joined) stops at the
+; first place not yet joined that it meets, which is so the nearest, and the
+; way back from there to the network is laid as road; again, until no place
+; is left or none can be reached. A road goes only on grass, forest, sand
+; and swamp, never on a mountain or water nor through another place, and
+; four ways. A landing reached is road itself at the end, so the road meets
+; the ship.
+;
+; The search is Dijkstra's, with a queue for each distance in reach (Dial's
+; algorithm): a step costs one on one level and C onto another, so a road
+; keeps to its level where going round costs it little, and climbs where it
+; must. A square is put on a queue again when a cheaper way to it is found;
+; the stale one is known, as it is taken off, by its number not being the
+; distance's. The way back keeps going the way it was going while that is
+; as much nearer as the step costs, so a road runs straight where it can.
 ;
 ; A road is one tile (assets/overworld.txt's `code road`, $96): what shape
 ; it is drawn in -- a straight, a turn, a crossroads, a fork -- is its edges,
-; from its neighbours, as any coast is.
+; from its neighbours, as any coast is. It keeps no level.
 ;
-; The grid is a byte a square: BLOCK for what no road crosses, ROAD, GOAL
-; for a place not joined yet, and in the low two bits the search's distance
-; mod 3, plus 1 (0: not seen). That is all the way back needs: a neighbour
-; one nearer has the number one less, round the cycle, since neighbours in
-; a breadth-first search differ by one at most.
+; The grid is a byte a square: BLOCK for what no road crosses, and GOAL on
+; it for a place not joined yet; else ROAD, the square's level (1-3) and the
+; search's distance mod M, plus one (0: not seen). That is all the way back
+; needs: two neighbours' distances differ by C at most, and M is more than
+; twice that, so the number one step's cost less is the one.
 ;
-; The grid and the queue are in $4000-$6FFF, free in the bootstrap once the
-; splash picture is unpacked (cfg/c64-owboot.cfg). Only reading home and
-; writing the roads into it need the vault (interrupts off); the search
-; does not, so the disk icon goes on blinking. A few seconds at most.
+; The grid is at $4000-$4FFF and the queues at $5000-$5CFF, free in the
+; bootstrap once the splash picture is unpacked (cfg/c64-owboot.cfg). A
+; queue holds 255 squares: no world needs more than 182 (roadref.py
+; --check 256, which is every seed there is). Only reading home and writing
+; the roads into it need the vault (interrupts off); the search does not,
+; so the disk icon goes on blinking. About three and a half seconds (seed
+; 1, PAL): once every place is joined it stops, without a last search of
+; all the land.
 
         .include "zeropage.inc"
         .include "q4k/tiles.inc"
@@ -38,18 +51,24 @@
         .import _isle_fx, _isle_fy, _isle_port_x, _isle_port_y
 
 GRID    = $4000                 ; a byte a square, 64 by 64
-QLO     = $5000                 ; the queue: squares' addresses in GRID,
-QHI     = $6000                 ; low and high bytes
+QLO     = $5000                 ; queue b: its squares' addresses in GRID,
+QHI     = $5800                 ; low bytes at QLO + 256 b, high at QHI
 HOME    = $D000                 ; home in the vault (vault.s)
 T_ROAD  = $96                   ; assets/overworld.txt's `code road`
+
+C       = 4                     ; what a step onto another level costs
+M       = 15                    ; distances are kept mod this
+NB      = C + 1                 ; the queues
 
 BLOCK   = $80
 ROAD    = $40
 GOAL    = $20
+LEVEL   = $30
+DIST    = $0F
 JOINED  = BLOCK | 1             ; a place joined: a source, at distance 0
 
-; The square being looked at is `at` (its address in GRID); ptr1 is 64 less,
-; so that its neighbours are (ptr1),y with Y one of these.
+; The square being looked at is p + 64, so that its neighbours are (p),y
+; with Y one of these.
 OFF_N   = 0
 OFF_W   = 63
 OFF_AT  = 64
@@ -57,22 +76,99 @@ OFF_E   = 65
 OFF_S   = 128
 
 p       = ptr1                  ; the square's address - 64
-qh      = ptr2                  ; the queue's head, in QLO ...
-qhh     = sreg                  ; ... and in QHI (the same low byte)
-qt      = ptr3                  ; its tail, in QLO ...
-qth     = ptr4                  ; ... and in QHI
-nv      = tmp1                  ; the search: the next number
-want    = tmp1                  ; the way back: the number one nearer
-dir     = tmp2                  ; the way back: the way it last went
-atlo    = tmp3                  ; the square's address
-athi    = tmp4
+ql      = ptr2                  ; the queue taken from: its low bytes ...
+qh      = ptr3                  ; ... and its high bytes, by (ql),y
+wl      = ptr4                  ; the queue put on, the same way
+wh      = sreg
+dm      = tmp1                  ; the distance taken from, mod M
+cb      = tmp2                  ; and its queue
+v       = tmp3                  ; the square's byte
+cost    = tmp4                  ; a step's
 goal    = regsave               ; the place found, until the way is laid
+nd      = regsave+2             ; scratch
+empty   = regsave+3             ; queues found empty, one after another
+
+        .segment "BSS"
+head:   .res NB                 ; each queue's first square
+tail:   .res NB                 ; and where its next goes
+dir:    .res 1                  ; the way back: the way it last went
+want:   .res 1                  ; and the number a step nearer
+pages:  .res 1
+left:   .res 1                  ; places not joined yet
+
+; The neighbour (p),y, Y = off: a place not joined is the end of the
+; search; an open square gets this distance and the step's cost, and goes
+; on that distance's queue, unless it has as near a one. Written out four
+; times, once for each way, for speed.
+.macro  LOOK off
+        .local  open, cost1, new, no
+        ldy #off
+        lda (p),y
+        bpl open
+        and #GOAL
+        beq no
+        jmp found
+open:   ldx #1                  ; from a place, or on one level: 1
+        bit v
+        bmi cost1
+        eor v
+        and #LEVEL
+        beq cost1
+        ldx #C
+cost1:  stx cost
+        lda (p),y
+        and #DIST
+        beq new
+        sec                     ; seen: how much further than this
+        sbc #1                  ; distance, mod M
+        sec
+        sbc dm
+        bcs :+
+        adc #M
+:       cmp #C + 1              ; more than C: taken already
+        bcs no
+        cmp cost                ; no further than this way: as near
+        bcc no
+        beq no
+new:    lda dm                  ; (dm + cost) mod M, plus one
+        sec
+        adc cost
+        cmp #M + 1
+        bcc :+
+        sbc #M
+:       sta nd
+        lda (p),y
+        and #$FF ^ DIST
+        ora nd
+        sta (p),y
+        lda cb                  ; on queue (cb + cost) mod NB
+        clc
+        adc cost
+        cmp #NB
+        bcc :+
+        sbc #NB
+:       tax
+        clc
+        adc #>QLO
+        sta wl+1
+        adc #>QHI - >QLO
+        sta wh+1
+        tya
+        clc
+        adc p
+        sta nd
+        lda p+1
+        adc #0
+        ldy tail,x
+        sta (wh),y
+        lda nd
+        sta (wl),y
+        inc tail,x
+no:
+.endmacro
 
         .segment "CODE"
 
-; The next number round the cycle, and the one before, by number.
-nexttab: .byte 0, 2, 3, 1
-prevtab: .byte 0, 3, 1, 2
 ; North, east, south and west: where in (p),y, and how far p moves.
 offs:   .byte OFF_N, OFF_E, OFF_S, OFF_W
 movelo: .byte <-64, <1, <64, <-1
@@ -102,38 +198,11 @@ mark:   pha
         sta (ptr4),y
         rts
 
-; The neighbour (p),y in the search (X is 0): a place not joined is the
-; end of it; a square not seen yet gets the next number and goes on the
-; queue.
-.macro  look off
-        .local new, done
-        ldy #off
-        lda (p),y
-        beq new
-        and #GOAL
-        beq done
-        jmp found
-new:    lda nv
-        sta (p),y
-        tya
-        clc
-        adc p
-        sta (qt,x)
-        lda p+1
-        adc #0
-        sta (qth,x)
-        inc qt
-        lda qt
-        sta qth
-        bne done
-        inc qt+1
-        inc qth+1
-done:
-.endmacro
-
 ; void ow_roads(void)
 _ow_roads:
-        ; The grid from home: 0 where a road may go, BLOCK elsewhere.
+        ; The grid from home: its level where a road may go, BLOCK
+        ; elsewhere. A levelled tile is its code + $40 in the middle and
+        ; + $80 in the lowest (elev.s).
         jsr vault_enter
         lda #<HOME
         sta ptr1
@@ -142,10 +211,21 @@ _ow_roads:
         sta ptr1+1
         lda #>GRID
         sta ptr2+1
-        ldx #16
+        lda #16
+        sta pages
         ldy #0
 @copy:  lda (ptr1),y
-        cmp #T_GRASS
+        ldx #$30                ; the highest
+        cmp #$A0
+        bcc @plain
+        ldx #$20                ; the middle
+        cmp #$E0
+        bcc @mid
+        ldx #$10                ; the lowest: - $80, in two
+        sbc #$40
+@mid:   sec
+        sbc #$40
+@plain: cmp #T_GRASS
         beq @open
         cmp #T_FOREST
         beq @open
@@ -153,15 +233,14 @@ _ow_roads:
         beq @open
         cmp #T_SWAMP
         beq @open
-        lda #BLOCK
-        bne @put
-@open:  lda #0
-@put:   sta (ptr2),y
+        ldx #BLOCK
+@open:  txa
+        sta (ptr2),y
         iny
         bne @copy
         inc ptr1+1
         inc ptr2+1
-        dex
+        dec pages
         bne @copy
         jsr vault_leave
 
@@ -189,96 +268,128 @@ _ow_roads:
         lda #JOINED
         jsr mark
 
-; A search: the queue empty, then every place joined and every road on it
-; at distance 0, the last search's numbers cleared on the way.
-search: lda #<QLO
+; A search: the queues empty, then every place joined and every road on the
+; first, at distance 0, the last search's numbers cleared on the way, and
+; the places not joined counted. None left: done.
+search: lda #0
+        ldx #NB - 1
+@clear: sta head,x
+        sta tail,x
+        dex
+        bpl @clear
+        sta cb
+        sta dm
+        sta empty
+        sta left
+        sta ql
         sta qh
-        sta qhh
-        sta qt
-        sta qth
+        sta wl
+        sta wh
         lda #>QLO
-        sta qh+1
-        sta qt+1
+        sta wl+1
         lda #>QHI
-        sta qhh+1
-        sta qth+1
+        sta wh+1
         lda #<GRID              ; p walks the grid a page at a time
         sta p
         lda #>GRID
         sta p+1
-        ldx #0
 @page:  ldy #0
 @sq:    lda (p),y
         bmi @block
+        and #ROAD | LEVEL
+        sta (p),y
         and #ROAD
-        beq @put                ; (0: not a road, and its number gone)
+        beq @next
+        lda (p),y
         ora #1
         sta (p),y
         bne @push               ; (always)
 @block: cmp #JOINED
+        beq @push
+        cmp #BLOCK | GOAL
         bne @next
-@push:  tya
-        sta (qt,x)
+        inc left
+        bne @next               ; (always)
+@push:  sty nd
+        tya
+        ldy tail
+        sta (wl),y
         lda p+1
-        sta (qth,x)
-        inc qt
-        lda qt
-        sta qth
-        bne @next
-        inc qt+1
-        inc qth+1
-        jmp @next
-@put:   sta (p),y
+        sta (wh),y
+        inc tail
+        ldy nd
 @next:  iny
         bne @sq
         inc p+1
         lda p+1
         cmp #>GRID + 16
         bne @page
+        lda left
+        bne :+
+        jmp lay
+:       lda #>QLO               ; taking from queue 0
+        sta ql+1
+        lda #>QHI
+        sta qh+1
 
-; Breadth first, from the head of the queue.
-bfs_pop:   lda qh
-        cmp qt
+; The next square, from the queue of the distance being taken; when that is
+; empty, the next distance's. Once all of them are, nothing is left to reach.
+take:   ldx cb
+        lda head,x
+        cmp tail,x
+        bne @have
+        inc empty
+        lda empty
+        cmp #NB
         bne :+
-        lda qh+1
-        cmp qt+1
+        jmp lay
+:       inx
+        cpx #NB
         bne :+
-        jmp lay                 ; nothing left to reach: done
-:       ldy #0
-        lda (qh),y
-        sta atlo
-        lda (qhh),y
-        sta athi
-        inc qh
-        lda qh
-        sta qhh
+        ldx #0
+:       stx cb
+        txa
+        clc
+        adc #>QLO
+        sta ql+1
+        adc #>QHI - >QLO
+        sta qh+1
+        ldy dm
+        iny
+        cpy #M
         bne :+
-        inc qh+1
-        inc qhh+1
-:       lda atlo
+        ldy #0
+:       sty dm
+        jmp take
+@have:  tay
+        inc head,x
+        lda #0
+        sta empty
+        lda (ql),y
         sec
         sbc #OFF_AT
         sta p
-        lda athi
+        lda (qh),y
         sbc #0
         sta p+1
         ldy #OFF_AT
         lda (p),y
-        and #3
-        tax
-        lda nexttab,x
-        sta nv
-        ldx #0
-        ; North, east, south and west. Nothing on the queue is on the
-        ; map's edge, which is always the deep sea (BLOCK): the land
-        ; generator's walker keeps four columns and three rows in, its
-        ; stamp reaches one square past that and the shallows one more,
-        ; so no square here has a neighbour off the map.
-        look OFF_N
-        look OFF_E
-        look OFF_S
-        look OFF_W
-        jmp bfs_pop
+        sta v
+        and #DIST               ; this distance's; else a cheaper way came
+        sec                     ; since, and this one is stale
+        sbc #1
+        cmp dm
+        bne take
+        ; North, east, south and west. Nothing on a queue is on the map's
+        ; edge, which is always the deep sea (BLOCK): the land generator's
+        ; walker keeps four columns and three rows in, its stamp reaches one
+        ; square past that and the shallows one more, so no square here has
+        ; a neighbour off the map.
+        LOOK OFF_N
+        LOOK OFF_E
+        LOOK OFF_S
+        LOOK OFF_W
+        jmp take
 
 ; The place at (p),y is the nearest not joined, seen from the square at
 ; p + 64. Out of the way back's reach until it is laid, then joined.
@@ -302,21 +413,11 @@ found:  lda #BLOCK
         lda (p),y
         ora #ROAD
         sta (p),y
-        and #3
-        tax
-        lda prevtab,x
-        sta want
-        lda p                   ; where it is, for the edges
-        clc
-        adc #OFF_AT
-        sta atlo
-        lda p+1
-        adc #0
-        sta athi
+        sta v
         ldx dir                 ; the same way, if it can
         jsr try
         bcs @step
-        ldx #0                  ; else the first way that is one nearer
+        ldx #0                  ; else the first way that is nearer
 @other: cpx dir
         beq :+
         jsr try
@@ -329,41 +430,39 @@ found:  lda #BLOCK
         sta (goal),y
         jmp search
 
-; Way X from the square, if it is on the map and one nearer: p moved and
-; the carry set; else the carry clear, and X as it was.
-try:    txa
-        beq @north
-        cmp #2
-        beq @south
-        bcs @west
-        lda atlo                ; east
-        and #63
-        cmp #63
-        beq @no
-        bne @look
-@north: lda athi
-        cmp #>GRID
-        bne @look
-        lda atlo
-        cmp #64
-        bcc @no
-        bcs @look
-@south: lda athi
-        cmp #>GRID + 15
-        bne @look
-        lda atlo
-        cmp #$C0
-        bcs @no
-        bcc @look
-@west:  lda atlo
-        and #63
-        beq @no
-@look:  ldy offs,x
+; Way X from the square (its byte in v), if that is as much nearer as the
+; step costs: p moved and the carry set; else the carry clear, X as it was.
+try:    ldy offs,x
         lda (p),y
-        and #3
+        bpl @open
+        cmp #JOINED             ; a place joined, at distance 0: from
+        bne @no                 ; distance 1
+        lda v
+        and #DIST
+        cmp #2
+        bne @no
+        beq @go
+@open:  eor v
+        and #LEVEL
+        beq @one
+        lda #C
+        .byte $2C               ; (BIT: skips the LDA)
+@one:   lda #1
+        sta cost
+        lda v                   ; its number less the cost, round M
+        and #DIST
+        sec
+        sbc cost
+        beq :+
+        bpl @want
+:       clc
+        adc #M
+@want:  sta want
+        lda (p),y
+        and #DIST
         cmp want
         bne @no
-        clc
+@go:    clc
         lda p
         adc movelo,x
         sta p
@@ -404,6 +503,7 @@ lay:    lda #3
         ldx #16
         ldy #0
 @sq:    lda (ptr2),y
+        bmi :+                  ; (a place: GOAL is a level's bit)
         and #ROAD
         beq :+
         lda #T_ROAD
