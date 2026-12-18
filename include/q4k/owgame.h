@@ -24,7 +24,7 @@
 #include <q4k/game.h>
 
 #define OWG_ADDR  0xCE37
-#define OWG_MAGIC 0x4A          /* a game is made: the party, the rest; the
+#define OWG_MAGIC 0x4B          /* a game is made: the party, the rest; the
                                    save's version, too, which the bootstrap
                                    takes no other of: tools/owsaveconv.py
                                    brings an older one up to it */

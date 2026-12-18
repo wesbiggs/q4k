@@ -16,7 +16,7 @@
    version of this names the person and the place. At most 37 characters
    a line, '@' as "north" or "south": the help screen (owtown.c) puts them
    at column 3, and the text screen it is drawn from ends at 39. */
-const char *const quest_task[11][2] = {
+const char *const quest_task[QT_NO_SHIP + 1][2] = {
   //  1234567890123456789012345678901234567890
     {
       "A letter has come from the king.",
@@ -25,6 +25,14 @@ const char *const quest_task[11][2] = {
     {
       "Go to Castle Matheson and",
       "speak with the king."
+    },
+    {
+      "Go down the stairs in the castle and",
+      "bring the king his Iron Sigil."
+    },
+    {
+      "You have the Iron Sigil. Take it",
+      "back to the king."
     },
     {
       "The Iron Sigil opens the Hollow",
@@ -98,7 +106,7 @@ const char *quest_line(unsigned char half)
 /* The next step, in the message window: called when the story moves on. */
 void quest_hint(void)
 {
-    if (quest_stage < 9) {
+    if (quest_stage < Q_VICTORY) {
         view_message(quest_task[quest_stage][0]);
         view_message(quest_task[quest_stage][1]);
     }

@@ -49,6 +49,7 @@
 #include <q4k/ow.h>
 #include <q4k/owgame.h>
 #include <q4k/tiles.h>
+#include <q4k/town_data.h>
 
 #include "engine.h"
 
@@ -380,17 +381,23 @@ static const char dn_crown[] = "the Hollow Crown";
 static const char dn_stair[] = "the Drowned Stair";
 static const char dn_pit[]   = "Blackpit";
 static const char dn_cave[]  = "a sea cave";
-static const char *const dungeon_names[NUM_DUNGEONS + 1] = {
-    dn_crown, dn_stair, dn_pit, dn_cave     /* (the islands' all) */
+static const char dn_gaol[]  = "the castle's dungeon";
+static const char *const dungeon_names[NUM_DUNGEONS + 2] = {
+    dn_crown, dn_stair, dn_pit, dn_cave,    /* (the islands' all) */
+    dn_gaol                                 /* (DUN_CASTLE) */
 };
+
+/* The castle's comes after the sea caves' indices (game.h). */
+typedef char castle_after_caves[DUN_CASTLE == NUM_DUNGEONS + ISL_CELLS
+                                ? 1 : -1];
 
 /* Just loaded into the slot: the first level of dun_index, on its way up,
    or (resuming) level depth where the hero stood. The screen is off. */
 void d_enter(void)
 {
     area = AREA_DUNGEON;
-    cave_lv = dun_index < NUM_DUNGEONS ? 0
-            : isl_mark(dun_index - NUM_DUNGEONS) & ISL_LEVEL;
+    cave_lv = (unsigned char)(dun_index - NUM_DUNGEONS) < ISL_CELLS
+            ? isl_mark(dun_index - NUM_DUNGEONS) & ISL_LEVEL : 0;
     play_for(MUSIC_DUNGEON);
     if (resuming) {             /* back from another program: as left */
         resuming = 0;
@@ -404,7 +411,8 @@ void d_enter(void)
     G->foe_made = G->fled = 0;  /* in from the world: all of them anew */
     memset((void *)OWG_FOG, 0, OWG_FOG_SIZE);   /* and all of it unseen */
     entering = dungeon_names[dun_index < NUM_DUNGEONS ? dun_index
-                                                      : NUM_DUNGEONS];
+                             : dun_index == DUN_CASTLE ? NUM_DUNGEONS + 1
+                             : NUM_DUNGEONS];
     depth = 1;
     dungeon_level(1);
 }
@@ -447,8 +455,9 @@ void d_arrived(void)
 }
 
 /* + down the stairs, - up them (or out to the world's overlay from the
-   first level); fire (k 1) whichever they are. Not while a monster is
-   coming for a fight. */
+   first level, or from the castle's dungeon back up into the castle, on
+   its stair: town.c's t_enter()); fire (k 1) whichever they are. Not while
+   a monster is coming for a fight. */
 unsigned char __fastcall__ d_use(unsigned char k)
 {
     unsigned char t = tile_at(hx, hy);
@@ -474,10 +483,16 @@ unsigned char __fastcall__ d_use(unsigned char k)
         dungeon_level(1);
     } else if (depth == 1) {
         sm_npc_n = 0;
-        ov_want = OV_WORLD;
-        if (cave_lv) {          /* a sea cave: once through, and gone (the */
-            isl_gone();         /* world draws the island's ground there, */
-        }                       /* and says so) */
+        if (dun_index == DUN_CASTLE) {
+            town_index = TOWN_CASTLE;
+            resuming = 2;       /* (on the stair) */
+            ov_want = OV_TOWN;
+        } else {
+            ov_want = OV_WORLD;
+            if (cave_lv) {      /* a sea cave: once through, and gone (the */
+                isl_gone();     /* world draws the island's ground there, */
+            }                   /* and says so) */
+        }
     } else {
         --depth;
         dungeon_level(0);
@@ -549,7 +564,11 @@ void d_idle(void)
    or now and then the dead. A sea cave's last level's first chest is the
    one at its end, which owtown hands out (OWB_HOARD: shop.c's
    cave_hoard(), for the cave's level), and the party carries on from it:
-   the way out is back up through every level. */
+   the way out is back up through every level. The chest below the castle
+   holds the king's Sigil, the first time; after that it is a chest like
+   any other. */
+static const char got_sigil[] = "You find the Iron Sigil!";
+
 void d_look(void)
 {
     unsigned char i, x = hx - BIAS, y = hy - BIAS;
@@ -563,10 +582,26 @@ void d_look(void)
                     OWB->arg  = cave_lv;
                     ow_leave(owtown);       /* (never returns) */
                 }
+                if (a == DUN_CASTLE_BIT && !(items & IT_SIGIL)) {
+                    items |= IT_SIGIL;
+                    if (quest_stage < Q_FOUND) {
+                        quest_stage = Q_FOUND;
+                    }
+                    ++G->game_turn;
+                    sm_ink = COLOR_YELLOW;
+                    sm_say(got_sigil);
+                    OW_NEWTASK = 1;
+                    say_new_task();
+                    return;
+                }
+                /* The gold as it was before the castle's two stages came
+                   ahead of the quest's (game.h): 5 a stage from the
+                   king's quest on. */
+                a = quest_stage > Q_SUMMONED ? quest_stage - 2 : 0;
                 if (rand() & 1) {
                     loot_found(1, 1);
                 } else {
-                    loot_found(0, (quest_stage << 2) + quest_stage
+                    loot_found(0, (a << 2) + a
                                   + ((depth - 1) << 2)
                                   + 1 + (unsigned char)(rand() % 10));
                 }

@@ -440,6 +440,17 @@ void t_enter(void)
         }
         land = y;
     }
+    if (resuming == 2) {        /* up the castle's stair: on it */
+        src = local;
+        for (y = 0; y < local_h; ++y, src += 1 << LOCAL_SHIFT) {
+            for (n = 0; n < local_w; ++n) {
+                if (src[n] == T_STAIRDN) {
+                    resume_x = n;
+                    resume_y = y;
+                }
+            }
+        }
+    }
     build_area(area == AREA_CASTLE ? ts_castle : ts_town, local_w, local_h);
     find_buildings();           /* (from the gate: the outside is region 1) */
     if (resuming) {             /* back from a talk: where they stood, ... */
@@ -478,15 +489,48 @@ unsigned char __fastcall__ t_can_step(unsigned char d)
 }
 
 /* At the end of a step: out by a way out (any exit tile), to the world's
-   overlay, or in or out of a building. */
+   overlay, or in or out of a building; on the castle's stair, which way
+   it goes (t_use()). */
+#pragma rodata-name (push, "OVTCODE")
+static const char st_down[] = "Stairs down (+ to descend)";
+#pragma rodata-name (pop)
+
 void t_arrived(void)
 {
-    if (tile_at(hx, hy) == T_EXIT) {
+    unsigned char t = tile_at(hx, hy);
+
+    if (t == T_EXIT) {
         leave_area();
         ov_want = OV_WORLD;
-    } else {
-        roof_check();
+        return;
     }
+    if (t == T_STAIRDN && !(G->quiet & OWG_HIDE)) {
+        sm_say(st_down);
+    }
+    roof_check();
+}
+
+/* + (or fire) on the castle's stair: down to the dungeon below it
+   (DUN_CASTLE), once the king has sent the party for his Sigil. Nothing
+   else: a town's way out is walked, and L does not look about in a town
+   (a town keeps what is out of the way for those who walk there). */
+#pragma rodata-name (push, "OVTCODE")
+static const char barred[] = "The king's guards bar the stair.";
+#pragma rodata-name (pop)
+
+unsigned char __fastcall__ t_use(unsigned char k)
+{
+    if (k == '-' || k >= OVU_LOOK || tile_at(hx, hy) != T_STAIRDN) {
+        return 0;
+    }
+    if (quest_stage < Q_SENT) {
+        refuse(barred);
+        return 1;
+    }
+    leave_area();
+    dun_index = DUN_CASTLE;
+    ov_want = OV_DUNGEON;
+    return 1;
 }
 
 /* Every frame (ov_idle): every sixteenth, the people shift their feet, as

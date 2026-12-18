@@ -173,6 +173,26 @@ c.ccc.cc
 .ccccc.c
 ccccccc.
 
+# The stair down to the dungeon below the castle, in the west wing: grey
+# stone round a dark well, white steps going down into it.
+tile stairdn white
+abababa.
+bababab.
+aaaaaaa.
+a.......
+accccca.
+a.......
+a.cccca.
+a.......
+a..ccca.
+a.......
+a...cca.
+a.......
+aaaaaaa.
+........
+bab.baba
+aba.abab
+
 tile chest yellow
 ........
 ........

@@ -26,7 +26,7 @@ static const char msg_praise[]   = "The king praises your valour.";
 #pragma rodata-name (pop)
 /* And these in CHDATA3, for the room in MAIN the talk's branches took. */
 #pragma rodata-name (push, "CHDATA3")
-static const char msg_sigil[]    = "The king gives you the Iron Sigil.";
+static const char msg_found[]    = "The king rewards you 100 gold.";
 static const char msg_ship[]     = "The king lends you his ship.";
 static const char msg_tidal[]    = "Vane gives you the Tidal Key.";
 static const char msg_ashen[]    = "Mother Ash gives you the Ashen Key.";
@@ -86,11 +86,14 @@ const char *quest_after_talk(unsigned char granted)
 	    return msg_reward;
 	  } else if (quest_stage == Q_REWARDED) {
 	    return msg_praise;
-	  } else if (quest_stage < Q_QUESTED
+	  } else if (quest_stage < Q_SENT
+		     && (granted == GRANT_SIGIL || granted == GRANT_OPEN)) {
+	    quest_stage = Q_SENT;   /* down below the castle for the Sigil */
+	  } else if (quest_stage == Q_FOUND
 		     && (granted == GRANT_SIGIL || granted == GRANT_OPEN)) {
 	    quest_stage = Q_QUESTED;
-	    give(IT_SIGIL);
-	    return msg_sigil;
+	    gold += 100;
+	    return msg_found;
 	  } else if (has(IT_EMBER) && !has(IT_SHIP)
 		     && granted == GRANT_OPEN) {
 	    give(IT_SHIP);

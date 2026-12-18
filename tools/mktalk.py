@@ -50,8 +50,8 @@ TOWN_C = "src/lib/town_data.c"
 DIALOG_H = "include/q4k/dialog.h"
 FOES = ["gaoler", "drowned", "warden", "maldrath"]
 
-LAST_STAGE = 10      # Q_REWARDED
-HOST_LAST = 9        # the host is sent 9 for 10, so its 9 means 9-10 here
+LAST_STAGE = 12      # Q_REWARDED
+HOST_LAST = 11       # the host was sent 11 for 12, so its 11 means 11-12 here
 MAX_TOPICS = 9       # keys 1-9; RUN/STOP leaves
 MAX_DEPTH = 4        # talk.c's MAX_DEEP: lines under topics, at most ">>>>"
 MAX_NUMBERED = 64    # a condition's topic number is six bits

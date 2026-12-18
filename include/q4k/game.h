@@ -19,15 +19,17 @@
 /* Quest progress: what talk.txt's lines and the next step (quest.c) go by. */
 #define Q_START     0   /* the letter has come; still in Millford        */
 #define Q_SUMMONED  1   /* on the road to the castle                     */
-#define Q_QUESTED   2   /* the king has given the quest and the Sigil    */
-#define Q_EMBER     3   /* Emberstone taken from the Hollow Crown        */
-#define Q_TIDAL     4   /* Vane has handed over the Tidal Key            */
-#define Q_TEAR      5   /* Silver Tear taken from the Drowned Stair      */
-#define Q_ASHEN     6   /* Mother Ash has handed over the Ashen Key      */
-#define Q_HEART     7   /* Dragon's Heart taken from Blackpit            */
-#define Q_FORGED    8   /* Garrett has reforged Dragonbane               */
-#define Q_VICTORY   9   /* Maldrath banished                             */
-#define Q_REWARDED 10   /* Got 1000 gold from the king                   */
+#define Q_SENT      2   /* the king has sent you below for his Sigil     */
+#define Q_FOUND     3   /* the Sigil found below the castle              */
+#define Q_QUESTED   4   /* the king has given the quest (and 100 gold)   */
+#define Q_EMBER     5   /* Emberstone taken from the Hollow Crown        */
+#define Q_TIDAL     6   /* Vane has handed over the Tidal Key            */
+#define Q_TEAR      7   /* Silver Tear taken from the Drowned Stair      */
+#define Q_ASHEN     8   /* Mother Ash has handed over the Ashen Key      */
+#define Q_HEART     9   /* Dragon's Heart taken from Blackpit            */
+#define Q_FORGED   10   /* Garrett has reforged Dragonbane               */
+#define Q_VICTORY  11   /* Maldrath banished                             */
+#define Q_REWARDED 12   /* Got 1000 gold from the king                   */
 
 /* Things worth carrying. */
 #define IT_SIGIL   0x01
@@ -40,6 +42,16 @@
 #define IT_SHIP    0x80  /* the king's leave to sail his ship */
 
 #define NUM_DUNGEONS 3
+/* The dungeon below the castle, where the Iron Sigil is kept: one level,
+   nobody at the bottom, and the Sigil's chest where the stairs would have
+   been (dungeon_build()). Its stairs are in the castle (town.c), and its
+   way out goes back up them. After the sea caves' (q4k/isles.h's
+   NUM_DUNGEONS + ISL_CELLS), as a dungeon index is NUM_DUNGEONS + a cell
+   for those. Its chest's looted[] bit is DUN_CASTLE_BIT, the Drowned
+   Stair's fourth level's third, which neither it nor a sea cave uses
+   (src/ow/islmark.s, stlow.s's isl_base). */
+#define DUN_CASTLE     19
+#define DUN_CASTLE_BIT 23
 /* No dungeon is deeper than this: dungeon_deep[] must stay within it, since
    the looted bits below give every dungeon this many levels. */
 #define MAX_DEEP     4

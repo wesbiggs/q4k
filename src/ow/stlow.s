@@ -54,6 +54,7 @@ G_QUIET   = $CE37 + 138
 OWG_HIDE  = 8
 OWB_LOAD  = 8
 NUM_DUNGEONS = 3                ; (q4k/game.h)
+DUN_CASTLE  = 19                ; (q4k/game.h)
 MAPROWS   = 22                  ; smooth.s's: the map with the window ...
 ALLROWS   = 25                  ; ... and without
 NPC_LIM   = $DC - 15 + 1        ; smooth.s's NPC_YMAX + 1
@@ -95,6 +96,7 @@ sx:     .byte 0
 q:      .byte 0
 _chest_bit: .byte 0
 isl_base: .byte 21, 38, 9       ; a sea cave's levels 1-3: 21-22, 38-39, 9-11
+          .byte 23              ; and the castle's dungeon's (DUN_CASTLE_BIT)
 bitn:   .byte 0
 cnt:    .byte 0
 mx:     .byte 0
@@ -575,7 +577,8 @@ mark:   sta     mx
 ; chest_bit, for d_look(), the bit of the level's first: (dun_index *
 ; MAX_DEEP + depth - 1) * 3, or a sea cave's, from isl_base: bits a level
 ; that no dungeon uses (islmark.s), the last level's first the chest at its
-; end (q4k/isles.h's ISL_END_BIT).
+; end (q4k/isles.h's ISL_END_BIT); the castle's dungeon's one chest is bit
+; DUN_CASTLE_BIT, after them.
 _st_chests:
         lda     _dun_index
         cmp     #NUM_DUNGEONS
@@ -589,7 +592,10 @@ _st_chests:
         adc     bitn
         bcc     @set            ; (always)
 @cave:  ldx     _depth
-        lda     isl_base-1,x
+        cmp     #DUN_CASTLE     ; (one level: its chest's bit after them)
+        bne     @isl
+        ldx     #4
+@isl:   lda     isl_base-1,x
 @set:   sta     _chest_bit
         sta     bitn
         lda     #0
