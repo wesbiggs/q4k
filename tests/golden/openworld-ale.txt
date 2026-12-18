@@ -4,15 +4,15 @@
   2 |                                        |
   3 |  1  A mug of ale         5 marks       |
   4 |  2  Beds for the night  20 marks       |
-  5 |                                        |
-  6 |You have 4 marks.                       |
-  7 |                                        |
-  8 |You drink.                              |
-  9 |Bowyers sell bows, and the castle has   |
- 10 |one. Shoot a beast before it reaches    |
- 11 |you and it has less to hit you with.    |
- 12 |You are not weary.                      |
- 13 |                                        |
+  5 |  3  A ration             5 marks       |
+  6 |                                        |
+  7 |You have 4 marks and 20 rations.        |
+  8 |                                        |
+  9 |You drink.                              |
+ 10 |Bowyers sell bows, and the castle has   |
+ 11 |one. Shoot a beast before it reaches    |
+ 12 |you and it has less to hit you with.    |
+ 13 |You are not weary.                      |
  14 |                                        |
  15 |                                        |
  16 |                                        |

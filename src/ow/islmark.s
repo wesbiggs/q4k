@@ -34,7 +34,7 @@
 ISL_STATE   = $FBE0
 ISL_LEVEL   = $0F
 ISL_GONE    = $80
-OWG         = $CE37             ; the game block (owgame.h)
+OWG         = $CE35             ; the game block (owgame.h)
 PARTY_LEVEL = OWG + 87          ; (engine.c checks the 87)
 
         .segment "OWDATA"

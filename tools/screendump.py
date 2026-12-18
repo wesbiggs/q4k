@@ -615,7 +615,7 @@ NAME_CODE = 0x101       # a cell of a name drawn in Puyallup (ow_names())
 # stname.s does and, where the characters on screen are those pixels to the
 # last, puts the name in the dump; where they are not, the cells stay codes,
 # and a golden that had the name fails.
-OWG_ADDR, OWG_COUNT, OW_ACTOR, OW_NAME = 0xCE37, 86, 21, 4
+OWG_ADDR, OWG_COUNT, OW_ACTOR, OW_NAME = 0xCE35, 86, 21, 4
 NAME_SLOT, NAME_H = 9, 12
 
 

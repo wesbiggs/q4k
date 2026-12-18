@@ -13,11 +13,12 @@
 ;    green over half, yellow down to a quarter and red under it), on row
 ;    22, and under them each name in Puyallup, twelve lines high (stname.s
 ;    draws them); and in the last column, if there is room, the draughts
-;    and arrows (by their pictures, mkowfont.py's) and the gold, on rows 22
-;    and 23 in the talk font, with the four lines of row 24 under them
-;    blank. Anything said takes the window over (sm_say(), which puts the
-;    font's letters back where the names were), and the lines come back
-;    with the next step (st_step()).
+;    and arrows (by their pictures, mkowfont.py's) and the food and the
+;    gold, on rows 22 and 23 in the talk font, with the four lines of row
+;    24 under them blank (the food's number is drawn again as it is
+;    eaten: st_food()). Anything said takes the window over (sm_say(),
+;    which puts the font's letters back where the names were), and the
+;    lines come back with the next step (st_step()).
 ;  - SPACE hides the window: no split, and the map on all 25 rows
 ;    (smooth.s's _sm_rows), redrawn there and then; SPACE again brings it
 ;    back. OWG_HIDE in the game block keeps it hidden across programs.
@@ -42,15 +43,16 @@
         .import _dun_chests, _dun_cx, _dun_cy, _dun_index, _depth, _looted
         .import _ow_mt0, _ow_chq, _loot_table, _town_index
         .import st_names_put, st_names_cells, names_in, ow_font
-        .export _st_tchests, _chest_bit
+        .export _st_tchests, _chest_bit, _st_food
         .importzp ptr1, ptr2
 
-G_COUNT   = $CE37 + 86          ; the game block's party_count (engine.c
-G_GOLD    = $CE37 + 90
-G_TURN    = $CE37 + 92          ; checks these)
-G_POTIONS = $CE37 + 94
-G_ARROWS  = $CE37 + 95
-G_QUIET   = $CE37 + 138
+G_COUNT   = $CE35 + 86          ; the game block's party_count (engine.c
+G_GOLD    = $CE35 + 90
+G_TURN    = $CE35 + 92          ; checks these)
+G_POTIONS = $CE35 + 94
+G_ARROWS  = $CE35 + 95
+G_QUIET   = $CE35 + 138
+G_FOOD    = $CE35 + 201
 OWG_HIDE  = 8
 OWB_LOAD  = 8
 NUM_DUNGEONS = 3                ; (q4k/game.h)
@@ -199,6 +201,46 @@ tenh:   .byte   >1, >10, >100, >1000, >10000
 at:     sta     pos
         stx     ink
         rts
+
+; void st_food(void): the food has changed (engine.c's hunger()): its
+; number drawn again where the status shows it, if it does.
+_st_food:
+        lda     st_up
+        beq     fdone
+        lda     G_COUNT
+        cmp     #MAX_PARTY
+        bcs     fdone
+; The food on row 23: an apple in green, and the rations (two columns,
+; right-justified, the first cleared); then a coin, in yellow, for the
+; gold after it: "F20 C5678", the gap before the coin given up only to
+; gold of five figures.
+food:   lda     #70
+        ldx     #5
+        jsr     at
+        lda     #$DC            ; an apple (mkowfont.py)
+        jsr     out
+        lda     #$20
+        jsr     out
+        lda     #73
+        ldx     #1
+        jsr     at
+        lda     G_FOOD
+        jsr     numr
+        lda     #73
+        ldx     #7
+        jsr     at
+        lda     G_GOLD+1
+        cmp     #>10000
+        bcc     @gap
+        bne     @coin
+        lda     G_GOLD
+        cmp     #<10000
+        bcs     @coin
+@gap:   lda     #$20
+        jsr     out
+@coin:  lda     #$DD
+        jmp     out
+fdone:  rts
 
 s_hail:    .asciiz "Hail, adventurers! Press ? for help."
 
@@ -422,9 +464,9 @@ _st_draw:
         inc     mem
         jmp     @member
 
-@rest:  cmp     #MAX_PARTY      ; the draughts, arrows and gold, if there
-        bcs     @done           ; is room, by their pictures: "D 12 A 34"
-        lda     #30             ; over "C  5678", the numbers right-justified
+@rest:  cmp     #MAX_PARTY      ; the draughts, arrows, food and gold, if
+        bcs     @done           ; there is room, by their pictures: "D 12 A
+        lda     #30             ; 34" over "F20 C5678", right-justified
         ldx     #4              ; (column 39 is under the border)
         jsr     at
         lda     #$DE            ; a draught, in purple (mkowfont.py)
@@ -444,11 +486,7 @@ _st_draw:
         jsr     at
         lda     G_ARROWS
         jsr     numr
-        lda     #70
-        ldx     #7
-        jsr     at
-        lda     #$DD            ; a coin, in yellow
-        jsr     out
+        jsr     food            ; the food, by an apple, and a coin;
         lda     #79
         ldx     #1
         jsr     at

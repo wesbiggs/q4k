@@ -8,6 +8,7 @@
 #include <q4k/engine.h>
 #include <q4k/game.h>
 #include <q4k/inn.h>
+#include <q4k/owgame.h>
 #include <q4k/panel.h>
 #include <q4k/scrbm.h>
 #include <q4k/sprite.h>
@@ -19,25 +20,35 @@
 
 #define TITLE_Y   0
 #define LIST_Y    3
-#define PURSE_Y   6
-#define TALK_Y    8     /* what happens, scrolling */
-#define TALK_H   11
+#define PURSE_Y   7
+#define TALK_Y    9     /* what happens, scrolling */
+#define TALK_H   10
 #define HINT_Y   20
 
 /* Spelled out again in the menu in inn_open(); change both. */
-#define ALE_PRICE    5
-#define ROOM_PRICE  20
+#define ALE_PRICE     5
+#define ROOM_PRICE   20
+#define RATION_PRICE  5
 
 static char line[SCR_W + 1];
 
+/* The rations' words, in the glyphs before CHDATA3, which is full in owtalk
+   (which has the inns too). As arrays: a string literal goes where the
+   file's last rodata pragma says. */
+#pragma rodata-name (push, "CHDATA2")
+static const char s_and[]     = " marks and ";
+static const char s_rations[] = " rations.  ";
+static const char s_full[]    = "Your packs are full.";
+#pragma rodata-name (pop)
+
+/* "You have 9 marks and 20 rations.", nested: smaller (owtalk's MAIN is
+   full). The spaces after it clear what a figure that just lost a digit
+   left (the gold goes down a digit at most at a time, the food only up),
+   so the line needs no clearing first. */
 static void purse(void)
 {
-    char *p;
-
-    p = str_lit(line, "You have ");
-    p = str_num(p, gold);
-    p = str_lit(p, " marks.");
-    text_clear(0, PURSE_Y, SCR_W);
+    str_lit(str_num(str_lit(str_num(str_lit(line, "You have "), gold), s_and),
+                    G->food), s_rations);
     text_put(0, PURSE_Y, line, COLOR_YELLOW);
 }
 
@@ -49,7 +60,6 @@ static unsigned char pay(unsigned char price)
         return 0;
     }
     gold -= price;
-    purse();
     return 1;
 }
 
@@ -103,8 +113,9 @@ void inn_open(unsigned char inn)
     chlinexy(0, HINT_Y - 1, SCR_W);
 
     textcolor(COLOR_WHITE);
-    cputsxy(0, LIST_Y,     "  1  A mug of ale         5 marks");
-    cputsxy(0, LIST_Y + 1, "  2  Beds for the night  20 marks");
+    cputsxy(0, LIST_Y,     "  1  A mug of ale         5 marks\r\n"
+                           "  2  Beds for the night  20 marks\r\n"
+                           "  3  A ration             5 marks");
     textcolor(COLOR_GRAY2);
     cputsxy(0, HINT_Y, "Number to buy, RUN/STOP leaves");
 
@@ -121,6 +132,14 @@ void inn_open(unsigned char inn)
             ale(inn);
         } else if (key == 0x32) {
             room();
+        } else if (key == 0x33) {
+            /* A ration (the game block's food, which the overworld eats:
+               src/ow/engine.c's hunger()), shown on the purse's line. */
+            if (G->food >= OWG_FOOD_MAX) {
+                panel_lit(s_full, COLOR_GRAY2);
+            } else if (pay(RATION_PRICE)) {
+                ++G->food;
+            }
         }
     }
 }

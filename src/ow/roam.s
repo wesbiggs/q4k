@@ -62,9 +62,9 @@
 SLOTS     = 4                   ; the classes' blocks the leader leaves
 WORLD     = $B000               ; engine.h's: the 64 by 64 window
 SPRITES   = $5000               ; block 64: smooth.s's SPRITES
-G_CLS     = $CE37 + 13          ; the leader's class (world.c checks these)
-G_LEVEL   = $CE37 + 87          ; party_level
-G_QUIET   = $CE37 + 138
+G_CLS     = $CE35 + 13          ; the leader's class (world.c checks these)
+G_LEVEL   = $CE35 + 87          ; party_level
+G_QUIET   = $CE35 + 138
 OWG_CALM  = 4
 IBIOME    = $02A7 + 30          ; OW->ibiome[] (q4k/ow.h)
 ISLE_HOME = 4

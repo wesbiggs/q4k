@@ -213,7 +213,9 @@ static void page(unsigned char who)
     p = add(line, "Draughts ");
     p = addn(p, potions);
     p = add(p, "   Arrows ");
-    addn(p, arrows);
+    p = addn(p, arrows);
+    p = add(p, "   Food ");
+    addn(p, G->food);
     say(AT(1), PG_ROW(TOTALS_R) + PG_PITCH, COLOR_WHITE, line);
 
     if (party_count > 1) {

@@ -452,7 +452,7 @@ unsigned char __fastcall__ roam(unsigned char op);
 typedef char roam_level[2 * (offsetof(OwGame, party_level) == 87) - 1];
 typedef char roam_cls[2 * (offsetof(Actor, cls) == 13) - 1];
 typedef char roam_quiet[2 * (offsetof(OwGame, quiet) == 138) - 1];
-typedef char roam_g[2 * (OWG_ADDR == 0xCE37) - 1];
+typedef char roam_g[2 * (OWG_ADDR == 0xCE35) - 1];
 typedef char roam_ow[2 * (offsetof(OwWorld, ibiome) == 30) - 1];
 typedef char roam_fog[2 * (OWG_FOG == 0xFC00) - 1];
 typedef char roam_calm[2 * (OWG_CALM == 4) - 1];
@@ -961,9 +961,10 @@ static void show_ships(void)
 }
 
 /* The frame after a step: what it brings into the window, the ships in
-   view, and which continent to have ready, every fourth step (it is 33
-   squares off when it changes: see kept). Not in the frame the step ended:
-   on NTSC neither has time to spare. */
+   view, which continent to have ready, every fourth step (it is 33
+   squares off when it changes: see kept), and the party's food (engine.c's
+   hunger()). Not in the frame the step ended: on NTSC neither has time to
+   spare. */
 void w_after(void)
 {
     stream(dirdx[after - 1], dirdy[after - 1]);
@@ -975,6 +976,7 @@ void w_after(void)
     if (!(steps & 3)) {
         seek();
     }
+    hunger();                   /* (the core's: a meal every so often) */
 }
 
 /* --- The overworld --------------------------------------------------------- */
