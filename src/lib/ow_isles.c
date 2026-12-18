@@ -58,7 +58,11 @@ void isles_make(void)
 
     for (c = 0; c < ISL_CELLS; ++c) {
         memset(e, 0, sizeof e);
-        if (!(no_isles[c >> 2] & bit[c & 3])) {
+        /* (Its row into a variable of its own: indexed by c >> 2 in place,
+           cc65 took X, which memcpy() below leaves the table's high byte
+           in, for that index's high byte, and read the wrong byte.) */
+        b = c >> 2;
+        if (!(no_isles[b] & bit[c & 3])) {
             isle_seed = ((unsigned int)lore_seed << 8) + c * 41 + 1;
             rnd();
             rnd();
