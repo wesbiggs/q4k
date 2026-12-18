@@ -1,26 +1,26 @@
     +----------------------------------------+
-  0 |££££££££Rrsrsrsrsrsrsrsrsrsrsrsr££££££££|
-  1 |]]]]]]]]Y!!!!!!!!!!!!!!!!!!!!!!]]]]]]]]]|
-  2 |^^^^^^r^^||||||||||||||||||||||^^^^^^^^^|
-  3 |££££££sjk*t*t*t*t*t*t*t*t*t*t*tr££££££££|
-  4 |££££££Rlm@a@a@a@a@a@a@a@a@a@a@arUdd£££££|
-  5 |££££££WgO@a/!!!!!!!!!!!!!!!!H<arsjkr££££|
-  6 |ddd£UdddS@ao·||||||||||||||?c<aQSnorUddd|
-  7 |qpqo)<a@a@ao)vwvwvwOPvwvwvwo)<a@a@ao)pqp|
-  8 |srsoc<a@a@aocvwvwvwQRvwvwvwoc<a@a@aocrsr|
-  9 |qpqo)<a@a/!B)vwvwvwv@vwvwvwo}!H<a@ao)pqp|
- 10 |srsoc<a@ao·|jvwvwvwvwvwvwvwk|?c<a@aocrsr|
- 11 |qpqo)<a@ao)xyvwvwvwv@vwvwvwGHo)<a@ao)pqp|
- 12 |srsoc<a@aocz[vwvwvwvwvwvwvwIJoc<a@aocrsr|
- 13 |qpqo)<a@ao}!Hvwvwvwvwvwvwvw/!B)<a@ao)pqp|
- 14 |srsoc<a@ak|?cvwvwvwvwvwvwvwo·|j<a@aocrsr|
- 15 |qpqo)<a@a*to)vwvwv@vwvwvwvwo)Lt@a@ao)pqp|
- 16 |srsoc<a@a@aocvwvwvwvwvwvwvwoc<a@a@aocrsr|
- 17 |gggbsjkwO@ao}!!!!!Hjk/!!!!!B)<awgggbWggg|
- 18 |££££RlmrR@ak||||||jlmk||||||j<aQd£££££££|
- 19 |££££Wggbs@a*t*t*t*t@a*t*t*t*t@ajkr££££££|
- 20 |££££££££R@a@a@a@a@a@a@a@a@a@a@almr££££££|
- 21 |]]]]]]]]Y!!!!!!!Htututu/!!!!!!!]]]]]]]]]|
+  0 |        vrsrsrsrsrsrsrsrsrsrsrss        |
+  1 |!!!!!!!!sHHHHHHHHHHHHHHHHHHHHHH!!!!!!!!!|
+  2 |""""""v""jjjjjjjjjjjjjjjjjjjjjj"""""""""|
+  3 |      Qjk!B!B!B!B!B!B!B!B!B!B!Bs        |
+  4 |      vlm@a@a@a@a@a@a@a@a@a@a@asYUU     |
+  5 |      SOR@a}HHHHHHHHHHHHHHHH?oasQjks    |
+  6 |UUU YUUUm@a)bjjjjjjjjjjjjjjrgoa@mnosYUUU|
+  7 |qpq)koa@a@a)kvwvwvwSTvwvwvw)koa@a@a)kpqp|
+  8 |srs)goa@a@a)gvwvwvwUVvwvwvw)goa@a@a)grsr|
+  9 |qpq)koa@a}H|kvwvwvwv@vwvwvw)cH?oa@a)kpqp|
+ 10 |srs)goa@a)bjwvwvwvwvwvwvwvw·jrgoa@a)grsr|
+ 11 |qpq)cxy@a)k£]vwvwvwv@vwvwvwKL)koa@a)kpqp|
+ 12 |srs)bz[@a)g^_vwvwvwvwvwvwvwMN)goa@a)grsr|
+ 13 |qpq)koa@a)cH?vwvwvwvwvwvwvw}H|koa@a)kpqp|
+ 14 |srs)goa@a·jrgvwvwvwvwvwvwvw)bjwoa@a)grsr|
+ 15 |qpq)koa@a!B)kvwvwv@vwvwvwvw)k/B@a@a)kpqp|
+ 16 |srs)goa@a@a)gvwvwvwvwvwvwvw)goa@a@a)grsr|
+ 17 |OOOdQjkWR@a)cHHHHH?jk}HHHHH|koaWOOOdSOOO|
+ 18 |    vlmsv@a·jjjjjjwlm·jjjjjjwoa@U       |
+ 19 |    SOOdQ@a!B!B!B!B@a!B!B!B!B@ajks      |
+ 20 |        v@a@a@a@a@a@a@a@a@a@a@alms      |
+ 21 |!!!!!!!!sHHHHHHH?tututu}HHHHHHH!!!!!!!!!|
  22 | 22/22                        ·  1 ·  0 |
  23 | Alaric                       ·       9 |
  24 |                                        |

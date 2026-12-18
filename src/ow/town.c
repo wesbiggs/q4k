@@ -520,7 +520,7 @@ static const char barred[] = "The king's guards bar the stair.";
 
 unsigned char __fastcall__ t_use(unsigned char k)
 {
-    if (k == '-' || k >= OVU_LOOK || tile_at(hx, hy) != T_STAIRDN) {
+    if ((k != '+' && k != OVU_FIRE) || tile_at(hx, hy) != T_STAIRDN) {
         return 0;
     }
     if (quest_stage < Q_SENT) {
