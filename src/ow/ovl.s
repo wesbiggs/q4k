@@ -17,7 +17,7 @@
         .assert __SLOTW_START__ = __SLOTD_START__, lderror, "ovl: the overlays must share the slot"
 
         .import _w_enter, _w_can_step, _w_arrived, _w_after, _w_idle
-        .import _t_enter, _t_arrived, _t_bump, _t_can_step, _t_idle
+        .import _t_enter, _t_arrived, _t_bump, _t_can_step, _t_idle, _t_use
         .import _w_bump, _w_look, _t_look, _d_look, _w_gen
         .import _d_enter, _d_arrived, _d_bump, _d_idle, _d_can_step
         .import _w_use, _d_use
@@ -80,13 +80,8 @@ _ov_use         = __SLOTW_START__ + 24     ; + or - (or fire, 1): in, down, up
         jmp     _t_idle         ; the people idle
         jmp     _t_look
         jmp     t_nothing       ; (never: a build is dropped going in)
-        jmp     t_none          ; + and -: nothing (a town's way out is
-                                ; walked), nor L (a town keeps what is
-                                ; out of the way for those who walk there)
+        jmp     _t_use          ; + : down the castle's stair
 t_nothing:
-        rts
-t_none: lda     #0
-        tax
         rts
 
         .segment "OVDADDR"

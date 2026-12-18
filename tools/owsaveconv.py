@@ -15,7 +15,12 @@ an older one is mended here instead, where there is room for it:
        them; anywhere else (at sea, in a ship, on the old islands or in
        one of their places) starts again at Millford's gate. The ship is
        back at its port. What was seen of the lands is kept, where the
-       party had been on the old islands is not (they are other islands).
+       party had been on the old islands is not (they are other islands);
+       and as $4A
+  $4A  before the dungeon below the castle (q4k/game.h's Q_SENT and
+       Q_FOUND): every quest stage from the king's quest on is two
+       later, and a party holding the Iron Sigil has the castle's chest
+       (DUN_CASTLE_BIT) already taken.
 
   tools/owsaveconv.py IN OUT      IN a PRG as the game saved it (copy it
                                   off the disk with c1541's -read)
@@ -30,16 +35,26 @@ import isleref          # noqa: E402
 
 ADDR = 0xCE37           # OWG_ADDR
 OWG_SIZE = 201
-MAGIC = 0x4A            # OWG_MAGIC
-V1, V2, V3 = 0x47, 0x48, 0x49
+MAGIC = 0x4B            # OWG_MAGIC
+V1, V2, V3, V4 = 0x47, 0x48, 0x49, 0x4A
 WFOG_SIZE = 512 + 4 * 248       # OWG_WFOG_SIZE: the lands' bits
 ISL_CELLS = 16                  # q4k/isles.h: ISL_STATE's bytes, after them
 
 # The block's offsets (include/q4k/owgame.h's OwGame).
 O_MAGIC, O_SEED = 84, 85
+O_STAGE, O_ITEMS, O_LOOTED = 96, 97, 98
+IT_SIGIL, Q_SENT, CASTLE_BIT = 0x01, 2, 23
 O_AREA, O_LAND, O_PLACE, O_DEPTH, O_X, O_Y = 103, 104, 105, 106, 107, 108
 O_WX, O_WY, O_BOAT, O_SHIPS = 109, 111, 112, 113
 AREA_HOME, ISLE_HOME, GATE, MILLFORD = 0, 4, 0xFF, 0
+
+
+def stage_up(g):
+    """$4A to $4B in place: the castle's two stages ahead of the quest."""
+    if g[O_STAGE] >= Q_SENT:
+        g[O_STAGE] += 2
+    if g[O_ITEMS] & IT_SIGIL:
+        g[O_LOOTED + (CASTLE_BIT >> 3)] |= 1 << (CASTLE_BIT & 7)
 
 
 def convert(data):
@@ -49,9 +64,15 @@ def convert(data):
     magic = data[O_MAGIC]
     if magic == MAGIC:
         return data, "already this version"
-    if magic not in (V1, V2, V3):
+    if magic not in (V1, V2, V3, V4):
         sys.exit("owsaveconv: not a save of a version this knows ($%02X)"
                  % magic)
+    if magic == V4:
+        g = bytearray(data)
+        stage_up(g)
+        g[O_MAGIC] = MAGIC
+        return bytes(g), "from $%02X, the quest stage %d" % (magic,
+                                                             g[O_STAGE])
     if magic in (V1, V2):
         g = bytearray(data[:OWG_SIZE - 8]) + bytes(8)   # no maps
         bits = data[OWG_SIZE - 8:]
@@ -74,6 +95,7 @@ def convert(data):
         what = "back at Millford's gate"
     struct.pack_into("<HB", g, O_WX, wx, wy)
     g[O_SHIPS] = 0
+    stage_up(g)
     g[O_MAGIC] = MAGIC
     if len(bits) >= WFOG_SIZE:
         bits = bits[:WFOG_SIZE] + bytes(ISL_CELLS)

@@ -29,7 +29,7 @@
         .import _quest_stage, _home_fx, _home_fy
         .include "q4k/tiles.inc"
 
-Q_VICTORY  = 9          ; game.h
+Q_VICTORY  = 11         ; game.h
 PLACE_LAIR = 3          ; game.h: home's places, in isle.h's order
 
 HOME_AT = $D000

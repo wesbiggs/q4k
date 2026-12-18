@@ -53,6 +53,13 @@ classic game's.
   kraken -- and are fought on the ship's deck: they keep to the water, and
   most spit at you from it, and the party keeps to the deck; only a killer
   eagle comes down onto it.
+- The Iron Sigil is a quest of its own: the king sends the party down the
+  stair in the castle's west wing to a dungeon his guards are too
+  frightened to enter, overrun with monsters since the Gaoler murdered the
+  prisoners and fled. It is one level, with the Sigil in a chest where the
+  stairs down would be; bring it up to the king for 100 gold and the
+  Hollow Crown. The help screen has a line for each of the two new stages,
+  and `tools/owsaveconv.py` brings a save from before them up to date.
 - One ship, the king's, lies at the port nearest the castle. Bring him the
   Emberstone out of the Hollow Crown and he lends it: step onto it to board
   it, and off onto any land, where it waits for you; a diagonal step back

@@ -149,6 +149,16 @@ void dungeon_build(unsigned char index, unsigned char level)
     dun_dn_x = rx[i] + rw[i] / 2;
     dun_dn_y = ry[i] + rh[i] / 2;
 
+    if (index == DUN_CASTLE) {
+        /* Below the castle: one level, its monsters and, where the stairs
+           down would be, the chest with the king's Sigil (chest 0, looted[]
+           bit DUN_CASTLE_BIT), and no other. */
+        local[LOCAL_AT(dun_dn_x, dun_dn_y)] = T_CHEST;
+        dun_cx[0] = dun_dn_x;
+        dun_cy[0] = dun_dn_y;
+        dun_chests = 1;
+        return;
+    }
     if (index >= NUM_DUNGEONS) {
         /* A sea cave (q4k/isles.h): its levels, nobody at the bottom but
            a chest at the end, where the stairs would have been. */

@@ -14,8 +14,8 @@ void quest_hint(void);
 /* The two lines of what to do next, by quest stage (up to Q_VICTORY), and
    last the Emberstone's before the king has lent his ship (QT_NO_SHIP). An
    '@' is the compass point of the land the story wants next. */
-#define QT_NO_SHIP 10
-extern const char *const quest_task[11][2];
+#define QT_NO_SHIP 12
+extern const char *const quest_task[QT_NO_SHIP + 1][2];
 
 /* Line `half` (0 or 1) of what to do next, '@' made a compass point:
    north, east, south or west, by the seed's shuffle (ow.h's slot[]). */

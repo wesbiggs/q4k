@@ -1240,7 +1240,12 @@ void w_look(void)
         for (i = 0; i < OWG_MAPS; ++i) {
             if (G->tmap[i] == t) {
                 G->tmap[i] = 0;
-                amount = ((unsigned int)(quest_stage + 2) << 4)
+                /* 16 a stage, as it was before the castle's two
+                   stages came ahead of the king's quest (game.h) */
+                amount = ((unsigned int)(quest_stage >= Q_QUESTED
+                                         ? quest_stage
+                                         : quest_stage ? Q_SUMMONED + 2 : 2)
+                          << 4)
                        + ((x ^ y) & 15);
                 G->gold += amount;
                 G->potions += 2;

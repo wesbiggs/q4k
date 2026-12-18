@@ -13,7 +13,7 @@
 #   back [STAGES] [if [!]NAME] | Menu label      up one level
 #   home [STAGES] [if [!]NAME] | Menu label      back to the first topics
 #
-# STAGES is the quest stage (Q_* in include/q4k/game.h, 0-10): one, a range
+# STAGES is the quest stage (Q_* in include/q4k/game.h, 0-12): one, a range
 # like 2-8, or * for all of them (back and home are * if none is given). A
 # greeting is picked at random from those that fit the stage, and every
 # stage needs at least one. At most nine topics may fit any one menu at a
@@ -47,81 +47,83 @@ greet 0     | So the king's letter found you. Nobody leaves Millford without
               steel, so before you go anywhere, ask me for some.
 greet 1     | Still here? The castle will not come to you, and it is a long
               walk. Mind that steel's edge; it is all you have.
-greet 2     | The king gave you his Sigil, then. Good. A tool is only as good as
+greet 2-3   | Back from the castle already? Whatever the king wants of you, do
+              it with that steel in your hand, and keep the edge on it.
+greet 4     | You have the king's Sigil, then. Good. A tool is only as good as
               the hand that carries it.
-greet 3-6   | You have the look of someone who has been down a hole. Bring me the
+greet 5-8   | You have the look of someone who has been down a hole. Bring me the
               stones when you have all three, not before.
-greet 7     | Is that... all three? Put them on the anvil. Carefully.
-greet 8     | Dragonbane is the best work this anvil ever did, and I did not do
+greet 9     | Is that... all three? Put them on the anvil. Carefully.
+greet 10    | Dragonbane is the best work this anvil ever did, and I did not do
               most of it. Go and use it.
-greet 9-10  | Maldrath banished, with a blade off my anvil. They will drink to
+greet 11-12 | Maldrath banished, with a blade off my anvil. They will drink to
               that for a hundred years. I will drink to it tonight.
 topic 0 give | Arms       | A dagger for a fighter, a hunting bow for an
               archer, a staff for one who reads. Nobody walks out of Millford
               with bare hands.
-topic 7 give | Reforge it | Hold the bellows. Steady. There: Emberstone,
+topic 9 give | Reforge it | Hold the bellows. Steady. There: Emberstone,
               Silver Tear, Dragon's Heart, and the old steel between them. It
               is done. That is Dragonbane.
 topic 0-1   | The letter  | Sealed with the king's own seal. He wrote to
               strangers all over Keldmarch and told them to meet here. A king
               does not write to farmers for nothing. Go and see what he wants.
-topic 2-6   | Dragonbane  | The blade that can banish Maldrath, broken long
+topic 4-8   | Dragonbane  | The blade that can banish Maldrath, broken long
               ago. Three binding stones held it together. Bring me all three
               and this anvil will do the rest.
 topic *     | Weapons     | Blades, mail and bows you buy at the castle, or in
               a town over the water. A better blade is cheaper than a burial,
               but only just.
-topic 0-8   | Maldrath    | Steel does not mark it. Two armies learned that.
+topic 0-10  | Maldrath    | Steel does not mark it. Two armies learned that.
               Only Dragonbane can send it off.
-topic 9-10  | Maldrath    | Gone, and not coming back while the blade holds.
+topic 11-12 | Maldrath    | Gone, and not coming back while the blade holds.
               My anvil had a hand in that. I will not let anyone forget it.
 topic *     | Millford    | Farms, a forge, Coyle's shop and the Plough and
               Harrow. Old Tam will tell you the rest, and then tell you again.
 
 [npc coyle]  Mistress Coyle, Millford
-greet 0-1   | Draughts, rope, lamp oil. You will want draughts. Everyone takes
+greet 0-3   | Draughts, rope, lamp oil. You will want draughts. Everyone takes
               too few.
-greet 2-8   | Back again, and still breathing. That puts you ahead of most I
+greet 4-10  | Back again, and still breathing. That puts you ahead of most I
               have sold to.
-greet 9-10  | The one who sent the dragon packing, at my counter. I will put it
+greet 11-12 | The one who sent the dragon packing, at my counter. I will put it
               in the window.
 topic *     | Draughts    | A draught mends what a beast has torn. Drink one
               before a fight goes bad, not after. They cost what they cost
               because the road is long.
-topic 0-8   | The road    | Keep to open grass. Forest and swamp are where the
+topic 0-10  | The road    | Keep to open grass. Forest and swamp are where the
               beasts are thickest. Whoever falls out there gets carried home,
               and wakes with half their purse gone.
-topic 0-2   | The others  | Fourth one this year headed for the castle. I
+topic 0-4   | The others  | Fourth one this year headed for the castle. I
               remember the other three. Two came back.
 topic *     | Gossip      | Tam has told the same war story since before I was
               born. Garrett gives daggers away and wonders why he is poor. The
               inn waters its ale. That is Millford.
-topic 0-8   | Maldrath    | It took the Harlow flock in one night, two summers
+topic 0-10  | Maldrath    | It took the Harlow flock in one night, two summers
               back, and burned the barn after, as if to make a point.
-topic 9-10  | Maldrath    | Banished, they say. I will believe it when the
+topic 11-12 | Maldrath    | Banished, they say. I will believe it when the
               price of wool comes down.
 
 [npc tam]  Old Tam, Millford
 greet 0     | A letter with the king's own seal, in Millford. That has not
               happened in my lifetime, and my lifetime has been long.
-greet 1-2   | Off to see the king, eh? I saw a king once. Not this one; his
+greet 1-4   | Off to see the king, eh? I saw a king once. Not this one; his
               father. Smaller than you would think.
-greet 3-8   | You came back. Good. Sit down, I have a story about coming back.
-greet 9-10  | I marched against him and lost. You went against him and won. Let
+greet 5-10  | You came back. Good. Sit down, I have a story about coming back.
+greet 11-12 | I marched against him and lost. You went against him and won. Let
               an old man shake your hand.
-topic 0-8   | The army    | I marched south once, with the second army. I
+topic 0-10  | The army    | I marched south once, with the second army. I
               carried messages. I am the part of it that came back, and I came
               back because I ran.
-topic 9-10  | The army    | Five hundred went with me and none came home but
+topic 11-12 | The army    | Five hundred went with me and none came home but
               me. You have paid that debt. I will tell them so, when I see
               them.
-topic 0-8   | Advice      | In the open, a gap in the line is a door: walk
+topic 0-10  | Advice      | In the open, a gap in the line is a door: walk
               out of a bad fight. In a deep place the keeper bars the door, so
               go down ready.
-topic 0-8   | Maldrath    | Steel does not bite it. I saw a good sword go
+topic 0-10  | Maldrath    | Steel does not bite it. I saw a good sword go
               across its neck and come away notched. The old books say it can
               only be banished.
-topic 0-2   | The king    | Matheson is a fair man and a tired one. Nineteen
+topic 0-4   | The king    | Matheson is a fair man and a tired one. Nineteen
               years on the throne, and three of them with a dragon on the
               roof.
 topic *     | Old days    | When I was a boy Millford had two forges and no
@@ -130,67 +132,87 @@ topic *     | Old days    | When I was a boy Millford had two forges and no
 [npc princess]  Princess Elewyn, Castle Matheson
 greet 0-1   | A visitor! Father said someone was coming from Millford. You do
               not look like a knight. The good ones rarely do, in the stories.
-greet 2-8   | You have the Sigil! Then you are truly on the quest. Tell me
+greet 2     | Father has sent you down to the old cells? Nobody has been down
+              there since the gaoler. The guards tell stories about it to
+              frighten the kitchen boys, and then frighten themselves.
+greet 3     | Is that the Sigil? You went down there and came back with it!
+              Take it to Father at once. He will pretend not to be surprised.
+greet 4-10  | You have the Sigil! Then you are truly on the quest. Tell me
               everything when you return. Every single thing.
-greet 9-10  | You did it! The birds are singing in the forest again; I heard
+greet 11-12 | You did it! The birds are singing in the forest again; I heard
               them this morning. I will have a song made about you.
-topic 0-8   | Knights     | In the old stories a true knight is not the one
+topic 0-10  | Knights     | In the old stories a true knight is not the one
               with the best horse. It is the one who goes when nobody else
               will.
-topic 0-8   | Your father | He does not sleep. He sends riders, reads old
+topic 0-10  | Your father | He does not sleep. He sends riders, reads old
               books, stares at the mountains. I think he blames himself for
               the armies.
 topic *     | My tower    | Father keeps my door locked, for my safety, he
               says. But this castle is old, and old castles have more ways in
               than doors. Not that I would know.
-topic 0-8   | Maldrath    | Since it came the birds have gone quiet in the
+topic 0-10  | Maldrath    | Since it came the birds have gone quiet in the
               forests of Keldmarch. I miss them more than I can say.
-topic 9-10  | Maldrath    | Gone! And the birds came back the very next week.
+topic 11-12 | Maldrath    | Gone! And the birds came back the very next week.
               I knew they would.
 
 [npc king]  King Matheson, Castle Matheson
 greet 0-1   | So you are the one from Millford. I sent two armies against
               Maldrath. I will not send a third. So I am sending you.
-greet 2     | You have the Sigil. The Hollow Crown is in our own country. Bring
+greet 2     | The Sigil is still below, then. The stair is inside these walls;
+              my guards will show you the door, and go no further.
+greet 3 give | You came back up, and with my Sigil. My guards will hear of it,
+              and be ashamed, as they should. The Hollow Crown is next, and
+              the Sigil is yours to open it.
+greet 4     | You have the Sigil. The Hollow Crown is in our own country. Bring
               me back a stone, not a tale.
-greet 3-7 give | One stone more than any army brought home. Keep going. My
+greet 5-9 give | One stone more than any army brought home. Keep going. My
               own ship waits at the port nearest this castle; it sails for you
               now, wherever the stones are.
-greet 8     | Dragonbane. I did not think to see it whole in my lifetime. Go,
+greet 10    | Dragonbane. I did not think to see it whole in my lifetime. Go,
               and come back.
-greet 9 give | Stand. Maldrath is banished and Keldmarch is free, and the crown
+greet 11 give | Stand. Maldrath is banished and Keldmarch is free, and the crown
               keeps its promises.
-greet 10 give | Our champion returns. The castle is yours to walk whenever you
+greet 12 give | Our champion returns. The castle is yours to walk whenever you
               wish.
-topic 0-1 give | The quest | Maldrath can only be banished, with the blade
-              Dragonbane, and its stones are sealed in three deep places.
-              The first is the Hollow Crown. Take the Iron Sigil; it opens
-              the Crown, and nothing else does.
-topic 2-8   | The stones  | The Emberstone in the Hollow Crown, the Silver
+topic 0-1 give | The quest | Maldrath can only be banished, by Dragonbane,
+              and its stones lie in three deep places. My Iron Sigil opens the
+              first, the Hollow Crown. Go down below this castle and bring the
+              Sigil up to me.
+topic 0-3   | The dungeon | My gaoler murdered every prisoner in the cells
+              and fled. Beasts came in after him. My guards are too frightened
+              to go down, and the Sigil is still down there.
+topic 4-10  | The stones  | The Emberstone in the Hollow Crown, the Silver
               Tear in the Drowned Stair, the Dragon's Heart in Blackpit. Each
               place is sealed, and each seal answers to its own token.
-topic 2-8   | The ship    | One ship is left to the crown, at the port
+topic 4-10  | The ship    | One ship is left to the crown, at the port
               nearest this castle. Bring me the Emberstone and it is yours to
               sail, to every land across the water.
-topic 2-8   | The keepers | The Gaoler holds the Crown, the Drowned King the
+topic 4-10  | The keepers | The Gaoler holds the Crown, the Drowned King the
               Stair, the Pit Warden Blackpit. None of them will let you run.
-topic 2-7   | The blade   | Three stones, then Garrett's anvil, then the
+topic 4-9   | The blade   | Three stones, then Garrett's anvil, then the
               blade. That is the whole of it.
-topic 0-8   | Maldrath    | It came over the mountains three winters ago. Its
+topic 0-10  | Maldrath    | It came over the mountains three winters ago. Its
               lair is high in a burnt hollow. Everyone knows roughly where.
               Nobody goes.
-topic 9-10  | The kingdom | The fields first, then the walls, then the songs.
+topic 11-12 | The kingdom | The fields first, then the walls, then the songs.
               My daughter has started on the songs already. Keldmarch will
               mend.
 
 [npc steward]  Steward Merrit, Castle Matheson
 greet 0-1   | His majesty will see you. I advise you to be brief. You are the
               one from Millford. Yes. Well.
-greet 2-8   | Back again. His majesty is in the hall, as ever. Do wipe your
+greet 4-10  | Back again. His majesty is in the hall, as ever. Do wipe your
               boots.
-greet 9-10  | I owe you an apology. I did not believe in the plan. I am pleased
+greet 11-12 | I owe you an apology. I did not believe in the plan. I am pleased
               to have been wrong, which is not a thing I say often.
-topic 0-8   | The plan    | Two armies, and now one of you. I did not choose
+greet 2     | You are the one going below. The guards have talked of nothing
+              else all day. They are, I regret to say, relieved.
+greet 3     | You came up again. His majesty will want to see what you have
+              brought. Boots, please.
+topic 2-3   | The guards  | They will stand at any door in this castle all
+              night, but not that one. Nobody goes down since the gaoler.
+              One does not discuss what was found down there.
+topic 0-10  | The plan    | Two armies, and now one of you. I did not choose
               the plan. I merely keep the accounts, and the accounts are not
               encouraging.
 topic *     | Armoury     | The castle sells blades, mail and bows to those
@@ -198,21 +220,21 @@ topic *     | Armoury     | The castle sells blades, mail and bows to those
 topic *     | Princess    | Her highness is kept safe in her tower. Her
               highness is also of the opinion that locks are a suggestion. I
               do not discuss it.
-topic 0-2   | The ship    | The crown has one ship left, and its captain sails
+topic 0-4   | The ship    | The crown has one ship left, and its captain sails
               on the crown's business only. Until there is business he sits in
               port and complains about the food.
 
 [npc brann]  Old Brann, Wardlow
-greet 0-8   | Southerner. You will want the library, and the library will want
+greet 0-10  | Southerner. You will want the library, and the library will want
               quiet.
-greet 9-10  | The dragon one. Sit, if you like. The fish do not care who you
+greet 11-12 | The dragon one. Sit, if you like. The fish do not care who you
               are, and neither, much, do I.
-topic 0-8   | The tide    | The Stair floods twice a day. Go at the wrong hour
+topic 0-10  | The tide    | The Stair floods twice a day. Go at the wrong hour
               and the sea keeps you. We call the hour it runs dry the bone
               tide, for what you see on the steps then.
-topic 9-10  | The tide    | The Stair is quiet now. The lights went out the
+topic 11-12 | The tide    | The Stair is quiet now. The lights went out the
               week your dragon left. Make of that what you will.
-topic 0-8   | The lights  | Lights down there at low water, at the mouth of
+topic 0-10  | The lights  | Lights down there at low water, at the mouth of
               the Stair. I said so once. They laughed. I have not said it
               since.
 topic *     | Wardlow     | Salt, fish and books, that is Wardlow. The books
@@ -221,50 +243,50 @@ topic *     | Vane        | Clever man. Knows every tide in his tables and not
               one of the words we use for them. Never asked.
 
 [npc vane]  Loremaster Vane, Wardlow
-greet 0-2   | A visitor from the south. The library is open, though I warn you
+greet 0-4   | A visitor from the south. The library is open, though I warn you
               most of it is about fish.
-greet 3     | You have the Emberstone, I am told. Proof you can survive. Now,
+greet 5     | You have the Emberstone, I am told. Proof you can survive. Now,
               can you listen?
-greet 4-8   | Back with the Tidal Key still in your hand? Do mind the hour.
-greet 9-10  | Banished, not slain. The distinction matters, and you are the one
+greet 6-10  | Back with the Tidal Key still in your hand? Do mind the hour.
+greet 11-12 | Banished, not slain. The distinction matters, and you are the one
               person who will never get it wrong.
-topic 3 give | The dry hour | So the fishers call it the bone tide. Forty
+topic 5 give | The dry hour | So the fishers call it the bone tide. Forty
               years in this library and nobody told me. Take the Tidal Key,
               and mind the hour.
-topic 0-2   | Tidal Key   | I keep it, and I will hand it to someone who has
+topic 0-4   | Tidal Key   | I keep it, and I will hand it to someone who has
               brought the Emberstone out of a deep place. Not before. A key is
               a responsibility.
-topic 2-8   | The Stair   | It floods twice a day. That is not a legend, it is
+topic 4-10  | The Stair   | It floods twice a day. That is not a legend, it is
               a tide table. Its keeper is called the Drowned King, which is a
               title, not a pedigree.
-topic 0-8   | Maldrath    | Banished, not slain. It cannot be killed, only sent
+topic 0-10  | Maldrath    | Banished, not slain. It cannot be killed, only sent
               away, and only with Dragonbane. Everyone gets this wrong.
-topic 9-10  | Maldrath    | Banished. I have written it down, with the date
+topic 11-12 | Maldrath    | Banished. I have written it down, with the date
               and the tide. Somebody will get it wrong anyway.
 topic *     | The library | The last library in Keldmarch, and I its last
               keeper. Most of it is tide tables. The rest is arguments about
               tide tables.
 
 [npc ash]  Mother Ash, Ashcombe
-greet 0-4   | You are not from here. Ashcombe does not get many who are not
+greet 0-6   | You are not from here. Ashcombe does not get many who are not
               from here, and it likes it that way.
-greet 5     | You carry the Silver Tear. I can feel it from here, cold as a
+greet 7     | You carry the Silver Tear. I can feel it from here, cold as a
               well. I know what you want.
-greet 6     | You have my key. I hope Blackpit gives you back. It does not give
+greet 8     | You have my key. I hope Blackpit gives you back. It does not give
               much back.
-greet 7-8   | You went down and came back up. Few do. Do not tell me what you
+greet 9-10  | You went down and came back up. Few do. Do not tell me what you
               saw.
-greet 9-10  | The dragon is gone, they say. Blackpit is still there. Some
+greet 11-12 | The dragon is gone, they say. Blackpit is still there. Some
               things stay shut for a reason.
-topic 5 give | Ashen Key  | The Silver Tear buys the Ashen Key. It does not buy
+topic 7 give | Ashen Key  | The Silver Tear buys the Ashen Key. It does not buy
               my blessing. Take it. Blackpit should stay shut, and you will
               open it anyway.
-topic 0-8   | Blackpit    | I do not burn within a mile of it. Its keeper is
+topic 0-10  | Blackpit    | I do not burn within a mile of it. Its keeper is
               the Pit Warden, and the forest round it is thick with things
               that bite. Carry draughts.
-topic 0-8   | Charcoal    | Two of my stacks went out overnight. Soaked
+topic 0-10  | Charcoal    | Two of my stacks went out overnight. Soaked
               through, in a dry week. Something is wet that should not be.
-topic 9-10  | Charcoal    | My stacks burn true again. Whatever was soaking
+topic 11-12 | Charcoal    | My stacks burn true again. Whatever was soaking
               them has stopped. I do not ask why.
 topic *     | Ashcombe    | Timber and charcoal, and forest on every side. We
               keep to ourselves. The forest keeps to itself. Mostly.

@@ -28,14 +28,14 @@ import mktiles
 import mktowns
 
 ADDR = 0xCE37           # OWG_ADDR
-MAGIC = 0x4A            # OWG_MAGIC
+MAGIC = 0x4B            # OWG_MAGIC
 HOME_X, HOME_Y = 128, 64
 CASTLE = 1              # home's places: Millford, the castle, ...
 ACTOR = 21              # sizeof(Actor), include/q4k/actor.h
 LOOTED = 5              # LOOTED_BYTES
 OWG_SIZE = 201          # include/q4k/owgame.h
 MAPS = 4                # OWG_MAPS: treasure maps carried
-Q_HEART = 7
+Q_HEART = 9             # q4k/game.h
 KEYS = 0xBF             # IT_SIGIL ... IT_HEART and IT_SHIP: as the quick start
 AREA_HOME, AREA_TOWN, AREA_CASTLE, ISLE_HOME, GATE = 0, 1, 2, 4, 0xFF
 MILLFORD, HOME_TOWN = 0, 4  # home's places (isleref.HOME_PLACES' order)

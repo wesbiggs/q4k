@@ -32,7 +32,7 @@
         "wait": "Do not give or offer a dagger in your greeting. Hear the traveller out first."
       }, {
       "grant": 5,
-      "stages": [7],
+      "stages": [9],
       "mentions": ["reforge"],
       "hear": ["stones", "stone", "dragonbane", "blade", "forge", "reforge", "ember", "tear", "heart", "bring"],
       "hint": "The traveller has all three stones. Say you will reforge Dragonbane now, using the word reforge.",
@@ -56,7 +56,7 @@
     "where": "Castle Matheson",
     "role": "King of Keldmarch, nineteen years on the throne.",
     "voice": "Formal, weary, direct. Does not flatter and does not pretend the odds are good.",
-    "knows": "He holds the Iron Sigil that opens the Hollow Crown, and he will give it to anyone willing to go. He has sent two armies and will not send a third.",
+    "knows": "His Iron Sigil, which opens the Hollow Crown, lies in the dungeon below his castle. His gaoler murdered the prisoners there and fled, beasts moved in, and his guards are too frightened to go down. He sends anyone willing to fetch it, and pays 100 gold when it is brought up. He has sent two armies and will not send a third.",
     "mock": [
       "I sent two armies. I will not send a third. So I am sending you.",
       "The Hollow Crown is in our own country. What keeps it now is called the Gaoler.",
@@ -64,11 +64,11 @@
     ],
     "gives": {
       "grant": 2,
-      "stages": [0, 1],
+      "stages": [0, 1, 3],
       "mentions": ["sigil"],
       "hear": ["quest", "help", "sigil", "crown", "task", "dragon", "maldrath",
          "ready", "will", "summon", "why", "letter"],
-      "hint": "Take the Iron Sigil. It opens the Hollow Crown, and nothing else does.",
+      "hint": "Bring the Iron Sigil up from the dungeon below this castle. It opens the Hollow Crown, and nothing else does.",
       "wait": "Do not give or offer the Iron Sigil in your greeting. Hear the traveller out first."
     }
   },
@@ -109,7 +109,7 @@
     ],
     "gives": {
       "grant": 1,
-      "stages": [3],
+      "stages": [5],
       "needs": "tideword",
       "hear": ["key", "tidal", "stair", "drowned", "give", "hour", "tide"],
       "hint": "Name me the hour the Stair runs dry, as the fishers call it. They have never told me, which is rather the test.",
@@ -149,7 +149,7 @@
     ],
     "gives": {
       "grant": 4,
-      "stages": [5],
+      "stages": [7],
       "mentions": ["ashen key"],
       "hear": ["tear", "key", "blackpit", "ashen", "give", "stone", "silver"],
       "hint": "The traveller carries the Silver Tear. Hand over the Ashen Key, grudgingly, and say so: use the words Ashen Key.",

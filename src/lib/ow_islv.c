@@ -16,7 +16,9 @@ unsigned char isl_level(void)
 {
     unsigned char c, b;
 
-    if (G->area == AREA_DUNGEON && G->place >= NUM_DUNGEONS) {
+    if (G->area == AREA_DUNGEON
+        && (unsigned char)(G->place - NUM_DUNGEONS) < ISL_CELLS) {
+        /* (a sea cave: not the three deep places, nor the castle's) */
         c = G->place - NUM_DUNGEONS;
     } else if (G->area == AREA_TOWN && G->place > TOWN_PROC) {
         c = G->place - (TOWN_PROC + 1);
