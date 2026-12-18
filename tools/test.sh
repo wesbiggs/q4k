@@ -200,7 +200,7 @@ u_ow_save() {
     saved=$(tools/screendump.py dist/openworld.prg --disk "$saves" \
         --splash quick --lbl build/ow-cpu.lbl --poke wf_sync=1 \
         --keys 'ddddddddddaaaaaaaa\x85yddd' \
-        --settle 20 --peek wx:2 2>&1 >/dev/null | wxof) || true
+        --settle 60 --until-peek steps:2=21 --peek wx:2 2>&1 >/dev/null | wxof) || true
     restored=$(tools/screendump.py dist/openworld.prg --disk "$saves" \
         --splash quick --lbl build/ow-cpu.lbl --keys '\x86y' \
         --settle 40 ${saved:+--until-peek wx:2=$((saved - 3))} --peek wx:2 \
@@ -569,24 +569,26 @@ u_ow_dig_full() {
 # (engine.c's `late`) over openworld-sail's walk east along the coast and
 # out to sea, on PAL and NTSC, with each engine (OW-REU with an REU). Each
 # has a ceiling a little over what it measured when this was written (PAL
-# 19, NTSC 16; OW-REU 11 and 22): work added to the frame a step ends in
+# 19, NTSC 16; OW-REU 11 and 12-22): work added to the frame a step ends in
 # shows here before it shows anywhere else. With wf_sync left alone, as a
-# game has it, the count is the same run after run. Lower a ceiling when
+# game has it, the count is the same run after run, but for OW-REU on
+# NTSC's, 12 or 22 by when the harness's keys come. Lower a ceiling when
 # the engine gets faster; raise one only having measured why.
 LATE_WALK=dddddddddddddddeddddddddxxxxxddddddddddxxxxx
 late_of() {
     tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
-        --splash quick --poke still=1 --keys $LATE_WALK --stage 2 --settle 60 \
+        --splash quick --poke still=1 --keys $LATE_WALK --stage 2 --settle 12 \
         --timeout 300 --peek late --peek steps:2 "$@" 2>&1 >/dev/null \
         | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' '
 }
 u_ow_late() {
     d=$(mktemp -d)
-    late_of --lbl build/ow-cpu.lbl > "$d/cpu-pal" &
-    late_of --lbl build/ow-cpu.lbl --vice=-ntsc > "$d/cpu-ntsc" &
-    late_of --lbl build/ow-reu.lbl --vice=-reu > "$d/reu-pal" &
-    late_of --lbl build/ow-reu.lbl --vice=-reu --vice=-ntsc > "$d/reu-ntsc" &
-    wait
+    # (one after another: four VICEs at once in one unit of -j starved the
+    # units beside it on CI's machines)
+    late_of --lbl build/ow-cpu.lbl > "$d/cpu-pal"
+    late_of --lbl build/ow-cpu.lbl --vice=-ntsc > "$d/cpu-ntsc"
+    late_of --lbl build/ow-reu.lbl --vice=-reu > "$d/reu-pal"
+    late_of --lbl build/ow-reu.lbl --vice=-reu --vice=-ntsc > "$d/reu-ntsc"
     bad=
     for c in cpu-pal:22 cpu-ntsc:19 reu-pal:14 reu-ntsc:25; do
         set -- $(cat "$d/${c%%:*}")
