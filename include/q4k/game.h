@@ -141,7 +141,18 @@ extern const unsigned char dungeon_deep[NUM_DUNGEONS];  /* levels       */
 #define PLACE_LAIR   3          /* home's */
 #define NUM_HOME_PLACES 5
 
-extern unsigned char home_fx[NUM_HOME_PLACES], home_fy[NUM_HOME_PLACES];
+/* Home's four ports are towns the generator makes too: Kingsport, beside
+   the king's ship, then Port Fairweather, Fishcote and Cliffhaven, going
+   round the compass from it. Town TOWN_PORT + n, made as if a land of its
+   own, TOWN_PORT + n, on home's ground (after the islands', q4k/isles.h,
+   whose last is TOWN_PROC + 16), and of home for the rest: its shops,
+   its inn's rumours. Their squares follow home's places in home_fx and
+   _fy, in that order. */
+#define NUM_HOME_PORTS 4
+#define TOWN_PORT    (TOWN_PROC + 17)
+#define HOME_SPOTS   (NUM_HOME_PLACES + NUM_HOME_PORTS)
+
+extern unsigned char home_fx[HOME_SPOTS], home_fy[HOME_SPOTS];
 extern unsigned char home_biome;        /* what home is mostly made of */
 
 /* The inn of a town the generator made: after the hand-drawn ones. */

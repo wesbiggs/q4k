@@ -1264,26 +1264,14 @@ void w_look(void)
     look_nothing(tile_at(hx, hy));
 }
 
-/* Into dungeon n, if its seal is broken: the Sigil for the Hollow Crown,
-   the Tidal and Ashen Keys for the others. Else a refusal, and the hero
-   stays on the square. game.h's table, defined here as engine.c defines
-   the others of game.c's that the engine uses (game.c is not linked). */
+/* A dungeon is gone into (w_use()) if its seal is broken: the Sigil for
+   the Hollow Crown, the Tidal and Ashen Keys for the others. Else a
+   refusal, and the hero stays on the square. game.h's table, defined here
+   as engine.c defines the others of game.c's that the engine uses (game.c
+   is not linked). */
 const unsigned char dungeon_key[NUM_DUNGEONS] = {
     IT_SIGIL, IT_TIDAL, IT_ASHEN
 };
-
-static void to_dungeon_if(unsigned char n)
-{
-    if (n >= NUM_DUNGEONS || items & dungeon_key[n]) {  /* (a sea cave's
-                                                           has none; one
-                                                           fallen in is not
-                                                           here: isl_draw.s
-                                                           draws ground) */
-        to_dungeon(n);
-    } else {
-        refuse(sealed);
-    }
-}
 
 /* At the end of a step: whatever the square does. Home's places are, in
    isle_fx's order, Millford, the castle, the Hollow Crown, Maldrath's lair
@@ -1291,8 +1279,9 @@ static void to_dungeon_if(unsigned char n)
 /* The place on the hero's square, if any: its name, with what it is
    (PK_TOWN or PK_DUNGEON) in pk and which in pa. Home's places are, in
    isle_fx's order, Millford, the castle, the Hollow Crown, Maldrath's
-   lair (which is the dragon, and not here) and a town of its own; a
-   continent's its story place (a town or a dungeon, by the seed's
+   lair (which is the dragon, and not here) and a town of its own, then
+   its four ports' towns (game.h's TOWN_PORT); a continent's its story
+   place (a town or a dungeon, by the seed's
    shuffle), then its own town. The names are the overlay's own copies:
    the towns' and the dungeons' are in their overlays. */
 #define PK_TOWN    1
@@ -1328,13 +1317,25 @@ static const char *const pn_dun[NUM_DUNGEONS + 1] = {
 static const char to_enter[] = " (+ to enter)";
 
 /* Home's five places, in isle_gen.s's order: Millford, the castle, the
-   Hollow Crown, Maldrath's lair and its own town. */
-static const unsigned char home_pk[5] = {
-    PK_TOWN, PK_TOWN, PK_DUNGEON, 0, PK_TOWN
+   Hollow Crown, Maldrath's lair and its own town; then its four ports. */
+static const unsigned char home_pk[HOME_SPOTS] = {
+    PK_TOWN, PK_TOWN, PK_DUNGEON, 0, PK_TOWN,
+    PK_TOWN, PK_TOWN, PK_TOWN, PK_TOWN
 };
-static const unsigned char home_pa[5] = {
-    TOWN_MILLFORD, TOWN_CASTLE, 0, 0, TOWN_PROC
+static const unsigned char home_pa[HOME_SPOTS] = {
+    TOWN_MILLFORD, TOWN_CASTLE, 0, 0, TOWN_PROC,
+    TOWN_PORT, TOWN_PORT + 1, TOWN_PORT + 2, TOWN_PORT + 3
 };
+/* Home's ports (game.h's TOWN_PORT), Kingsport first: the town overlay's
+   too (engine.h). The names in the engine's spare room past the screens,
+   HICODE: OW-DATA has no room for them, and nor has the slot. */
+#pragma rodata-name (push, "HICODE")
+static const char pp0[] = "Kingsport";
+static const char pp1[] = "Port Fairweather";
+static const char pp2[] = "Fishcote";
+static const char pp3[] = "Cliffhaven";
+#pragma rodata-name (pop)
+const char *const port_name[NUM_HOME_PORTS] = { pp0, pp1, pp2, pp3 };
 
 static const char *place_here(void)
 {
@@ -1359,13 +1360,13 @@ static const char *place_here(void)
             pa = NUM_DUNGEONS + d;
         }
     } else if (k == CELL_HOME) {
-        for (i = 0; i < 5; ++i) {
+        for (i = 0; i < HOME_SPOTS; ++i) {
             if (home_fx[i] == lx && home_fy[i] == ly) {
                 break;
             }
         }
         land = ISLE_HOME;
-        if (i < 5) {            /* (the lair, 3, is no place to go in) */
+        if (i < HOME_SPOTS) {   /* (the lair, 3, is no place to go in) */
             pk = home_pk[i];
             pa = home_pa[i];
         }
@@ -1396,6 +1397,9 @@ static const char *place_here(void)
     if (pk == PK_TOWN) {
         if (pa < NUM_TOWNS) {
             return pn_town[pa];
+        }
+        if (pa >= TOWN_PORT) {
+            return port_name[pa - TOWN_PORT];
         }
         d = pa > TOWN_PROC ? pa - TOWN_PROC - 1 + ISL_LAND : land;
         return pn_gen[(lore_seed + TOWN_STRIDE * d) & (TOWN_COUNT - 1)];
@@ -1439,6 +1443,27 @@ void w_arrived(void)
     }
 }
 
+/* Into dungeon pa (place_here()'s), if its seal is broken (dungeon_key);
+   else a refusal, and the hero stays on the square. A sea cave's has no
+   seal; one fallen in is not here (isl_draw.s draws ground). Where there
+   is room for it: the engines are full in different places. */
+#ifdef OW_REU
+#pragma code-name (push, "HICODE")    /* (OW-REU's slot is full) */
+#else
+#pragma code-name (push, "OVWCODE")   /* (OW-CPU's HICODE is full) */
+#endif
+static void to_dungeon_pa(void)
+{
+    if (pa < NUM_DUNGEONS) {
+        if (!(items & dungeon_key[pa])) {
+            refuse(sealed);
+            return;
+        }
+    }
+    to_dungeon(pa);
+}
+#pragma code-name (pop)
+
 /* + (or fire, k 1): into the place on the hero's square. */
 unsigned char __fastcall__ w_use(unsigned char k)
 {
@@ -1463,11 +1488,13 @@ unsigned char __fastcall__ w_use(unsigned char k)
     if (k != '-' && place_here()) {
         if (pk == PK_TOWN) {
             if (pa > TOWN_PROC) {       /* an island's: made for the */
-                isl_mark(pa - (TOWN_PROC + 1));     /* level found at */
+                if (pa < TOWN_PORT) {   /* level found at (not a port's) */
+                    isl_mark(pa - (TOWN_PROC + 1));
+                }
             }
             to_town(pa);
         } else {
-            to_dungeon_if(pa);
+            to_dungeon_pa();
         }
         return 1;
     }

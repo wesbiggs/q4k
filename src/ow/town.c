@@ -428,15 +428,21 @@ void t_enter(void)
         hero.y    = town_sy[index];
     } else {
         /* An island's (q4k/isles.h) is made as if its land were one of its
-           own, ISL_LAND + its cell, of a ground of its own. */
+           own, ISL_LAND + its cell, of a ground of its own; a port's
+           (game.h's TOWN_PORT) as if its own land too, past the islands',
+           on home's ground. */
         y = land;
         if (index > TOWN_PROC) {
             land = index - (TOWN_PROC + 1) + ISL_LAND;
-            isle_biome = land % 5;
+            isle_biome = index >= TOWN_PORT ? home_biome : land % 5;
         }
         town_gen();             /* the people, the way out and where to stand */
         if (!resuming) {
-            entering = town_gen_name();
+            if (index >= TOWN_PORT) {
+                entering = port_name[index - TOWN_PORT];
+            } else {
+                entering = town_gen_name();
+            }
         }
         land = y;
     }

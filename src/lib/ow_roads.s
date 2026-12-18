@@ -1,8 +1,8 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; The open world's roads on home (Keldmarch): one network joining Millford,
-; the castle, home's own town and the four ports, laid once home is built
-; into the vault and given its levels (src/lib/elev.s), and kept there with
-; the land. It runs in ow-roads (src/roads/roads.s), which the bootstrap
+; the castle, home's own town and the four port towns, laid once home is
+; built into the vault and given its levels (src/lib/elev.s), and kept there
+; with the land. It runs in ow-roads (src/roads/roads.s), which the bootstrap
 ; (src/openworld.c) loads for it. tools/roadref.py is the same algorithm in
 ; Python, step for step, and says why it is this one; tools/roadref.py
 ; --machine holds the two up against each other.
@@ -13,8 +13,8 @@
 ; way back from there to the network is laid as road; again, until no place
 ; is left or none can be reached. A road goes only on grass, forest, sand
 ; and swamp, never on a mountain or water nor through another place, and
-; four ways. A landing reached is road itself at the end, so the road meets
-; the ship.
+; four ways. At the end each landing becomes its port's town, and a road to
+; it stops beside it, as at any place.
 ;
 ; The search is Dijkstra's, with a queue for each distance in reach (Dial's
 ; algorithm): a step costs one on one level and C onto another, so a road
@@ -475,24 +475,9 @@ try:    ldy offs,x
 @no:    clc
         rts
 
-; Every road into home, and the landings it reached with it, so that a
-; road runs down to the ship moored there.
-lay:    lda #3
-        sta tmp4
-@land:  ldx tmp4
-        ldy _isle_port_y,x
-        lda _isle_port_x,x
-        tax
-        jsr square
-        ldy #0
-        lda (ptr4),y
-        cmp #JOINED
-        bne :+
-        lda #ROAD
-        sta (ptr4),y
-:       dec tmp4
-        bpl @land
-        jsr vault_enter
+; Every road into home; and on each landing a town, the port's (game.h's
+; TOWN_PORT), which the road to it ends at as any place's does.
+lay:    jsr vault_enter
         lda #<HOME
         sta ptr1
         sta ptr2
@@ -514,4 +499,20 @@ lay:    lda #3
         inc ptr2+1
         dex
         bne @sq
+        lda #3
+        sta tmp4
+@port:  ldx tmp4
+        ldy _isle_port_y,x
+        lda _isle_port_x,x
+        tax
+        jsr square              ; its square in GRID, and so in HOME
+        lda ptr4+1
+        clc
+        adc #>(HOME - GRID)
+        sta ptr4+1
+        lda #T_TOWN
+        ldy #0
+        sta (ptr4),y
+        dec tmp4
+        bpl @port
         jmp vault_leave

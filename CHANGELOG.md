@@ -65,6 +65,10 @@ classic game's.
   stairs down would be; bring it up to the king for 100 gold and the
   Hollow Crown. The help screen has a line for each of the two new stages,
   and `tools/owsaveconv.py` brings a save from before them up to date.
+- Keldmarch's four ports are towns, each made by the land's seed as the
+  other made towns are, with shops and an inn of home's: Kingsport, where
+  the king's ship lies, and round the coast from it Port Fairweather,
+  Fishcote and Cliffhaven. A road to one ends at its gate.
 - One ship, the king's, lies at the port nearest the castle. Bring him the
   Emberstone out of the Hollow Crown and he lends it: step onto it to board
   it, and off onto any land, where it waits for you; a diagonal step back

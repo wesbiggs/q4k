@@ -45,7 +45,7 @@
 /* What the land generator and the vault read and write of game.c's, which
    is not linked: defined here. */
 unsigned char lore_seed, land, local_w, local_h, quest_stage;
-unsigned char home_fx[NUM_HOME_PLACES], home_fy[NUM_HOME_PLACES];
+unsigned char home_fx[HOME_SPOTS], home_fy[HOME_SPOTS];
 
 /* A continent's first row in its cell, and its rows (src/ow/engine.c has
    the world's map). */
@@ -81,6 +81,9 @@ static void moor(unsigned char i, unsigned char x, unsigned char y,
    (cc65's offsetof is not a constant, so this checks the size instead). */
 typedef char hook_is_where_ow_splash_has_it
     [2 * (sizeof(OwWorld) == OW_HOOK_OFF + 7) - 1];
+typedef char st_places[2 * (OW_PLACES == NUM_HOME_PLACES) - 1];
+typedef char st_ports[2 * (OW_PORTS == NUM_HOME_PORTS) - 1];
+typedef char st_port_towns[2 * (TOWN_PORT == TOWN_PROC + 1 + ISL_CELLS) - 1];
 
 /* A file that has to be there. Nothing is said unless it is not. */
 static void need(const char *name, void *at)
@@ -319,6 +322,14 @@ int main(void)
         }
     }
     moor(0, isle_port_x[k], isle_port_y[k], 128, 64, 1);
+    /* The ports are towns (ow_roads.s puts them down), named from that
+       one, Kingsport, round the compass: their squares after home's
+       places, in that order (game.h's TOWN_PORT). */
+    for (d = 0; d < OW_PORTS; ++d) {
+        best = (k + d) & 3;
+        OW->port_x[d] = isle_port_x[best];
+        OW->port_y[d] = isle_port_y[best];
+    }
     /* A new game starts at Millford, as does the next world (N, which
        keeps the party): a save where it was saved. */
     if (!OW->saved) {

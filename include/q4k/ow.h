@@ -30,8 +30,9 @@
 #define Q4K_OW_H
 
 #define OW_MAGIC 0x5A           /* the block is filled in */
-#define OW_SHIPS 8
+#define OW_SHIPS 1              /* the king's (the engine's SHIPS) */
 #define OW_PLACES 5             /* home's: NUM_HOME_PLACES */
+#define OW_PORTS 4              /* and its ports': NUM_HOME_PORTS */
 
 /* What the bootstrap found of the REU. */
 #define OW_NO_REU   0
@@ -49,6 +50,10 @@ typedef struct {
     unsigned char slot[4];      /* which story place: slot.c's slot_of() */
     unsigned int  ship_x[OW_SHIPS];      /* in the world, 256 by 256 */
     unsigned char ship_y[OW_SHIPS];
+    unsigned char port_x[OW_PORTS], port_y[OW_PORTS];   /* home's port
+                                   towns, Kingsport first (game.h) */
+    unsigned char spare[13];     /* (where seven more ships were: so the
+                                   hook stays where ow_splash.s has it) */
     unsigned char hook;         /* the tests' way to press F1 or F3: below */
     unsigned char video;        /* OW_PAL, OW_NTSC */
     unsigned char saved;        /* the game came from a save, not F1 */
