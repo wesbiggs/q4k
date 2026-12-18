@@ -20,7 +20,9 @@ an older one is mended here instead, where there is room for it:
   $4A  before the dungeon below the castle (q4k/game.h's Q_SENT and
        Q_FOUND): every quest stage from the king's quest on is two
        later, and a party holding the Iron Sigil has the castle's chest
-       (DUN_CASTLE_BIT) already taken.
+       (DUN_CASTLE_BIT) already taken; and as $4B
+  $4B  before food: the block 2 bytes short (201), and a new game's food
+       given (20 rations, no meal due)
 
   tools/owsaveconv.py IN OUT      IN a PRG as the game saved it (copy it
                                   off the disk with c1541's -read)
@@ -33,10 +35,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import isleref          # noqa: E402
 
-ADDR = 0xCE37           # OWG_ADDR
-OWG_SIZE = 201
-MAGIC = 0x4B            # OWG_MAGIC
-V1, V2, V3, V4 = 0x47, 0x48, 0x49, 0x4A
+ADDR = 0xCE35           # OWG_ADDR
+OWG_SIZE = 203
+OLD_SIZE = 201          # $49's to $4B's block
+MAGIC = 0x4C            # OWG_MAGIC
+V1, V2, V3, V4, V5 = 0x47, 0x48, 0x49, 0x4A, 0x4B
+FOOD = 20                       # OWG_FOOD_START
 WFOG_SIZE = 512 + 4 * 248       # OWG_WFOG_SIZE: the lands' bits
 ISL_CELLS = 16                  # q4k/isles.h: ISL_STATE's bytes, after them
 
@@ -59,26 +63,39 @@ def stage_up(g):
 
 def convert(data):
     """The save (without its load address) brought up to MAGIC."""
-    if len(data) < OWG_SIZE - 8:
+    if len(data) < OLD_SIZE - 8:
         sys.exit("owsaveconv: too short for a save (%d bytes)" % len(data))
     magic = data[O_MAGIC]
     if magic == MAGIC:
         return data, "already this version"
-    if magic not in (V1, V2, V3, V4):
+    if magic not in (V1, V2, V3, V4, V5):
         sys.exit("owsaveconv: not a save of a version this knows ($%02X)"
                  % magic)
     if magic == V4:
-        g = bytearray(data)
+        g = bytearray(data[:OLD_SIZE])
+        bits = data[OLD_SIZE:]
         stage_up(g)
-        g[O_MAGIC] = MAGIC
-        return bytes(g), "from $%02X, the quest stage %d" % (magic,
-                                                             g[O_STAGE])
-    if magic in (V1, V2):
-        g = bytearray(data[:OWG_SIZE - 8]) + bytes(8)   # no maps
-        bits = data[OWG_SIZE - 8:]
+        what = "where it was, at quest stage %d" % g[O_STAGE]
+    elif magic == V5:
+        g = bytearray(data[:OLD_SIZE])
+        bits = data[OLD_SIZE:]
+        what = "where it was"
     else:
-        g = bytearray(data[:OWG_SIZE])
-        bits = data[OWG_SIZE:]
+        g, bits, what = mend_world(data, magic)
+    g += bytes([FOOD, 0])       # $4B: a new game's food, no meal due
+    g[O_MAGIC] = MAGIC
+    return bytes(g) + bits, "from $%02X, the party %s, with %d rations" % (
+        magic, what, FOOD)
+
+
+def mend_world(data, magic):
+    """$47-$49 up to $4B: the block (201 bytes), the bits, what was done."""
+    if magic in (V1, V2):
+        g = bytearray(data[:OLD_SIZE - 8]) + bytes(8)   # no maps
+        bits = data[OLD_SIZE - 8:]
+    else:
+        g = bytearray(data[:OLD_SIZE])
+        bits = data[OLD_SIZE:]
     wx, = struct.unpack_from("<H", g, O_WX)
     wy = g[O_WY]
     c, r = wx >> 6, wy >> 6
@@ -96,12 +113,11 @@ def convert(data):
     struct.pack_into("<HB", g, O_WX, wx, wy)
     g[O_SHIPS] = 0
     stage_up(g)
-    g[O_MAGIC] = MAGIC
     if len(bits) >= WFOG_SIZE:
         bits = bits[:WFOG_SIZE] + bytes(ISL_CELLS)
     else:
         bits = b""              # (none seen, as such a save always was)
-    return bytes(g) + bits, "from $%02X, the party %s" % (magic, what)
+    return g, bits, what
 
 
 def main():

@@ -99,7 +99,7 @@ by how much). Room is usually found by moving code to assembly, to
 - **`$CF00-$CFFF` is the probe page** (`include/q4k/probe.h`) in every cfg.
   Above what the probe uses, `$CF14` on is the loading icon's in the engines
   and `BSS2` elsewhere (ld65 does not clear `BSS2`).
-- **The game block** (`OwGame`, `include/q4k/owgame.h`, `$CE37-$CEFF`) is
+- **The game block** (`OwGame`, `include/q4k/owgame.h`, `$CE35-$CEFF`) is
   what every program leaves alone and what a save is. ld65 does not clear
   it. Put a new field last. If a field moves or the block grows, update all
   of: `OWG_ADDR`, `OWG_SIZE`, the engines' cfg (`_party`, BSS end),

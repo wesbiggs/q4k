@@ -156,7 +156,7 @@ unsigned char has(unsigned char item)
 typedef char owgame_is_what_mkowsave_writes[2 * (sizeof(OwGame) == OWG_SIZE) - 1];
 typedef char owgame_fits_below_the_probe[2 * (OWG_ADDR + OWG_SIZE <= 0xCF00) - 1];
 /* stlow.s has these by number. */
-typedef char st_g[2 * (OWG_ADDR == 0xCE37) - 1];
+typedef char st_g[2 * (OWG_ADDR == 0xCE35) - 1];
 typedef char st_count[2 * (offsetof(OwGame, party_count) == 86) - 1];
 typedef char st_level[2 * (offsetof(OwGame, party_level) == 87) - 1]; /* islmark.s */
 typedef char st_gold[2 * (offsetof(OwGame, gold) == 90) - 1];
@@ -164,6 +164,7 @@ typedef char st_turn[2 * (offsetof(OwGame, game_turn) == 92) - 1];
 typedef char st_potions[2 * (offsetof(OwGame, potions) == 94) - 1];
 typedef char st_arrows[2 * (offsetof(OwGame, arrows) == 95) - 1];
 typedef char st_quiet[2 * (offsetof(OwGame, quiet) == 138) - 1];
+typedef char st_gfood[2 * (offsetof(OwGame, food) == 201) - 1];
 typedef char st_actor[2 * (sizeof(Actor) == 21) - 1];
 typedef char st_hp[2 * (offsetof(Actor, hp) == 2) - 1];
 typedef char st_name[2 * (offsetof(Actor, name) == 4) - 1];
@@ -634,6 +635,44 @@ static void __fastcall__ say_what(const char *s)
 {
     sm_ink = COLOR_WHITE;
     sm_say(s);
+}
+
+/* The party eats: world.c's w_after() calls this after each step on the
+   overworld, at sea and on the isles as on land (not in a place, nor L's
+   view). A ration every OWG_MEAL turns there (owgame.h's meal counts
+   them, so a turn in a town is not one), said when it leaves the party
+   low and when it was the last; out of food, each of the party loses a
+   hit point a meal instead, down to one, and is told why again. */
+static const char s_lowfood[] = "The party is low on rations.";
+static const char s_nofood[]  = "The party is out of food.";
+
+void hunger(void)
+{
+    Actor *a;
+
+    if (++G->meal < OWG_MEAL) {
+        return;
+    }
+    G->meal = 0;
+    if (G->food) {
+        if (--G->food == OWG_FOOD_LOW) {
+            sm_ink = COLOR_YELLOW;
+            sm_say(s_lowfood);
+            return;
+        }
+        if (G->food) {
+            st_food();          /* (stlow.s: the number, if it shows) */
+            return;
+        }
+    } else {
+        for (a = party; a < party + G->party_count; ++a) {
+            if (a->hp > 1) {
+                --a->hp;
+            }
+        }
+    }
+    sm_ink = COLOR_RED;
+    sm_say(s_nofood);
 }
 
 /* L where nothing is: one time in grave_odds the dead rise from the

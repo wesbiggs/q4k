@@ -103,6 +103,14 @@ classic game's.
   name under them, and the party's draughts, arrows and gold by their
   pictures. Anything said takes them until the next step; `SPACE` hides
   them for a bigger map.
+- The party carries food: 20 rations at the start, up to 99, shown by an
+  apple beside the gold and on the party screen (`I`). Every 20 steps on
+  the overworld (at sea and on the isles too, not in a town or a dungeon)
+  the party eats one; at 5 left "The party is low on rations.", and at none
+  "The party is out of food.", after which every 20 steps cost each of the
+  party a hit point (never the last one). An inn sells rations at 5 marks
+  each. A saved game from before food will not load as it is:
+  `tools/owsaveconv.py` brings it up to date, with 20 rations.
 - Keys on the map: `+` and `-` as above, `L` looks about, `P` is a draught
   for whoever is worst hurt, `I` is the party screen, `M` and `SHIFT+M`
   turn the music and the effects off and on, `?` lists the keys, the

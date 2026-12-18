@@ -265,5 +265,8 @@ void st_arrived(void);          /* a step ends: a chest is opened */
 void st_chests(void);           /* a dungeon level built: the open ones */
 void st_tchests(void);          /* a place's roofs put on or off: the same */
 void st_bob(void);              /* the keeper idles */
+void st_food(void);             /* the food eaten: its number again */
+void hunger(void);              /* (engine.c) a step on the overworld: a
+                                   meal due, or hunger */
 
 #endif /* OW_ENGINE_H */

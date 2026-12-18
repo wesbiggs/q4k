@@ -938,7 +938,7 @@ _wf_byte_:
 
 ; unsigned char __fastcall__ wf_save(unsigned char lfn) -- the save, to
 ; logical file lfn (open for writing, a PRG): its load address, the game
-; block (owgame.h, $CE37, OWG_SIZE) and then what the party has seen of the
+; block (owgame.h, $CE35, OWG_SIZE) and then what the party has seen of the
 ; land (OWG_WFOG) and, straight after it, where they have been on the
 ; islands (q4k/isles.h's ISL_STATE, $FBE0, ISL_CELLS bytes), which KERNAL
 ; SAVE cannot read (it reads the ROM there):
@@ -946,8 +946,8 @@ _wf_byte_:
 ; KERNAL's status (0: all went). Only fixed addresses: OW-DATA's.
         .export _wf_save
 
-OWG_ADDR  = $CE37
-OWG_SIZE  = 201
+OWG_ADDR  = $CE35
+OWG_SIZE  = 203
 WFOG_SIZE = 512 + 4 * 248 + 16 ; and ISL_STATE's ISL_CELLS, which follow
 CHKOUT  = $FFC9
 CHROUT  = $FFD2

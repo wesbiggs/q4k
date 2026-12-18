@@ -7,7 +7,7 @@
  * bootstrap, the engines, the party's making, the talk ...: q4k/ow.h), so
  * the game itself -- the party, the purse, the story and where everyone
  * is -- lives in one block at a fixed address that every one of them leaves
- * alone: $CE37-$CEFF, between the engines' BSS and the probe page (every
+ * alone: $CE35-$CEFF, between the engines' BSS and the probe page (every
  * cfg of the open world's keeps it out of BSS, and ld65 does not clear it).
  * A program that keeps the game's own variables (actor.c's, game.c's)
  * copies them in from here when it starts and back before it goes
@@ -23,8 +23,8 @@
 #include <q4k/actor.h>
 #include <q4k/game.h>
 
-#define OWG_ADDR  0xCE37
-#define OWG_MAGIC 0x4B          /* a game is made: the party, the rest; the
+#define OWG_ADDR  0xCE35
+#define OWG_MAGIC 0x4C          /* a game is made: the party, the rest; the
                                    save's version, too, which the bootstrap
                                    takes no other of: tools/owsaveconv.py
                                    brings an older one up to it */
@@ -104,7 +104,19 @@ typedef struct {
        x and y are the land's own (home's 64 by 64, a continent's 64 by 31),
        not the world's. Last, as they came last. */
     unsigned int  tmap[OWG_MAPS];
+    /* The party's food (src/ow/engine.c's hunger()): rations, up to
+       OWG_FOOD_MAX, bought at an inn (src/lib/inn.c), one eaten every
+       OWG_MEAL turns on the overworld, which `meal` counts toward. Out of
+       food, each of the party loses a hit point a meal instead, down to
+       one (hunger never kills). Last, as they came last. */
+    unsigned char food;
+    unsigned char meal;
 } OwGame;
+
+#define OWG_FOOD_MAX   99
+#define OWG_FOOD_START 20
+#define OWG_FOOD_LOW   5        /* "The party is low on rations." */
+#define OWG_MEAL       20
 
 #define OWG_TMAP(land, x, y) \
     (((unsigned int)((land) + 1) << 12) | ((unsigned int)(y) << 6) | (x))
@@ -144,7 +156,7 @@ typedef struct {
 
 /* Its size, which tools/mkowsave.py writes too: the engine checks that the
    two agree, and that it fits under the probe page. */
-#define OWG_SIZE 201
+#define OWG_SIZE 203
 
 /* The game's own variables from the block, and back. */
 void owg_in(void);
