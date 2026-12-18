@@ -14,6 +14,7 @@
 
 #include <c64.h>
 #include <peekpoke.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <q4k/actor.h>
@@ -22,6 +23,7 @@
 #include <q4k/music.h>
 #include <q4k/music_map.h>
 #include <q4k/ow.h>
+#include <q4k/owgame.h>
 #include <q4k/rle.h>
 #include <q4k/tiles.h>
 #include <q4k/town_data.h>
@@ -29,6 +31,14 @@
 
 #include <q4k/isles.h>
 #include "engine.h"
+
+/* The place's code the dungeon's overlay has too (place.h), its static
+   locals in the overlay's BSS, not the core's. */
+#pragma rodata-name (push, "OVTCODE")
+#pragma bss-name (push, "OVTBSS")
+#include "place.h"
+#pragma bss-name (pop)
+#pragma rodata-name (pop)
 
 /* The villager's sprite frames, after the hero's six (assets/overworld.txt:
    it and its bob), and the robes' colours, one a person. */
@@ -401,14 +411,16 @@ void t_enter(void)
     if (index < NUM_TOWNS) {
         /* Unpacked into the end of local[] and moved up into its rows,
            which never overtake what is still to move: 64 * h + w <= 2112,
-           true for anything up to 40 by 25. */
+           true for anything up to 40 by 25. So memcpy(), which copies
+           from the first byte up, not memmove(), one more routine in the
+           core. */
         local_w = town_w[index];
         local_h = town_h[index];
         n = (unsigned int)local_w * local_h;
         src = local + sizeof(local) - n;
         rle_unpack(src, town_map[index], n);
         for (y = 0; y < local_h; ++y, src += local_w) {
-            memmove(local + LOCAL_AT(0, y), src, local_w);
+            memcpy(local + LOCAL_AT(0, y), src, local_w);
         }
         here_ents = town_ents + town_ent_first[index];
         here_n    = town_ent_first[index + 1] - town_ent_first[index];

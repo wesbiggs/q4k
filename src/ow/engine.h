@@ -186,12 +186,11 @@ extern unsigned char isl_fell;  /* and set by it, for the world to say */
 extern unsigned char chest_bit; /* the looted[] bit of the level's first
                                    chest (stlow.s's st_chests()) */
 
-/* L, the overlays' (ov_look): what they found, said and taken -- gold or
-   draughts -- and a looted[] bit taken (0, and said, if it was before); or
-   nothing, when the dead may rise from `ground` (NONE: never, as in a
-   town). Neither returns from a fight. */
-void __fastcall__ loot_found(unsigned char draughts, unsigned int amount);
-unsigned char __fastcall__ take_bit(unsigned char bit);
+/* L, the overlays' (ov_look), when nothing is found: the dead may rise
+   from `ground` (NONE: never, as in a town). It does not return from a
+   fight. What they find, and the looted[] bits they take, are said by
+   place.h's loot_found() and take_bit(), in the town's and the dungeon's
+   overlays. */
 void __fastcall__ look_nothing(unsigned char ground);
 extern unsigned char grave_odds;
 /* A way that is shut: the refusal's sound, and why, in cyan (sm_ink is
@@ -210,14 +209,10 @@ void next_frame(void);
 void play_for(unsigned char scene);
 unsigned char tile_at(unsigned char x, unsigned char y);
 unsigned char passable(unsigned char x, unsigned char y);
-/* Whether a step that way can be taken in a place: onto open ground, and on
-   a diagonal not squeezing between two corners. */
-unsigned char __fastcall__ place_step(unsigned char d);
 unsigned char hero_frame(unsigned char d, unsigned char st);
 void place_camera(void);
 void leave_area(void);
 void __fastcall__ tileset(const char *set);
-void build_area(const char *set, unsigned char w, unsigned char h);
 void __fastcall__ show_area(unsigned char x, unsigned char y);
 
 /* The overlays: which one is wanted next, and which is in the slot. An

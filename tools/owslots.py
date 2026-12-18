@@ -44,7 +44,7 @@ def part_of(obj):
     if base in ("ow_isle.o", "genbuild.o", "wfog.o", "roamcall.o"):
         return "world"
     if base in ("ow_tgen.o", "ow_town_gen.o", "ow_town_data.o",
-                "ow_town_maps.o"):
+                "ow_town_maps.o", "ow_rle.o"):
         return "town"
     for p in SEGS:
         if base.startswith(p + "-"):

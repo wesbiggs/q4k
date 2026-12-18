@@ -29,6 +29,7 @@ in that tag's history.
 | Monsters roaming the overworld | `src/ow/roam.s`, `src/ow/roamcall.s` |
 | Towns, castle, roofs, people, talk trigger | `src/ow/town.c` |
 | Dungeons, their monsters, their fog | `src/ow/dungeon.c`, `src/ow/foes.s` |
+| What towns and dungeons both do (a place built, a step, loot found), a copy in each overlay | `src/ow/place.h` |
 | Party's lines in the text window, code below `$0801` | `src/ow/stlow.s`, `src/ow/stname.s` (the names, in Puyallup) |
 | The fight's panel: the names in Puyallup, as the party's lines | `src/fight/names.s`, `show_party()` in `src/fight/fight.c` |
 | `L`, looking about the map | `src/ow/look.s` |

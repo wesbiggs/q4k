@@ -187,11 +187,6 @@ typedef char st_lootsize[2 * (sizeof(Loot) == 6) - 1];
    literals there whatever the rodata pragma says, so they are arrays. */
 #pragma rodata-name (push, "HICODE")
 #pragma data-name (push, "HICODE")
-static const char s_draught[] = "You find a draught.";
-static const char s_find[] = "You find ";
-static const char s_draughts[] = " draughts.";
-static const char s_gold[] = " gold.";
-static const char s_taken[] = "You've already taken everything.";
 static const char s_dead[] = "You dig, and the dead rise!";
 static const char s_nothing[] = "You dig, and find nothing.";
 static const char s_quit[] = "Quit to the title? Y or N";
@@ -357,16 +352,6 @@ unsigned char passable(unsigned char x, unsigned char y)
         }
     }
     return ow_pass[(tile_at(x, y) - 0x60) & 63];
-}
-
-unsigned char __fastcall__ place_step(unsigned char d)
-{
-    signed char dx = dirdx[d], dy = dirdy[d];
-
-    if (!passable(hx + dx, hy + dy)) {
-        return 0;
-    }
-    return !dx || !dy || passable(hx + dx, hy) || passable(hx, hy + dy);
 }
 
 /* A direction held down: the stick, or a key still down in the matrix.
@@ -646,41 +631,6 @@ static void __fastcall__ say_what(const char *s)
     sm_say(s);
 }
 
-/* L found something: draughts or gold, said, and a turn spent. */
-void __fastcall__ loot_found(unsigned char draughts, unsigned int amount)
-{
-    ++G->game_turn;
-    if (draughts) {
-        G->potions += (unsigned char)amount;
-        if (amount == 1) {
-            say_what(s_draught);
-            return;
-        }
-    } else {
-        G->gold += amount;
-    }
-    strcpy(said, s_find);
-    utoa(amount, said + 9, 10);
-    strcat(said, draughts ? s_draughts : s_gold);
-    sm_ink = COLOR_YELLOW;
-    sm_say(said);
-}
-
-/* Bit `bit` of looted[]: 1 if it was not yet, and it is now; 0, said, if
-   it was. */
-unsigned char __fastcall__ take_bit(unsigned char bit)
-{
-    unsigned char mask = 1 << (bit & 7);
-
-    bit >>= 3;
-    if (looted[bit] & mask) {
-        say_what(s_taken);
-        return 0;
-    }
-    looted[bit] |= mask;
-    return 1;
-}
-
 /* L where nothing is: one time in grave_odds the dead rise from the
    ground (none in a town, where `ground` is NONE, nor with OWG_CALM), as
    the game's look() has it. Poke-able: 0 is never (and enc_always, the
@@ -900,23 +850,6 @@ void __fastcall__ tileset(const char *set)
             play_for(scene_now);
         }
     }
-}
-
-/* A place's map, from local[], into WORLD, with the people in it, in the
-   tile set `set` (which says what is beyond the map's edge). */
-void build_area(const char *set, unsigned char w, unsigned char h)
-{
-    unsigned char y;
-
-    sm_npc_n = 0;               /* nobody, until the people are shown */
-    sm_torus = 0;               /* a place has edges */
-    tileset(set);
-    memset(WORLD, sm_offtile, 64 * 64);
-    for (y = 0; y < h; ++y) {
-        memcpy(WORLD + (unsigned int)y * 64, local + LOCAL_AT(0, y), w);
-    }
-    area_w = w;
-    area_h = h;
 }
 
 /* The camera on the hero at engine square (x, y) of the new area, drawn,

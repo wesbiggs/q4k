@@ -47,6 +47,7 @@
 #include <q4k/isles.h>
 #include <q4k/music_map.h>
 #include <q4k/ow.h>
+#include <q4k/owgame.h>
 #include <q4k/tiles.h>
 
 #include "engine.h"
@@ -59,6 +60,13 @@
    are run as code. */
 #pragma rodata-name ("OVDCODE")
 #pragma data-name ("OVDCODE")
+
+/* The place's code the town's overlay has too (place.h), its static
+   locals in the overlay's BSS, not the core's (OVDBSS is not OVDCODE: no
+   static local is put at a function's start). */
+#pragma bss-name (push, "OVDBSS")
+#include "place.h"
+#pragma bss-name (pop)
 
 #define FOES OWG_FOES
 
