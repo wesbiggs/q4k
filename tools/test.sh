@@ -499,6 +499,25 @@ u_ow_dig() {
     fi
 }
 
+# The same dig with the purse and the packs nearly full: the gold stops
+# at 65535 and the draughts at 99 (owgame.h's OWG_GOLD_ADD and
+# OWG_POTIONS_MAX), where they once wrapped round to next to nothing.
+u_ow_dig_full() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke party+193=19 \
+        --poke party+194=87 --poke grave_odds=0 --poke party+90=65500 \
+        --poke party+94=98 --keys "jj+" \
+        --settle 20 --until 'You dig up 159 gold and 2 draughts!' \
+        --until-peek party+193:2=0 \
+        --peek party+193:2 --peek party+90:2 --peek party+94 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "0 65535 99 " ]; then
+        result PASS openworld-dig-full
+    else
+        result FAIL openworld-dig-full "map, gold, draughts: ${got:-?}; not 0 65535 99"
+    fi
+}
+
 # Into the Hollow Crown from the quick start, for the dungeon's units.
 ow_enter=dddssssssssssssssssdsssssaasaaaaaa+a
 
@@ -689,7 +708,7 @@ run_unit() {
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
-        openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
+        openworld-spoils|openworld-dig|openworld-dig-full|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -701,6 +720,7 @@ run_unit() {
                 openworld-aside) u_ow_aside ;;
                 openworld-spoils) u_ow_spoils ;;
                 openworld-dig) u_ow_dig ;;
+                openworld-dig-full) u_ow_dig_full ;;
                 openworld-foes) u_ow_foes ;;
                 openworld-keeper) u_ow_keeper ;;
                 openworld-keeper-talk) u_ow_keeper_talk ;;
@@ -729,7 +749,7 @@ all_units() {
     echo openworld-save checkisle openworld-foes openworld-aside openworld-fight \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv
 }
 

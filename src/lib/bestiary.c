@@ -39,6 +39,8 @@ const Wanderer wanderers[] = {
     { 7, { "A drake",     32, 12, 5, 35, 45, T_DRAKE,    TC_DRAKE,    17, 1 } },
 };
 const unsigned char num_wanderers = sizeof(wanderers) / sizeof(wanderers[0]);
+typedef char wanderers_as_battle_h_names_them[
+    2 * (sizeof(wanderers) / sizeof(wanderers[0]) == W_COUNT) - 1];
 
 /* The continents' own, met nowhere else: two to a land, by what it is mostly
    made of (BIOME_* order), one that closes in and one that shoots. These are

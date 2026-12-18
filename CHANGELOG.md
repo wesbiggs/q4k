@@ -116,6 +116,10 @@ classic game's.
   party a hit point (never the last one). An inn sells rations at 5 marks
   each. A saved game from before food will not load as it is:
   `tools/owsaveconv.py` brings it up to date, with 20 rations.
+- The party's gold stops at 65535 and its draughts at 99: winnings, a
+  dug-up hoard or a chest past either no longer wrap round to almost
+  nothing, and the apothecary says the packs are full at 99. (The king's
+  rewards, which come once each, are not checked.)
 - Keys on the map: `+` and `-` as above, `L` looks about, `P` is a draught
   for whoever is worst hurt, `I` is the party screen, `M` and `SHIFT+M`
   turn the music and the effects off and on, `?` lists the keys, the

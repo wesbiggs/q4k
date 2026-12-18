@@ -238,7 +238,7 @@ static unsigned char award(unsigned char y)
     Actor *a;
 
     party_xp += xp;
-    gold += pay;
+    GOLD_ADD(pay);
     gotoxy(1, y);
     textcolor(COLOR_WHITE);
     cputs("You gain ");
@@ -364,12 +364,13 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
         ground = T_LAIR;
         break;
     case OWF_UNDEAD:
-        /* battle_undead(): the skeletons, or past level 5 a wraith (fixed
-           places in wanderers[]), woken by a grave robber. */
+        /* battle_undead(): the skeletons, or past level 5 a wraith (by
+           their places in wanderers[], battle.h's W_*), woken by a grave
+           robber. */
         if (party_level >= 6) {
-            pick(&wanderers[9].m, 1);
+            pick(&wanderers[W_WRAITH].m, 1);
         } else {
-            pick(&wanderers[6].m, (unsigned char)(1 + rand() % 2));
+            pick(&wanderers[W_SKELETON].m, (unsigned char)(1 + rand() % 2));
         }
         ground = G->area == AREA_DUNGEON ? T_FLOOR : arg;
         break;

@@ -104,7 +104,7 @@ by how much). Room is usually found by moving code to assembly, to
   it. Put a new field last. If a field moves or the block grows, update all
   of: `OWG_ADDR`, `OWG_SIZE`, the engines' cfg (`_party`, BSS end),
   `foes.s`'s `FOE_A`, `stlow.s`'s base, `tools/mkowsave.py`,
-  `tools/test.sh`'s `party+N` peeks, and add a version step to
+  `tools/test.sh`'s `party+N` peeks and pokes (goldens' `.cmd`s too), and add a version step to
   `tools/owsaveconv.py` (bump `OWG_MAGIC`; the bootstrap takes only the
   current version).
 - **owtown's `$4000-$63FF` and owtalk's `$4000-$7F3F` are the bitmap** the

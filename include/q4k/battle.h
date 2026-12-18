@@ -118,6 +118,13 @@ typedef struct {
 } Wanderer;
 
 extern const Wanderer      wanderers[];
+/* wanderers[]'s places, for those picked by name (the dead L wakes:
+   ow_fight.c). A monster added to the table is added here too, in its
+   place: bestiary.c fails to compile if the two counts differ. */
+enum {
+    W_RAT, W_GOBLIN, W_WOLF, W_WASP, W_CUTTHROAT, W_BANDIT, W_SKELETON,
+    W_BONE_ARCHER, W_OGRE, W_WRAITH, W_DRAKE, W_COUNT
+};
 extern const unsigned char num_wanderers;
 extern const Monster       natives[];   /* two a biome, a continent's own */
 extern const Monster       keepers[NUM_DUNGEONS];
