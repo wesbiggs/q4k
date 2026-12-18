@@ -21,6 +21,9 @@ unsigned char isl_level(void)
         /* (a sea cave: not the three deep places, nor the castle's) */
         c = G->place - NUM_DUNGEONS;
     } else if (G->area == AREA_TOWN && G->place > TOWN_PROC) {
+        if (G->place >= TOWN_PORT) {
+            return 0;           /* a port's (game.h): home's, as it is */
+        }
         c = G->place - (TOWN_PROC + 1);
     } else {
         return 0;

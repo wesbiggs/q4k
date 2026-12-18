@@ -169,7 +169,8 @@ so a new game has the castle, the Hollow Crown and Maldrath's lair somewhere
 new, and in the same place every time you come back to them in the same game.
 Keldmarch is in the middle of a sea that wraps round both ways, with a
 continent across the water to each side of it. Roads join its towns, the
-castle and its four ports.
+castle and its four ports, each a town: Kingsport, Port Fairweather,
+Fishcote and Cliffhaven.
 
 Step onto a town, the castle or a dungeon and its name is shown; press `+`
 (or the stick's button) to go in. In a town a building you are not in shows
@@ -206,7 +207,7 @@ water at you, and are fought on the ship's deck -- they cannot leave the
 water (most spit at you from it), and you cannot leave the deck; only the
 killer eagles come down onto it.
 
-The king's ship lies at the port nearest the castle. Bring him the
+The king's ship lies at Kingsport, the port nearest the castle. Bring him the
 Emberstone out of the Hollow Crown and he lends it to you: step onto it to
 board it, sail the open water, and step off onto any land, where it waits for
 you. The quest (`?`) says which way across the sea the next land lies. Wardlow, Ashcombe, the Drowned Stair and

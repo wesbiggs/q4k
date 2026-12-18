@@ -201,6 +201,9 @@ void __fastcall__ refuse(const char *why);
    NAME." once the window is up (say_entering()), unless it is hidden. */
 extern const char *entering;
 void say_entering(void);
+/* Home's ports' towns' names (game.h's TOWN_PORT), Kingsport first: the
+   world overlay's (world.c, in HICODE), which the town's says too. */
+extern const char *const port_name[NUM_HOME_PORTS];
 /* "You have a new task!", if a talk or a fight moved the quest on
    (OW_NEWTASK in q4k/ow.h), once. */
 void say_new_task(void);

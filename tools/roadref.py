@@ -5,13 +5,14 @@
 After home is built, the bootstrap (src/openworld.c) loads the ow-roads
 module (src/roads/roads.s), which works out home's levels (elev.s,
 tools/elevref.py) and then lays one network of roads joining Millford, the
-castle, home's own town and the four ports. It is Prim's algorithm on the
-grid: a search from everything already joined (Millford at first, then every
-road square and every place joined so far) stops at the first place not yet
-joined that it meets, which is therefore the nearest, and the way back to
-the network is laid as road; then again, until every place is joined. A
-road is laid only on grass, forest, sand and swamp -- never on a mountain or
-water, nor through another place -- and four ways, never diagonally.
+castle, home's own town and the four ports, and then makes each landing its
+port's town. The roads are Prim's algorithm on the grid: a search from
+everything already joined (Millford at first, then every road square and
+every place joined so far) stops at the first place not yet joined that it
+meets, which is therefore the nearest, and the way back to the network is
+laid as road; then again, until every place is joined. A road is laid only
+on grass, forest, sand and swamp -- never on a mountain or water, nor
+through another place -- and four ways, never diagonally.
 
 The search is Dial's: a step costs 1 on the level it is on and C (4) onto
 another level, so a road keeps to one level where it can and goes up or
@@ -154,13 +155,13 @@ def lay(tiles, places, ports, stats=None):
         g[j] = BLOCK
         trace(g, i)
         g[j] = JOINED
-    # A landing reached is road too, down to the ship moored beside it.
-    for x, y in ports:
-        if g[y * W + x] == JOINED:
-            g[y * W + x] = ROAD
     for i in range(W * H):
         if not g[i] & BLOCK and g[i] & ROAD:
             tiles[i] = T_ROAD
+    # Each landing is its port's town (game.h's TOWN_PORT), which the road
+    # to it ends beside, as at any place.
+    for x, y in ports:
+        tiles[y * W + x] = ir.T_TOWN
 
 
 def trace(g, i):

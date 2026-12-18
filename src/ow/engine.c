@@ -142,7 +142,7 @@ const char ts_dungeon[]   = "t.dungeon";
    for. (The land generator is linked: its own variables are its own.) */
 unsigned char depth, land, local_w, local_h, quest_stage, lore_seed;
 unsigned char items, looted[LOOTED_BYTES];
-unsigned char home_fx[NUM_HOME_PLACES], home_fy[NUM_HOME_PLACES];
+unsigned char home_fx[HOME_SPOTS], home_fy[HOME_SPOTS];
 unsigned char home_biome;
 const TownEnt *here_ents;
 unsigned char  here_n, here_ex, here_ey;
@@ -649,6 +649,7 @@ static const char s_nofood[]  = "The party is out of food.";
 void hunger(void)
 {
     Actor *a;
+    unsigned char n;
 
     if (++G->meal < OWG_MEAL) {
         return;
@@ -665,10 +666,12 @@ void hunger(void)
             return;
         }
     } else {
-        for (a = party; a < party + G->party_count; ++a) {
+        a = party;              /* (counted down: cc65's compare of */
+        for (n = G->party_count; n; --n) {  /* two pointers is long) */
             if (a->hp > 1) {
                 --a->hp;
             }
+            ++a;
         }
     }
     sm_ink = COLOR_RED;
@@ -1102,6 +1105,8 @@ static void take_block(void)
     home_biome = OW->home_biome;
     memcpy(home_fx, OW->home_fx, NUM_HOME_PLACES);
     memcpy(home_fy, OW->home_fy, NUM_HOME_PLACES);
+    memcpy(home_fx + NUM_HOME_PLACES, OW->port_x, NUM_HOME_PORTS);
+    memcpy(home_fy + NUM_HOME_PLACES, OW->port_y, NUM_HOME_PORTS);
     if (G->ships) {
         memcpy(ship_x, G->ship_x, sizeof ship_x);
         memcpy(ship_y, G->ship_y, sizeof ship_y);
