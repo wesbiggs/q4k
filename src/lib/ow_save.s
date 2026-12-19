@@ -27,20 +27,24 @@ CHRIN   = $FFCF
         .rodata
 
 ; The commands, in bytes (PETSCII capitals are ASCII's), with no drive
-; number (the drive's only one, 0). OW-TEMP's name is the first's, after
-; the S:, ended for cbm_save().
+; number (the drive's only one, 0). The first is sent nine bytes long, as
+; S:OW-TEMP; after its S: it is also the name OW-TEMP is written under
+; (ow_temp_name: a program file, for writing, ended for cbm_open() and
+; cbm_save()), so that the engines' OW-DATA holds it once.
 _ow_scratch_temp:
         .byte   $53, $3A                        ; S:
-        .byte   $4F, $57, $2D, $54, $45, $4D, $50, 0    ; OW-TEMP
-scratch_save:
-        .byte   $53, $3A                        ; S:
-        .byte   $4F, $57, $2D, $53, $41, $56, $45       ; OW-SAVE
+        .byte   $4F, $57, $2D, $54, $45, $4D, $50       ; OW-TEMP
+        .byte   $2C, $50, $2C, $57, 0                   ; ,P,W
 rename_save:
         .byte   $52, $3A                        ; R:
         .byte   $4F, $57, $2D, $53, $41, $56, $45, $3D  ; OW-SAVE=
         .byte   $4F, $57, $2D, $54, $45, $4D, $50       ; OW-TEMP
 
         .code                   ; (the engines' OW-DATA is full)
+
+scratch_save:
+        .byte   $53, $3A                        ; S:
+        .byte   $4F, $57, $2D, $53, $41, $56, $45       ; OW-SAVE
 
 ; By the command's number, X for cmd: its name and its length.
 cmd_lo: .byte   <_ow_scratch_temp, <scratch_save, <rename_save

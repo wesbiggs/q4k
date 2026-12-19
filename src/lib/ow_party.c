@@ -516,7 +516,7 @@ static unsigned char tunic(const char *name)
 
 /* The new game into OW-SAVE, over the one the disk came with, as the
    engine's F1 does (src/ow/engine.c's save_game()): through OW-TEMP, so
-   that a save that fails leaves the old one (src/lib/ow_save.c). The
+   that a save that fails leaves the old one (src/lib/ow_save.s). The
    border is light blue while the drive works; if it would not, the screen
    says so and waits for a key, and the game starts all the same. */
 static void save_new(void)

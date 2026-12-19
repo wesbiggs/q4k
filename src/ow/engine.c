@@ -143,7 +143,7 @@ const char ts_dungeon[]   = "t.dungeon";
    for. (The land generator is linked: its own variables are its own.) */
 unsigned char depth, land, local_w, local_h, quest_stage, lore_seed;
 unsigned char items, looted[LOOTED_BYTES];
-unsigned char home_fx[NUM_HOME_PLACES], home_fy[NUM_HOME_PLACES];
+unsigned char home_fx[HOME_SPOTS], home_fy[HOME_SPOTS];
 unsigned char home_biome;
 const TownEnt *here_ents;
 unsigned char  here_n, here_ex, here_ey;
@@ -501,13 +501,9 @@ void play_for(unsigned char s)
 /* F1: the game block (owgame.h) into OW-SAVE, and after it what the party
    has seen of the land (OWG_WFOG: src/ow/wfog.s's wf_save(), since KERNAL
    SAVE reads the ROM over it): into OW-TEMP first, which takes OW-SAVE's
-   place only once it is written (src/lib/ow_save.c), so that a save that
+   place only once it is written (src/lib/ow_save.s), so that a save that
    fails leaves the last one. The border is light blue while the drive
    works, and red for a second if it would not. */
-static const char write_temp[] = {
-    0x4F, 0x57, 0x2D, 0x54, 0x45, 0x4D, 0x50,   /* OW-TEMP  */
-    0x2C, 0x50, 0x2C, 0x57, 0                   /* ,P,W     */
-};
 unsigned char __fastcall__ wf_save(unsigned char lfn);  /* (wfog.s) */
 
 void save_game(void)
@@ -519,7 +515,7 @@ void save_game(void)
     VIC.bordercolor = COLOR_LIGHTBLUE;
     ok = 0;
     ow_save_begin();
-    if (cbm_open(2, 8, 2, write_temp) == 0) {
+    if (cbm_open(2, 8, 2, ow_temp_name) == 0) {
         ok = wf_save(2) == 0;
     }
     cbm_close(2);
@@ -639,6 +635,7 @@ static const char s_nofood[]  = "The party is out of food.";
 void hunger(void)
 {
     Actor *a;
+    unsigned char n;
 
     if (++G->meal < OWG_MEAL) {
         return;
@@ -655,10 +652,12 @@ void hunger(void)
             return;
         }
     } else {
-        for (a = party; a < party + G->party_count; ++a) {
+        a = party;              /* (counted down: cc65's compare of */
+        for (n = G->party_count; n; --n) {  /* two pointers is long) */
             if (a->hp > 1) {
                 --a->hp;
             }
+            ++a;
         }
     }
     sm_ink = COLOR_RED;
@@ -1092,6 +1091,8 @@ static void take_block(void)
     home_biome = OW->home_biome;
     memcpy(home_fx, OW->home_fx, NUM_HOME_PLACES);
     memcpy(home_fy, OW->home_fy, NUM_HOME_PLACES);
+    memcpy(home_fx + NUM_HOME_PLACES, OW->port_x, NUM_HOME_PORTS);
+    memcpy(home_fy + NUM_HOME_PLACES, OW->port_y, NUM_HOME_PORTS);
     if (G->ships) {
         memcpy(ship_x, G->ship_x, sizeof ship_x);
         memcpy(ship_y, G->ship_y, sizeof ship_y);
