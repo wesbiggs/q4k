@@ -571,10 +571,11 @@ u_ow_dig_full() {
 # has a ceiling a little over what it measures (PAL 15-19, NTSC 25-26;
 # OW-REU 11-12 and 12-23): work added to the frame a step ends in shows
 # here before it shows anywhere else. (OW-CPU on NTSC was 16 before home's
-# port towns, which moved the roads and the landings the walk goes by:
-# the engine's work was not changed, and the steps it misses are others.) With wf_sync left alone, as a
-# game has it, the count is the same run after run, but for OW-REU on
-# NTSC's, 12 or 22 by when the harness's keys come. Lower a ceiling when
+# port towns, which moved the roads and the landings the walk goes by;
+# the engine's own work grew only by a longer lookup of home's places.)
+# With wf_sync left alone, as a game has it, the count is the same run
+# after run, but for OW-REU on NTSC's, 12 or 22 by when the harness's keys
+# come. Lower a ceiling when
 # the engine gets faster; raise one only having measured why.
 LATE_WALK=dddddddddddddddeddddddddxxxxxddddddddddxxxxx
 late_of() {
