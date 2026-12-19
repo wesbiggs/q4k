@@ -1228,37 +1228,41 @@ void __fastcall__ w_bump(unsigned char d)
 
 void w_look(void)
 {
-    unsigned char i, x = wx & 63, y = wy & 63;
-    unsigned int t, amount;
+    unsigned char x = wx & 63, y = wy & 63, amount, i;
+    unsigned int t, *m;
 
     if (boat) {
         return;                 /* (no digging at sea) */
     }
-    {
-        if (land != ISLE_HOME) {
-            y -= ISLE_TOP;
-        }
-        t = OWG_TMAP(land, x, y);
-        for (i = 0; i < OWG_MAPS; ++i) {
-            if (G->tmap[i] == t) {
-                G->tmap[i] = 0;
-                /* 16 a stage, as it was before the castle's two
-                   stages came ahead of the king's quest (game.h) */
-                amount = ((unsigned int)(quest_stage >= Q_QUESTED
-                                         ? quest_stage
-                                         : quest_stage ? Q_SUMMONED + 2 : 2)
-                          << 4)
-                       + ((x ^ y) & 15);
-                G->gold += amount;
-                G->potions += 2;
-                ++G->game_turn;
-                strcpy(said, dug);
-                utoa(amount, said + sizeof dug - 1, 10);
-                strcat(said, dug2);
-                sm_ink = COLOR_YELLOW;
-                sm_say(said);
-                return;
+    if (land != ISLE_HOME) {
+        y -= ISLE_TOP;
+    }
+    /* OWG_TMAP(land, x, y), a byte at a time: smaller */
+    t = ((unsigned int)(((land + 1) << 4) | (y >> 2)) << 8)
+        | (unsigned char)((y << 6) | x);
+    for (m = G->tmap, i = OWG_MAPS; i; ++m, --i) {
+        if (*m == t) {
+            *m = 0;
+            /* 16 a stage, as it was before the castle's two stages came
+               ahead of the king's quest (game.h): a byte, Q_REWARDED's
+               at most 207 */
+            amount = quest_stage;
+            if (amount < Q_QUESTED) {
+                amount = amount ? Q_SUMMONED + 2 : 2;
             }
+            amount = (amount << 4) + ((x ^ y) & 15);
+            OWG_GOLD_ADD(amount);
+            G->potions += 2;
+            if (G->potions > OWG_POTIONS_MAX) {
+                G->potions = OWG_POTIONS_MAX;
+            }
+            ++G->game_turn;
+            strcpy(said, dug);
+            utoa(amount, said + sizeof dug - 1, 10);
+            strcat(said, dug2);
+            sm_ink = COLOR_YELLOW;
+            sm_say(said);
+            return;
         }
     }
     look_nothing(tile_at(hx, hy));

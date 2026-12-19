@@ -518,6 +518,8 @@ def main():
     if sys.argv[1:] == ["--fit"]:
         fit()
         return
+    if len(sys.argv) > 2 or sys.argv[1:2] and sys.argv[1].startswith("-"):
+        sys.exit(__doc__)
     out = sys.argv[1] if len(sys.argv) > 1 else OUT
     fit()
     modes, notes = blocks()
@@ -543,7 +545,7 @@ def main():
             os.utime(out)           # nothing moved: keep the old stamp
             print("mkmemmap: %s unchanged" % os.path.relpath(out, ROOT))
             return
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     open(out, "w").write(new)
     print("mkmemmap: -> %s (%s%s)" % (os.path.relpath(out, ROOT), st["short"],
                                       ", with uncommitted changes"

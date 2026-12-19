@@ -84,6 +84,7 @@
 #include <q4k/music.h>
 #include <q4k/music_map.h>
 #include <q4k/ow.h>
+#include <q4k/owsave.h>
 #include <q4k/town_data.h>
 #include <q4k/probe.h>
 #include <q4k/sprite.h>
@@ -497,43 +498,28 @@ void play_for(unsigned char s)
     carry_on = 0;
 }
 
-/* F1: the game block (owgame.h) into OW-SAVE, over the one there, and
-   after it what the party has seen of the land (OWG_WFOG: src/ow/wfog.s's
-   wf_save(), since KERNAL SAVE reads the ROM over it). The
-   drive will not overwrite, so the old one is scratched first; the command
-   is spelled in bytes (cc65 would shift a literal's S: CLAUDE.md). The
-   border is light blue while the drive works, and red for a second if it
-   would not. */
-static const char scratch_save[] = {
-    0x53, 0x30, 0x3A,                           /* S0:      */
-    0x4F, 0x57, 0x2D, 0x53, 0x41, 0x56, 0x45,   /* OW-SAVE  */
-    0
-};
-static const char write_save[] = {
-    0x4F, 0x57, 0x2D, 0x53, 0x41, 0x56, 0x45,   /* OW-SAVE  */
-    0x2C, 0x50, 0x2C, 0x57, 0                   /* ,P,W     */
-};
+/* F1: the game block (owgame.h) into OW-SAVE, and after it what the party
+   has seen of the land (OWG_WFOG: src/ow/wfog.s's wf_save(), since KERNAL
+   SAVE reads the ROM over it): into OW-TEMP first, which takes OW-SAVE's
+   place only once it is written (src/lib/ow_save.s), so that a save that
+   fails leaves the last one. The border is light blue while the drive
+   works, and red for a second if it would not. */
 unsigned char __fastcall__ wf_save(unsigned char lfn);  /* (wfog.s) */
 
 void save_game(void)
 {
-    unsigned char s, i, ok, st[2];
+    unsigned char s, i, ok;
 
     owg_where();
     s = disk_on(0);
     VIC.bordercolor = COLOR_LIGHTBLUE;
     ok = 0;
-    if (cbm_open(15, 8, 15, scratch_save) == 0) {
-        cbm_read(15, st, 2);            /* (no save yet is fine) */
-        if (cbm_open(2, 8, 2, write_save) == 0) {
-            ok = wf_save(2) == 0;
-        }
-        cbm_close(2);
-        st[0] = 0;
-        cbm_read(15, st, 2);
-        ok &= st[0] == 0x30 && st[1] == 0x30;
-        cbm_close(15);
+    ow_save_begin();
+    if (cbm_open(2, 8, 2, ow_temp_name) == 0) {
+        ok = wf_save(2) == 0;
     }
+    cbm_close(2);
+    ok = ow_save_end(ok);
     VIC.bordercolor = ok ? COLOR_BLACK : COLOR_RED;
     for (i = 0; i < 50 && !ok; ++i) {
         next_frame();

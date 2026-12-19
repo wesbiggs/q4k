@@ -16,6 +16,8 @@
 # slowest and of any failures comes last. --group runs one half (goldens or
 # cases: group_of() below), which is how CI splits the suite over two
 # machines; NAMEs run just those units; --list prints them.
+# A unit that cannot run for want of what make builds is a SKIP, and fails
+# the run like a FAIL.
 set -eu
 cd "$(dirname "$0")/.."
 self=tools/test.sh
@@ -65,10 +67,14 @@ compare() {
 
     # Capture the failure rather than letting `set -e` abort the whole run:
     # one case that will not boot should be one FAIL, not silence.
-    if ! actual=$("$@" 2>/dev/null); then
+    errs=$(mktemp)
+    if ! actual=$("$@" 2>"$errs"); then
         result FAIL "$name" "did not complete"
+        tail -n 5 "$errs"       # (why: the harness's last words)
+        rm -f "$errs"
         return
     fi
+    rm -f "$errs"
 
     if [ "$bless" = 1 ]; then
         printf '%s\n' "$actual" > "$golden"
@@ -95,6 +101,21 @@ u_golden() {
     fi
     [ -f "$1" ] || { result SKIP "$name" "no $1 -- run make"; return; }
     compare "$name" "$golden" tools/screendump.py "$@"
+}
+
+# Old saves brought up to this version (tools/owsaveconv.py), checked
+# against the disk's save taken back by hand (tools/checksaveconv.py):
+# every change to the game block adds a step there, and none is played.
+u_saveconv() {
+    [ -f dist/ow-save.prg ] || { result SKIP saveconv "no dist/ow-save.prg"; return; }
+    out=$(mktemp)
+    if tools/checksaveconv.py dist/ow-save.prg >"$out" 2>&1; then
+        result PASS saveconv
+    else
+        result FAIL saveconv
+        cat "$out"
+    fi
+    rm -f "$out"
 }
 
 # Cheap and worth doing first: a hand-edited town can wall a person or a
@@ -179,7 +200,7 @@ u_ow_save() {
     saved=$(tools/screendump.py dist/openworld.prg --disk "$saves" \
         --splash quick --lbl build/ow-cpu.lbl --poke wf_sync=1 \
         --keys 'ddddddddddaaaaaaaa\x85yddd' \
-        --settle 20 --peek wx:2 2>&1 >/dev/null | wxof) || true
+        --settle 60 --until-peek steps:2=21 --peek wx:2 2>&1 >/dev/null | wxof) || true
     restored=$(tools/screendump.py dist/openworld.prg --disk "$saves" \
         --splash quick --lbl build/ow-cpu.lbl --keys '\x86y' \
         --settle 40 ${saved:+--until-peek wx:2=$((saved - 3))} --peek wx:2 \
@@ -192,6 +213,33 @@ u_ow_save() {
         result FAIL openworld-save "left at ${saved:-?}, restored at ${restored:-?}, home (37, 28) seen ${seen:-?}"
     fi
     rm -f "$saves" "$base"
+}
+
+# F1 on a full disk (a copy, filled up with c1541): the save fails, says
+# so, and leaves the disk's own save (the castle's gate, at wx 186) for F3
+# to find, since the new one is written to OW-TEMP before it takes
+# OW-SAVE's place (src/lib/ow_save.s). Scratching OW-SAVE first, as F1 once
+# did, lost it.
+u_ow_save_full() {
+    base=$(mktemp "${TMPDIR:-/tmp}/q4kow.XXXXXX")
+    full=$base.d81
+    cp dist/openworld.d81 "$full"
+    free=$(c1541 -attach "$full" -list 2>&1 | sed -n 's/^\([0-9]*\) blocks free.*/\1/p')
+    head -c $(( ${free:-0} * 254 )) /dev/zero > "$base.fill"
+    c1541 -attach "$full" -write "$base.fill" filler >/dev/null 2>&1
+    said=$(tools/screendump.py dist/openworld.prg --disk "$full" \
+        --splash quick --lbl build/ow-cpu.lbl --keys 'dddd\x85y' \
+        --settle 30 --until 'The save failed.' 2>/dev/null | grep -c 'The save failed.')
+    wxof() { sed -n 's/.*wx+0 @ .* = \([0-9]*\) .*/\1/p'; }
+    restored=$(tools/screendump.py dist/openworld.prg --disk "$full" \
+        --splash quick --lbl build/ow-cpu.lbl --keys '\x86y' \
+        --settle 40 --until-peek wx:2=186 --peek wx:2 2>&1 >/dev/null | wxof)
+    if [ "${said:-0}" -ge 1 ] && [ "$restored" = 186 ]; then
+        result PASS openworld-save-full
+    else
+        result FAIL openworld-save-full "failure said: ${said:-0}; restored at ${restored:-?}, not 186"
+    fi
+    rm -f "$full" "$base" "$base.fill"
 }
 
 # The princess's portrait (src/ow/talkpic.c): from the castle's gate to
@@ -305,6 +353,26 @@ u_ow_fight() {
         result PASS openworld-fight
     else
         result FAIL openworld-fight "health, experience, gold: ${got:-?}; not 4 4 15"
+    fi
+}
+
+# A fight lost: openworld-fight's goblin, with Alaric at 1 health and
+# 101 marks, standing firm until it strikes him down (q4k.c's died(), in
+# ow_fight.c): half the purse (50), mended (22 of 22), and a SPACE later
+# awake in Millford (the game block's area 1, place 0).
+u_ow_fall() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke enc_always=1 \
+        --poke party+2=1 --poke party+90=101 \
+        --keys "ddjjjjjjjjjjjjjjjjjjjj$(printf ' %.0s' $(seq 30))" \
+        --settle 30 --until-peek party+103=1 --until-peek party+90:2=50 \
+        --peek party+2 --peek party+3 --peek party+90:2 --peek party+103 \
+        --peek party+105 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "22 22 50 1 0 " ]; then
+        result PASS openworld-fall
+    else
+        result FAIL openworld-fall "health, of, gold, area, place: ${got:-?}; not 22 22 50 1 0"
     fi
 }
 
@@ -475,6 +543,87 @@ u_ow_dig() {
         result PASS openworld-dig
     else
         result FAIL openworld-dig "map, gold, draughts: ${got:-?}; not 0 168 3"
+    fi
+}
+
+# The same dig with the purse and the packs nearly full: the gold stops
+# at 65535 and the draughts at 99 (owgame.h's OWG_GOLD_ADD and
+# OWG_POTIONS_MAX), where they once wrapped round to next to nothing.
+u_ow_dig_full() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke party+193=19 \
+        --poke party+194=87 --poke grave_odds=0 --poke party+90=65500 \
+        --poke party+94=98 --keys "jj+" \
+        --settle 20 --until 'You dig up 159 gold and 2 draughts!' \
+        --until-peek party+193:2=0 \
+        --peek party+193:2 --peek party+90:2 --peek party+94 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "0 65535 99 " ]; then
+        result PASS openworld-dig-full
+    else
+        result FAIL openworld-dig-full "map, gold, draughts: ${got:-?}; not 0 65535 99"
+    fi
+}
+
+# The frame budget (CLAUDE.md, "Timing"): the frames the main loop missed
+# (engine.c's `late`) over openworld-sail's walk east along the coast and
+# out to sea, on PAL and NTSC, with each engine (OW-REU with an REU). Each
+# has a ceiling a little over what it measures (PAL 15-19, NTSC 25-26;
+# OW-REU 11-12 and 12-23): work added to the frame a step ends in shows
+# here before it shows anywhere else. (OW-CPU on NTSC was 16 before home's
+# port towns, which moved the roads and the landings the walk goes by;
+# the engine's own work grew only by a longer lookup of home's places.)
+# With wf_sync left alone, as a game has it, the count is the same run
+# after run, but for OW-REU on NTSC's, 12 or 22 by when the harness's keys
+# come. Lower a ceiling when
+# the engine gets faster; raise one only having measured why.
+LATE_WALK=dddddddddddddddeddddddddxxxxxddddddddddxxxxx
+late_of() {
+    tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --poke still=1 --keys $LATE_WALK --stage 2 --settle 12 \
+        --timeout 300 --peek late --peek steps:2 "$@" 2>&1 >/dev/null \
+        | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' '
+}
+u_ow_late() {
+    d=$(mktemp -d)
+    # (one after another: four VICEs at once in one unit of -j starved the
+    # units beside it on CI's machines)
+    late_of --lbl build/ow-cpu.lbl > "$d/cpu-pal"
+    late_of --lbl build/ow-cpu.lbl --vice=-ntsc > "$d/cpu-ntsc"
+    late_of --lbl build/ow-reu.lbl --vice=-reu > "$d/reu-pal"
+    late_of --lbl build/ow-reu.lbl --vice=-reu --vice=-ntsc > "$d/reu-ntsc"
+    bad=
+    for c in cpu-pal:22 cpu-ntsc:28 reu-pal:14 reu-ntsc:25; do
+        set -- $(cat "$d/${c%%:*}")
+        # (late, then steps: all 44 taken, or the walk went wrong)
+        if [ "${2:-0}" != 44 ] || [ "${1:-999}" -gt "${c#*:}" ]; then
+            bad="$bad ${c%%:*}: ${1:-?} late in ${2:-?} steps (at most ${c#*:} in 44);"
+        fi
+    done
+    rm -rf "$d"
+    if [ -z "$bad" ]; then
+        result PASS openworld-late
+    else
+        result FAIL openworld-late "$bad"
+    fi
+}
+
+# Hunger (engine.c's hunger()): out of food, a meal due at the first step,
+# Alaric at 2 health, and openworld-late's walk of 44 steps, in which three
+# meals are missed (steps 1, 21 and 41): the first costs him a point, the
+# others nothing, since hunger never takes the last (1 0 3: health, food,
+# and the steps toward the next meal).
+u_ow_starve() {
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --splash quick --lbl build/ow-cpu.lbl --poke still=1 \
+        --poke party+201=0 --poke party+202=19 --poke party+2=2 \
+        --keys $LATE_WALK --settle 40 --until-peek steps:2=44 \
+        --peek party+2 --peek party+201 --peek party+202 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$got" = "1 0 3 " ]; then
+        result PASS openworld-starve
+    else
+        result FAIL openworld-starve "health, food, meal: ${got:-?}; not 1 0 3"
     fi
 }
 
@@ -664,14 +813,16 @@ u_ow_isle() {
 run_unit() {
     case $1 in
         checkmap) u_checkmap ;;
+        saveconv) u_saveconv ;;
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
-        openworld-save|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
-        openworld-spoils|openworld-dig|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
+        openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
+        openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
                 openworld-save) u_ow_save ;;
+                openworld-save-full) u_ow_save_full ;;
                 openworld-quaff) u_ow_quaff ;;
                 openworld-recolour) u_ow_recolour ;;
                 openworld-colour) u_ow_colour ;;
@@ -679,6 +830,10 @@ run_unit() {
                 openworld-aside) u_ow_aside ;;
                 openworld-spoils) u_ow_spoils ;;
                 openworld-dig) u_ow_dig ;;
+                openworld-dig-full) u_ow_dig_full ;;
+                openworld-late) u_ow_late ;;
+                openworld-fall) u_ow_fall ;;
+                openworld-starve) u_ow_starve ;;
                 openworld-foes) u_ow_foes ;;
                 openworld-keeper) u_ow_keeper ;;
                 openworld-keeper-talk) u_ow_keeper_talk ;;
@@ -704,11 +859,11 @@ run_unit() {
 # Every unit, the slowest first (from CI's timings), so that what starts
 # last is short and the run does not wait on one long case at the end.
 all_units() {
-    echo openworld-save checkisle openworld-foes openworld-aside openworld-fight \
+    echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
-        openworld-roads owarena-arrow-ul checkmap
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
+        openworld-roads owarena-arrow-ul checkmap saveconv
 }
 
 # Which half of the suite a unit is in, for CI's two machines: the open
@@ -765,7 +920,10 @@ echo "Slowest:"
 awk '/^(PASS|FAIL|SKIP|BLESS) / { t = $3; gsub(/[^0-9]/, "", t); print t, $2 }' \
     "$TEST_OUT.all" | sort -rn | head -8 | awk '{ printf "  %4ds  %s\n", $1, $2 }'
 failed=$(grep '^FAIL' "$TEST_OUT.all" | awk '{ print $2 }' | tr '\n' ' ' || true)
+# A SKIP is something the build did not make: a failure too, or a build
+# that stopped making a program would pass every test that needs it.
+skipped=$(grep '^SKIP' "$TEST_OUT.all" | awk '{ print $2 }' | tr '\n' ' ' || true)
 passed=$(grep -c '^PASS' "$TEST_OUT.all" || true)
 rm -f "$TEST_OUT.all"
-echo "test.sh: $passed passed, ${failed:+failed: }${failed:-none failed}, ${total}s"
-[ -z "$failed" ]
+echo "test.sh: $passed passed, ${failed:+failed: }${failed:-none failed}${skipped:+, skipped (a failure): $skipped}, ${total}s"
+[ -z "$failed" ] && [ -z "$skipped" ]

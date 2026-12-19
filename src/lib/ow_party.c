@@ -41,6 +41,7 @@
 #include <q4k/ow.h>
 #include <q4k/owfig.h>
 #include <q4k/owgame.h>
+#include <q4k/owsave.h>
 #include <q4k/pgtext.h>
 #include <q4k/probe.h>
 #include <q4k/tiles.h>
@@ -514,31 +515,18 @@ static unsigned char tunic(const char *name)
 }
 
 /* The new game into OW-SAVE, over the one the disk came with, as the
-   engine's F1 does (src/ow/engine.c's save_game()): the drive will not
-   overwrite, so the old one is scratched first, the command spelled in
-   bytes (cc65 would shift a literal's letters). The border is light blue
-   while the drive works; if it would not, the screen says so and waits
-   for a key, and the game starts all the same. */
-static const char scratch_save[] = {
-    0x53, 0x30, 0x3A,                           /* S0:      */
-    0x4F, 0x57, 0x2D, 0x53, 0x41, 0x56, 0x45,   /* OW-SAVE  */
-    0
-};
-
+   engine's F1 does (src/ow/engine.c's save_game()): through OW-TEMP, so
+   that a save that fails leaves the old one (src/lib/ow_save.s). The
+   border is light blue while the drive works; if it would not, the screen
+   says so and waits for a key, and the game starts all the same. */
 static void save_new(void)
 {
-    unsigned char ok = 0, st[2];
+    unsigned char ok;
 
     POKEW(0x0283, 0xCF00);      /* MEMSIZ past the game block */
     VIC.bordercolor = COLOR_LIGHTBLUE;
-    if (cbm_open(15, 8, 15, scratch_save) == 0) {
-        cbm_read(15, st, 2);            /* (no save yet is fine) */
-        ok = cbm_save(scratch_save + 3, 8, G, OWG_SIZE) == 0;
-        st[0] = 0;
-        cbm_read(15, st, 2);
-        ok &= st[0] == 0x30 && st[1] == 0x30;
-        cbm_close(15);
-    }
+    ow_save_begin();
+    ok = ow_save_end(cbm_save(ow_temp_name, 8, G, OWG_SIZE) == 0);
     VIC.bordercolor = COLOR_BLACK;
     if (!ok) {
         say(AT(1), PG_ROW(8), COLOR_LIGHTRED, "The game could not be saved.");

@@ -59,13 +59,16 @@ static void __fastcall__ loot_found(unsigned char draughts,
     ++G->game_turn;
     if (draughts) {
         G->potions += (unsigned char)amount;
+        if (G->potions > OWG_POTIONS_MAX) {
+            G->potions = OWG_POTIONS_MAX;
+        }
         if (amount == 1) {
             sm_ink = COLOR_WHITE;
             sm_say(s_draught);
             return;
         }
     } else {
-        G->gold += amount;
+        OWG_GOLD_ADD(amount);
     }
     strcpy(said, s_find);
     utoa(amount, said + 9, 10);
