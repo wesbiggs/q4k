@@ -120,6 +120,14 @@ classic game's.
   party a hit point (never the last one). An inn sells rations at 5 marks
   each. A saved game from before food will not load as it is:
   `tools/owsaveconv.py` brings it up to date, with 20 rations.
+- A save that fails (`F1` on a full disk, or a drive that says no) keeps
+  the last one: the game is written to `OW-TEMP` and takes `OW-SAVE`'s
+  place only once the drive says it is written. The same for the save a
+  new party makes.
+- The party's gold stops at 65535 and its draughts at 99: winnings, a
+  dug-up hoard or a chest past either no longer wrap round to almost
+  nothing, and the apothecary says the packs are full at 99. (The king's
+  rewards, which come once each, are not checked.)
 - Keys on the map: `+` and `-` as above, `L` looks about, `P` is a draught
   for whoever is worst hurt, `I` is the party screen, `M` and `SHIFT+M`
   turn the music and the effects off and on, `?` lists the keys, the
@@ -213,7 +221,10 @@ classic game's.
 - `make` builds the disk and `make run` plays it in VICE (`make run-reu`
   with a 512K REU, `make run-ntsc-reu` the same on an NTSC machine); `make
   playtown TOWN=id` starts a saved game inside one town, for trying it out,
-  and `tools/worldmap.py` draws a seed's whole world to scale. CI and `tools/cloud-setup.sh` take cc65 and VICE
+  and `tools/worldmap.py` draws a seed's whole world to scale. Under `make
+  -j` a generator that writes several sources runs once, not once for each
+  of them at the same time. A test that cannot run because the build did
+  not make what it needs fails the run instead of being skipped. CI and `tools/cloud-setup.sh` take cc65 and VICE
   from wesbiggs/c64-cloud-toolchain.
 
 ## 0.11.0 — 2026-11-06

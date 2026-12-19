@@ -104,7 +104,7 @@ by how much). Room is usually found by moving code to assembly, to
   it. Put a new field last. If a field moves or the block grows, update all
   of: `OWG_ADDR`, `OWG_SIZE`, the engines' cfg (`_party`, BSS end),
   `foes.s`'s `FOE_A`, `stlow.s`'s base, `tools/mkowsave.py`,
-  `tools/test.sh`'s `party+N` peeks, and add a version step to
+  `tools/test.sh`'s `party+N` peeks and pokes (goldens' `.cmd`s too), and add a version step to
   `tools/owsaveconv.py` (bump `OWG_MAGIC`; the bootstrap takes only the
   current version).
 - **owtown's `$4000-$63FF` and owtalk's `$4000-$7F3F` are the bitmap** the
@@ -175,7 +175,8 @@ by how much). Room is usually found by moving code to assembly, to
 - NTSC with the CPU engine is the tight case. Measure with `--peek late`
   (missed frames) over a golden's walk (`openworld-sail` for the overworld),
   on PAL and `--vice=-ntsc`, with and without `--vice=-reu`, before and
-  after any change to the engine's per-frame work.
+  after any change to the engine's per-frame work. `tools/test.sh
+  openworld-late` does all four over that walk against a ceiling each.
 - `sm_ink` takes 0-7 only (8-15 is a multicolour character).
 - An NMI breaks the KERNAL's serial transfers: `disk_on()` sets `sm_sproff`
   so the corners' NMI is not started during a load or save.

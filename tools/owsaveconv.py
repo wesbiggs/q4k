@@ -63,14 +63,23 @@ def stage_up(g):
 
 def convert(data):
     """The save (without its load address) brought up to MAGIC."""
-    if len(data) < OLD_SIZE - 8:
+    if len(data) <= O_MAGIC:
         sys.exit("owsaveconv: too short for a save (%d bytes)" % len(data))
     magic = data[O_MAGIC]
     if magic == MAGIC:
-        return data, "already this version"
-    if magic not in (V1, V2, V3, V4, V5):
+        need = OWG_SIZE
+    elif magic in (V1, V2):
+        need = OLD_SIZE - 8
+    elif magic in (V3, V4, V5):
+        need = OLD_SIZE
+    else:
         sys.exit("owsaveconv: not a save of a version this knows ($%02X)"
                  % magic)
+    if len(data) < need:
+        sys.exit("owsaveconv: too short for a $%02X save (%d bytes, not %d)"
+                 % (magic, len(data), need))
+    if magic == MAGIC:
+        return data, "already this version"
     if magic == V4:
         g = bytearray(data[:OLD_SIZE])
         bits = data[OLD_SIZE:]

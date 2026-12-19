@@ -27,6 +27,7 @@
 #include <q4k/isle.h>
 #include <q4k/isles.h>
 #include <q4k/scrbm.h>
+#include <q4k/owgame.h>
 #include <q4k/shop.h>
 #include <q4k/sprite.h>
 #include <q4k/text.h>
@@ -587,6 +588,9 @@ void shop_open(unsigned char kind)
                 note("None of you would be better for it.", COLOR_GRAY2);
                 continue;
             }
+        } else if (potions >= OWG_POTIONS_MAX) {
+            note("Your packs are full.", COLOR_GRAY2);
+            continue;
         } else {
             ++potions;
         }
@@ -658,7 +662,7 @@ void __fastcall__ cave_hoard(unsigned char lv)
     clrscr();
     textcolor(COLOR_YELLOW);
     cputsxy(1, 2, "In the chest at the cave's end:");
-    gold += g;
+    GOLD_ADD(g);
     p = str_num(str_lit(line, " "), g);
     str_lit(p, " marks!");
     text_put(0, 4, line, COLOR_LIGHTGREEN);

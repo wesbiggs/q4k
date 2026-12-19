@@ -118,6 +118,18 @@ typedef struct {
 #define OWG_FOOD_LOW   5        /* "The party is low on rations." */
 #define OWG_MEAL       20
 
+/* The purse and the draughts never wrap: gold stops at 65535 (an add that
+   carries out is the most there is), draughts at OWG_POTIONS_MAX, which
+   the status lines and the shop have room for. OWG_GOLD_ADD takes an
+   amount (a byte or an int, evaluated twice: a variable) on the game
+   block's gold; GOLD_ADD the same on game.h's `gold`, the copy a program
+   that keeps the game's variables has (owg_in()). */
+#define OWG_POTIONS_MAX 99
+#define OWG_GOLD_ADD(n) \
+    do { if ((G->gold += (n)) < (n)) G->gold = 0xFFFF; } while (0)
+#define GOLD_ADD(n) \
+    do { if ((gold += (n)) < (n)) gold = 0xFFFF; } while (0)
+
 #define OWG_TMAP(land, x, y) \
     (((unsigned int)((land) + 1) << 12) | ((unsigned int)(y) << 6) | (x))
 #define OWG_TMAP_LAND(t) (((t) >> 12) - 1)    /* (of one that is not 0) */

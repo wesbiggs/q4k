@@ -150,14 +150,17 @@ assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
         $(GEN_LOOT) $(GEN_MUSIC) $(GEN_TUNES) $(GEN_OW) $(GEN_FIGHT) \
         $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT)
 
-$(GEN_TILES): assets/tiles.txt tools/mktiles.py
+# A generator that writes several files is a grouped target (&:): with a
+# plain `:`, make -j runs it once for each file it finds out of date, the
+# runs side by side writing the same files.
+$(GEN_TILES) &: assets/tiles.txt tools/mktiles.py
 	tools/mktiles.py
 
-$(GEN_TOWN): assets/towns.txt assets/tiles.txt assets/npcs.json tools/mktowns.py \
+$(GEN_TOWN) &: assets/towns.txt assets/tiles.txt assets/npcs.json tools/mktowns.py \
              tools/rle.py
 	tools/mktowns.py
 
-$(GEN_LOOT): assets/loot.txt assets/towns.txt \
+$(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
              assets/tiles.txt assets/npcs.json tools/mkloot.py tools/mktowns.py \
              tools/mktiles.py
 	tools/mkloot.py
@@ -165,10 +168,10 @@ $(GEN_LOOT): assets/loot.txt assets/towns.txt \
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 	tools/mkmusic.py
 
-$(GEN_TUNES): assets/music.txt tools/mksid.py
+$(GEN_TUNES) &: assets/music.txt tools/mksid.py
 	tools/mksid.py map
 
-$(GEN_OW): assets/overworld.txt $(wildcard assets/*_tiles.txt) \
+$(GEN_OW) &: assets/overworld.txt $(wildcard assets/*_tiles.txt) \
            assets/common_tiles.txt assets/tiles.txt assets/monsters.txt \
            tools/mkoverworld.py tools/figures.py
 	tools/mkoverworld.py
@@ -202,7 +205,7 @@ FIELD_SRC := assets/fields.txt assets/monsters.txt assets/field_tiles.txt \
              tools/mkoverworld.py tools/figures.py include/q4k/fight.h \
              include/q4k/tiles.h
 
-$(GEN_FIGHT): $(FIELD_SRC)
+$(GEN_FIGHT) &: $(FIELD_SRC)
 	tools/mkfields.py
 
 $(GEN_NAMES): assets/names.txt tools/mknames.py
