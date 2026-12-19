@@ -568,9 +568,11 @@ u_ow_dig_full() {
 # The frame budget (CLAUDE.md, "Timing"): the frames the main loop missed
 # (engine.c's `late`) over openworld-sail's walk east along the coast and
 # out to sea, on PAL and NTSC, with each engine (OW-REU with an REU). Each
-# has a ceiling a little over what it measured when this was written (PAL
-# 19, NTSC 16; OW-REU 11 and 12-22): work added to the frame a step ends in
-# shows here before it shows anywhere else. With wf_sync left alone, as a
+# has a ceiling a little over what it measures (PAL 15-19, NTSC 25-26;
+# OW-REU 11-12 and 12-23): work added to the frame a step ends in shows
+# here before it shows anywhere else. (OW-CPU on NTSC was 16 before home's
+# port towns, which moved the roads and the landings the walk goes by:
+# the engine's work was not changed, and the steps it misses are others.) With wf_sync left alone, as a
 # game has it, the count is the same run after run, but for OW-REU on
 # NTSC's, 12 or 22 by when the harness's keys come. Lower a ceiling when
 # the engine gets faster; raise one only having measured why.
@@ -590,7 +592,7 @@ u_ow_late() {
     late_of --lbl build/ow-reu.lbl --vice=-reu > "$d/reu-pal"
     late_of --lbl build/ow-reu.lbl --vice=-reu --vice=-ntsc > "$d/reu-ntsc"
     bad=
-    for c in cpu-pal:22 cpu-ntsc:19 reu-pal:14 reu-ntsc:25; do
+    for c in cpu-pal:22 cpu-ntsc:28 reu-pal:14 reu-ntsc:25; do
         set -- $(cat "$d/${c%%:*}")
         # (late, then steps: all 44 taken, or the walk went wrong)
         if [ "${2:-0}" != 44 ] || [ "${1:-999}" -gt "${c#*:}" ]; then
