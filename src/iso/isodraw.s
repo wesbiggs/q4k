@@ -14,7 +14,6 @@
 ; squares.
 
         .export _iso_blit, _iso_colour, _bl_src, _bl_dst, _bl_stride
-        .export _bl_rows, _bl_cols
         .export _iso_unpack, _lz_src, _lz_dst, _lz_end
         .import _iso_ccol
         .importzp ptr1, ptr2, ptr3, tmp1
@@ -23,17 +22,13 @@
 _bl_src: .res 2                 ; the map's character at the window's top left
 _bl_dst: .res 2                 ; the screen
 _bl_stride: .res 1              ; the map's width
-_bl_rows: .res 1                ; how many rows of how many characters:
-_bl_cols: .res 1                ; 25 of 40 for the screen, fewer for a patch
 _lz_src: .res 2                 ; iso_unpack(): what is packed
 _lz_dst: .res 2                 ; where it goes
 _lz_end: .res 2                 ; and where it ends
 
         .segment "CODE"
 
-; void iso_blit (void): bl_rows rows of bl_cols characters from bl_src (a
-; map bl_stride wide) into bl_dst (a screen, 40 wide). The whole screen in
-; about 18,000 cycles.
+; void iso_blit (void): bl_src's window into bl_dst. About 18,000 cycles.
 .proc _iso_blit
         lda _bl_src
         sta ptr1
@@ -43,9 +38,8 @@ _lz_end: .res 2                 ; and where it ends
         sta ptr2
         lda _bl_dst+1
         sta ptr2+1
-        ldx _bl_rows
-row:    ldy _bl_cols
-        dey
+        ldx #25
+row:    ldy #39
 col:    lda (ptr1),y
         sta (ptr2),y
         dey

@@ -38,19 +38,15 @@
 #       down (the top's own row first; the last repeats), and the ground
 #       drawn under it first (for a column with gaps: - or a face of none).
 #
-# Sprites go behind the town's pens b and c only (the VIC's sprite
-# priority), so the ground is drawn in . and a, and anything that stands
-# up and can hide someone behind it mostly in b and c.
+# Sprites are always in front of the town and cut off below what is
+# nearer (tools/mkiso.py's shown()), so the pens do not matter to them.
 #
-# The town is drawn twice. Roofed, from outside: the buildings (a closed
-# area with a door, found as town.c finds them) as the columns house,
-# housedoor (a door with open ground south of it) and housedoorside (east
-# of it). And open: every glyph as its own column, cut down to a level at
-# most (a column's front and side lists are read from the top, so a tree is
-# its crown), as a map row is only a level deep and anything two high would
-# hide the two rows behind it. The open town is what is seen from inside a
-# building, and round the hero where something nearer would hide him (the
-# cutaway: src/iso/isotown.inc).
+# The buildings (a closed area with a door, found as town.c finds them) are
+# drawn twice: roofed, from outside, as the columns house, housedoor (a
+# door with open ground south of it) and housedoorside (east of it); and
+# open, from inside, as their own glyphs -- the walls cut down to a row, as
+# a map row is only a character deep and a wall two high would hide the
+# two rows of floor behind it.
 
 palette green gray3 brown
 

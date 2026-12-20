@@ -11,11 +11,10 @@ round it, into a picture at the C64's own resolution: multicolour pixels in
 the pens . a b c, and an own colour for each character. The picture is then
 cut into characters, and the distinct ones (pixels and own colour) are the
 character set; the town is a character map of them, drawn once roofed
-(from outside) and once open (every column cut down to a level, as seen
-from inside a building, and round a hero something would hide). And all
-that from each of the town's four sides: the map is turned a quarter at a
-time and drawn again (rotate()), with the same projection and the same
-art, and the four sides share one character set.
+(from outside) and once open (from inside a building). And all that from
+each of the town's four sides: the map is turned a quarter at a time and
+drawn again (rotate()), with the same projection and the same art, and the
+four sides share one character set.
 
 How it is drawn: the painter's way, the far rows of the map first (north),
 and in a row west to east, each square's column -- ground, top, front, side
@@ -23,11 +22,12 @@ and in a row west to east, each square's column -- ground, top, front, side
 different own colours end up in one character, the one with more pixels of
 its own colour keeps it, and the other's turn to its alt pen.
 
-For each square it also works out whether a sprite standing there should go
-behind the town (the VIC's priority bit): if what is nearer the viewer,
-drawn in pens b or c, covers half the sprite's box or more. That is a
-property of the square, and of roofed or open, so the program only looks
-it up.
+For each square it also works out how much of a sprite standing there
+shows (shown()): its rows from the top down to the first that what is
+nearer the viewer covers. The program draws the sprite in front of the
+town and cuts it off there, so a head shows over a hedge or a near wall.
+That is a property of the square, and of roofed or open, so the program
+only looks it up.
 
 Out: src/iso/iso_data.s (for src/isotown.c) and, with --png, a picture of
 the whole map with its people, at double width.
@@ -319,7 +319,7 @@ def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax, S):
         for x in range(W):                  # west to east
             col = columns[column_of(grid, x, y, roofs, roofed)]
             c0, ry = S * (2 * x + d), y0 - S * d
-            h = col["h"] if roofs else min(col["h"], 1)
+            h = col["h"]
             near = d if h else None
             if col["ground"]:
                 parallelogram(ry, c0, surfaces[col["ground"]], None)
@@ -395,36 +395,40 @@ def cut(pic, fill, charset, index, bg):
     return out, fights
 
 
-def behind(pic, x, y, H, y0):
-    """Whether a sprite on square (x, y) goes behind the town: whether
-    nearer columns' pixels in b and c cover at least half its box
-    (sprite_xy()'s). The VIC's priority is one bit a sprite, so behind
-    means behind everything in b and c, the far side of it too: for a low
-    wall in front, covering less, the sprite stays in front of it."""
+def shown(pic, x, y, H, y0):
+    """How many of a sprite's 16 rows show on square (x, y): those above
+    the first row whose middle half (where the figure is) is half covered
+    or more by a nearer column, whatever its pens. The sprite is in front
+    of the whole town and cut off there, so what is behind it stays behind
+    and what is nearer hides its lower part (a person's legs behind a
+    hedge, all of him behind a house)."""
+    S = SCALE
     d = H - 1 - y
     px, py = sprite_xy(x, y, H, y0)
-    covered = 0
-    for yy in range(py, py + 16):
-        if not 0 <= yy < pic.rows * 8:
-            continue
-        for xx in range(px // 2, px // 2 + 8):
-            if not 0 <= xx < pic.cols * 4:
-                continue
-            i = yy * pic.cols * 4 + xx
-            if pic.near[i] is not None and pic.near[i] < d \
-                    and pic.pen[i] in (2, 3):
-                covered += 1
-    return covered * 2 >= 8 * 16
+    for r in range(16):
+        covered = n = 0
+        for yy in range(py + r * S, py + (r + 1) * S):
+            for xx in range(px // 2 + 2 * S, px // 2 + 6 * S):
+                n += 1
+                if not (0 <= yy < pic.rows * 8 and 0 <= xx < pic.cols * 4):
+                    continue
+                i = yy * pic.cols * 4 + xx
+                if pic.near[i] is not None and pic.near[i] < d:
+                    covered += 1
+        if covered * 2 >= n:
+            return r
+    return 16
 
 
 def sprite_xy(x, y, H, y0):
-    """The sprite's top left in the map's pixels (hires x): 16 wide, its
-    middle on the parallelogram's, and 16 high, its feet on the middle of
-    its rows. isotown.c's place() does the same sums."""
+    """The sprite's top left in the map's pixels (hires x): 16S wide (the
+    VIC doubles it at scale 2), its middle on the parallelogram's, and 16S
+    high, its feet on the middle of its ground's rows. isotown.inc's
+    place() does the same sums."""
     S = SCALE
     d = H - 1 - y
     c0, ry = S * (2 * x + d), y0 - S * d
-    return c0 * 8 + 12 * S - 8, ry * 8 - 6 - 4 * S
+    return c0 * 8 + 4 * S, ry * 8 - 6 - 4 * S - 16 * (S - 1)
 
 
 # --- Out --------------------------------------------------------------------
@@ -493,22 +497,19 @@ def render(path, pic, people, hero, palette, sprites, H, y0, flags_key):
             p = pic.pen[i]
             rgb = (bg, m1, m2, PALETTE[(pic.colour[i] or 0) & 7])[p]
             px[2 * xx, yy] = px[2 * xx + 1, yy] = rgb
-    under = pic.pen
     for (x, y, colour, rows, hide) in [(hero[0], hero[1], 1, sprites[0],
                                         hero[2])] + \
             [(p[0], p[1], p[2], sprites[1], p[3]) for p in people]:
         sx, sy = sprite_xy(x, y, H, y0)
+        S = SCALE
         cols = {"k": PALETTE[0], "s": PALETTE[10], "t": PALETTE[colour]}
-        for yy in range(16):
-            for xx in range(8):
-                ch = rows[yy][xx]
+        for yy in range(min(hide, 16) * S):
+            for xx in range(8 * S):
+                ch = rows[yy // S][xx // S]
                 if ch == ".":
                     continue
                 X, Y = sx + 2 * xx, sy + yy
                 if not (0 <= X < pic.cols * 8 and 0 <= Y < pic.rows * 8):
-                    continue
-                i = Y * pic.cols * 4 + X // 2
-                if hide and under[i] in (2, 3):
                     continue
                 px[X, Y] = px[X + 1, Y] = cols[ch]
     img = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
@@ -534,6 +535,7 @@ def emit(path, args, palette, charset, sides, colours, sprites):
     w("")
     w("        .export _iso_chars, _iso_nchars, _iso_ccol, _iso_pal")
     w("        .export _iso_roofed, _iso_open, _iso_sq, _iso_spr")
+    w("        .export _iso_vr, _iso_vo")
     w("        .export _iso_mapw, _iso_maph, _iso_w, _iso_h, _iso_y0")
     w("        .export _iso_npc_n, _iso_npc_x, _iso_npc_y, _iso_npc_col")
     w("        .export _iso_start_x, _iso_start_y")
@@ -557,7 +559,7 @@ def emit(path, args, palette, charset, sides, colours, sprites):
             w("        .byte %s" % (", ".join(
                 str(p[k]) for p in sd["people"]) or "0"))
     w("; Each side's maps and squares, packed (lz_pack())")
-    for name in ("roofed", "open", "sq"):
+    for name in ("roofed", "open", "sq", "vr", "vo"):
         w("_iso_%s: .addr %s" % (name, ", ".join(
             "%s%d" % (name, k) for k in range(len(sides)))))
     w("; The character set: %d characters" % len(charset))
@@ -577,8 +579,11 @@ def emit(path, args, palette, charset, sides, colours, sprites):
                                                             sd["mapw"])),
                 ("open", sd["open"], "%d rows of %d" % (sd["maph"],
                                                         sd["mapw"])),
-                ("sq", sq, "1 walkable, 2 inside a building, 4 a sprite "
-                 "there is behind the roofed town, 8 the open one")):
+                ("sq", sq, "1 walkable, 2 inside a building"),
+                ("vr", [v for row in sd["shown"]["roofed"] for v in row],
+                 "how many of a sprite's rows show there, roofed"),
+                ("vo", [v for row in sd["shown"]["open"] for v in row],
+                 "and open")):
             p = lz_pack(data)
             packed += len(p)
             w("; Side %d, %s: %s; %d bytes packed in %d"
@@ -612,8 +617,6 @@ def emit(path, args, palette, charset, sides, colours, sprites):
 #define ISO_SIDES  4
 #define ISO_WALK   1    /* iso_sq[side]'s bits */
 #define ISO_INSIDE 2
-#define ISO_HIDE_ROOFED 4
-#define ISO_HIDE_OPEN   8
 
 extern const unsigned char iso_pal[3], iso_nchars;
 extern const unsigned char iso_chars[], iso_ccol[], iso_spr[];
@@ -623,6 +626,8 @@ extern const unsigned char iso_mapw[4], iso_maph[4], iso_w[4], iso_h[4];
 extern const unsigned char iso_y0[4];
 extern const unsigned char *const iso_roofed[4], *const iso_open[4];
 extern const unsigned char *const iso_sq[4];        /* (packed) */
+/* how many of a sprite's 16 rows show on each square, roofed and open */
+extern const unsigned char *const iso_vr[4], *const iso_vo[4];  /* (packed) */
 /* the people: their squares side by side (iso_npc_x[side * n + i]) */
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
 extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */
@@ -704,27 +709,25 @@ def main():
                     f |= 1
                 if (x, y) in inside:
                     f |= 2
-                if behind(pics["roofed"], x, y, H, y0):
-                    f |= 4
-                if behind(pics["open"], x, y, H, y0):
-                    f |= 8
                 flags[y][x] = f
         sd["flags"] = flags
+        sd["shown"] = {name: [[shown(pics[name], x, y, H, y0)
+                               for x in range(W)] for y in range(H)]
+                       for name in pics}
         sides.append(sd)
         if k == args.side:
             for name, path in (("roofed", args.png), ("open", args.png_open)):
                 if path:
-                    bit = 4 if name == "roofed" else 8
-                    hero = (start[0], start[1],
-                            bool(flags[start[1]][start[0]] & bit))
-                    ppl = [(x, y, c, bool(flags[y][x] & bit))
+                    v = sd["shown"][name]
+                    hero = (start[0], start[1], v[start[1]][start[0]])
+                    ppl = [(x, y, c, v[y][x])
                            for (x, y, _), c in zip(people, colours)]
                     render(path, pics[name], ppl, hero, palette,
                            [hero_rows, villager_rows], H, y0, None)
         grid, people, start = rotate(grid, people, start)
-    if len(charset) > 192:
-        fail("%d characters: isotown has room for 192 (its sprites are at "
-             "$CE00)" % len(charset))
+    if len(charset) > 224:
+        fail("%d characters: isotown has room for 224 (the probe page is at "
+             "$CF00)" % len(charset))
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     packed = emit(args.out, args, palette, charset, sides, colours, sprites)
