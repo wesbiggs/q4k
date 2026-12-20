@@ -11,10 +11,11 @@ round it, into a picture at the C64's own resolution: multicolour pixels in
 the pens . a b c, and an own colour for each character. The picture is then
 cut into characters, and the distinct ones (pixels and own colour) are the
 character set; the town is a character map of them, drawn once roofed
-(from outside) and once open (from inside a building). And all that from
-each of the town's four sides: the map is turned a quarter at a time and
-drawn again (rotate()), with the same projection and the same art, and the
-four sides share one character set.
+(from outside) and once open (every column cut down to a level, as seen
+from inside a building, and round a hero something would hide). And all
+that from each of the town's four sides: the map is turned a quarter at a
+time and drawn again (rotate()), with the same projection and the same
+art, and the four sides share one character set.
 
 How it is drawn: the painter's way, the far rows of the map first (north),
 and in a row west to east, each square's column -- ground, top, front, side
@@ -318,7 +319,7 @@ def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax, S):
         for x in range(W):                  # west to east
             col = columns[column_of(grid, x, y, roofs, roofed)]
             c0, ry = S * (2 * x + d), y0 - S * d
-            h = col["h"]
+            h = col["h"] if roofs else min(col["h"], 1)
             near = d if h else None
             if col["ground"]:
                 parallelogram(ry, c0, surfaces[col["ground"]], None)

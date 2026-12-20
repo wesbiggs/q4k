@@ -231,8 +231,9 @@ classic game's.
   degrees, its houses and walls standing up off the ground, to walk about
   (`tools/run.sh dist/isotown.prg`; `WASD` or cursor up and down to walk,
   cursor left and right to turn the town a quarter and see it from another
-  side, `R` for no roofs), and `dist/isotown2.prg`, the same with every
-  square twice the size. `tools/mkiso.py` draws them from `assets/iso.txt`.
+  side, `R` for no roofs; where the town would hide the hero, a hole is
+  cut in it round him), and `dist/isotown2.prg`, the same with every square
+  twice the size. `tools/mkiso.py` draws them from `assets/iso.txt`.
 
 ## 0.11.0 — 2026-11-06
 

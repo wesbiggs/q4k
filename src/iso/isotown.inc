@@ -19,7 +19,17 @@
  * opened[], its squares into sq[], when the town turns. The hero and the
  * five people are hardware sprites, each in front of the town or behind its
  * pens b and c as the square it stands on says (sq[], worked out by the
- * tool). Moving is a square at a time, the camera following in characters:
+ * tool).
+ *
+ * The cutaway: where something nearer would hide the hero, a patch of the
+ * screen round him (CUT_W by CUT_H characters, from 2.5S to his left and
+ * 2S above his feet) is copied from the open map, every column cut down to
+ * a level, over the roofed one, and he goes in front. It is a hole in the
+ * town, square-edged, as Fallout's round its player is round; the open map
+ * lines up with the roofed one character for character, so it costs a
+ * patch's copy a step and no characters.
+ *
+ * Moving is a square at a time, the camera following in characters:
  * a step north is S characters up and S right, one east 2S right. Smooth
  * scrolling is the engine's (src/ow/smooth.s) and is not attempted here.
  *
@@ -59,7 +69,10 @@
 #define K_LEFT  0x9D
 #define K_RIGHT 0x1D
 
-extern unsigned char *bl_src, *bl_dst, bl_stride;
+#define CUT_W (7 * ISO_S)              /* the cutaway's patch */
+#define CUT_H (4 * ISO_S + 1)
+
+extern unsigned char *bl_src, *bl_dst, bl_stride, bl_rows, bl_cols;
 extern const unsigned char *lz_src;
 extern unsigned char *lz_dst, *lz_end;
 void iso_blit(void);
@@ -121,6 +134,39 @@ static void place(unsigned char n, unsigned char x, unsigned char y,
     }
 }
 
+/* The cutaway (above): the patch of the open map round the hero at
+   (hc, hr), his square's left and its ground's row on the screen, into the
+   back screen. */
+static void cutaway(unsigned char *back, int hc, int hr)
+{
+    int left = hc - (5 * ISO_S) / 2;
+    int top = hr - 2 * ISO_S;
+    int w = CUT_W, h = CUT_H;
+
+    if (left < 0) {
+        w += left;
+        left = 0;
+    }
+    if (left + w > 40) {
+        w = 40 - left;
+    }
+    if (top < 0) {
+        h += top;
+        top = 0;
+    }
+    if (top + h > 25) {
+        h = 25 - top;
+    }
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+    bl_src = opened + (cam_r + top) * iso_mapw[side] + cam_c + left;
+    bl_dst = back + top * 40 + left;
+    bl_rows = h;
+    bl_cols = w;
+    iso_blit();
+}
+
 static void show(void)
 {
     unsigned char d = iso_h[side] - 1 - hy;
@@ -159,12 +205,22 @@ static void show(void)
     bl_src = (unsigned char *)map + cam_r * mapw + cam_c;
     bl_stride = mapw;
     bl_dst = back;
+    bl_rows = 25;
+    bl_cols = 40;
     iso_blit();
 
     hi = ena = prio = 0;
     place(0, hx, hy, hide);
     for (i = 0; i < n; ++i) {
         place(i + 1, iso_npc_x[side * n + i], iso_npc_y[side * n + i], hide);
+    }
+    if (prio & 1) {                     /* hidden: the cutaway */
+        if (map == roofed) {
+            cutaway(back, ISO_S * (2 * hx + d) - cam_c,
+                    (int)(iso_y0[side] - ISO_S * d) - cam_r);
+            prio &= 0xFE;
+            bl_dst = back;              /* (iso_colour()'s screen) */
+        }
     }
 
     while (VIC.rasterline != 251) {

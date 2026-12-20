@@ -32,7 +32,7 @@ Keys: `WASD`, or cursor up and down, to walk; cursor left and right to
 turn the town a quarter and see it from another side; `R` to take every
 roof off. A roof comes off by itself when you step into its building.
 
-| Roofed, the whole map (`tools/mkiso.py --png`) | Open: the walls cut down, the insides shown |
+| Roofed, the whole map (`tools/mkiso.py --png`) | Open: everything cut down to a level, the insides shown |
 |---|---|
 | ![](isotown/roofed.png) | ![](isotown/open.png) |
 
@@ -72,13 +72,13 @@ correct occlusion for this projection.
 | One view's character map, from the south | 100 × 31 = **3,100 bytes** | 176 × 54 = **9,504 bytes** |
 | From the east or west | 92 × 39 = 3,588 bytes | 160 × 70 = 11,200 bytes |
 | All eight maps (four sides, roofed and open) | 26,752 bytes | 82,816 bytes |
-| Packed, with the squares' tables | **7,010 bytes** | **12,579 bytes** |
+| Packed, with the squares' tables | **6,652 bytes** | **11,776 bytes** |
 | Unpacking a side when the town turns | 11–13 jiffies (~0.2 s) | 29–34 jiffies (~0.55 s) |
-| Distinct characters, all four sides | **124** (the engine has 160 below the text font) | **169**: too many for the engine as it is |
-| Characters where two surfaces wanted different own colours, all eight maps | 125 (11–27 a map) | 289 |
+| Distinct characters, all four sides | **130** (the engine has 160 below the text font) | **178**: too many for the engine as it is |
+| Characters where two surfaces wanted different own colours, all eight maps | 120 | 265 |
 | Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) | the same |
 | Colour RAM from the screen | ~22,500 cycles (counted) | the same |
-| The whole program | 11.2 KB | 17.2 KB |
+| The whole program | 11.4 KB | 17.0 KB |
 
 The unpacking is timed by the program itself (the probe's scratch byte 0,
 in jiffies of 1/60 s). The other hand-made towns are 2.2–3.3 KB a view at
@@ -88,8 +88,9 @@ scale 1. The largest a town can be (40 × 25) would be 4.2 KB.
 
 1. **Walls hide the floor behind them.** A map row is only a character
    deep, so a wall two rows high covers the two rows behind it, and a
-   house's inside disappears. The open view therefore cuts walls down to one
-   row, as Ultima VII and Diablo do. Doubling everything (`isotown2`)
+   house's inside disappears. The open view therefore cuts everything
+   down to one level (walls, the town's wall, trees to their crowns), as
+   Ultima VII and Diablo cut their walls. Doubling everything (`isotown2`)
    does not change this: depth and height grow together, so a wall two
    levels high still covers two rows of squares. Only squares deeper but
    no taller would hide less.
@@ -102,12 +103,14 @@ scale 1. The largest a town can be (40 × 25) would be 4.2 KB.
    table. The limit: the bit is per sprite, so a sprite set behind is
    behind everything in those pens, including things beyond it. Someone
    between two rows of houses is cut by both. The half-the-box threshold
-   keeps people in front of low walls and keeps this rare. Doing better
-   means masking sprites in software.
+   keeps people in front of low walls and keeps this rare. For the hero,
+   the cutaway (below) does better: where he would be hidden, a hole is
+   cut round him and he goes in front.
 3. **Own colours.** Multicolour characters have one own colour each. Where
    two surfaces with different own colours share a character (thatch
    against a wall's side, say), the surface with fewer such pixels draws
-   them in its alt pen. That happened in 11–27 characters a map; it
+   them in its alt pen. That happened in 120 characters over the eight
+   maps at scale 1; it
    shows as a seam in a slightly different shade. Choosing the art's
    colours with this in mind keeps it small.
 4. **Doors on the far walls can't be seen**, because only front and east
@@ -129,10 +132,11 @@ with the map, and up is always away from the viewer.
 
 ![The gate from each side: south (as drawn), west, north, east](isotown/vice-sides.png)
 
-What it costs: 34 more characters for the other three sides (124 in all)
-and three more pairs of maps, kept packed and unpacked when the town turns
-(see the table above for how long that takes). The east and west sides are 92 × 39,
-taller than the screen, so the camera scrolls up and down there too. The
+What it costs: more characters for the other three sides (130 in all at
+scale 1) and three more pairs of maps, kept packed and unpacked when the
+town turns (see the table above for how long that takes). The east and
+west sides are 92 × 39, taller than the screen, so the camera scrolls up
+and down there too. The
 light turns with the camera: front faces are always the lit ones. Only
 quarter turns are possible, and a turn is a cut to the new side.
 
@@ -162,13 +166,13 @@ What it costs:
 
 - **A quarter of the view.** About 10 squares across and 12 deep: less
   than the game's 20 × 11 today, and a town is seen a corner at a time.
-- **Characters.** 169 for the four sides, past the 160 the engine has (the
+- **Characters.** 178 for the four sides, past the 160 the engine has (the
   text font has the rest). Bigger faces mean more places where two
   surfaces and their art's phases meet. It would need fewer sides kept at
   once, plainer art, or characters for one side only, swapped on a turn.
 - **Memory.** Each view's map is three to four times as big (9.5–11.2 KB),
   so it is more than the 4 KB the engine's `WORLD` keeps for a place.
-  Packed, the whole town from all four sides is 12.6 KB. In the game it
+  Packed, the whole town from all four sides is 11.8 KB. In the game it
   would have to be drawn on the C64 a side at a time into a bigger buffer,
   or kept packed and unpacked (about half a second a turn).
 - **Colour.** Twice as many characters where two own colours meet.
@@ -176,6 +180,33 @@ What it costs:
 Neither scale changes how much a wall hides (above), the sprites'
 priority, or what the program costs a step: a window is still 1,000
 characters copied.
+
+## The cutaway
+
+Walking between buildings, the hero is often behind something: in a
+street with a house on its near side, or outside the town's wall. Ultima
+VII mostly avoids this with a steep camera and its maps; Diablo makes the
+walls in front of the player see-through (dithered); Fallout cuts a round
+hole in walls and roofs round its player. Dithering would cost a
+character for every wall against every floor, so `isotown` cuts a hole.
+
+Where the square the hero stands on is marked hidden (nearer things cover
+half his sprite or more: `mkiso.py`'s `behind()`), the program copies a
+patch of the open map round him, 7 squares' width of characters by 4
+levels and a row (14 × 9 at scale 2), over the roofed one in the hidden
+screen, and puts him in front of the town. The open map is drawn with
+everything cut down to a level, and lines up with the roofed map
+character for character, so the patch is the town cut down there: roofs
+gone, walls and trees low, insides shown. It costs one small copy a step
+and no characters beyond the open map's own.
+
+![isotown2: four steps along a street on the inn's far side, then one more, where the inn would hide him](isotown/vice-cutaway.png)
+
+The hole is square-edged, the patch's rectangle, and a roof or a wood can
+end abruptly at its edge. It is only the hero's: the other people still
+go behind the town by the priority bit. A hole shaped like the squares
+(a parallelogram) would look tidier, at the cost of copying a row at a
+time at its slant.
 
 ## What it would take to make it the game's
 
