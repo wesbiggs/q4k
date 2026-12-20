@@ -23,8 +23,9 @@ make dist/isotown.prg
 tools/run.sh dist/isotown.prg
 ```
 
-Keys: cursor keys or `WASD` to walk; `R` to take every roof off. A roof
-comes off by itself when you step into its building.
+Keys: `WASD`, or cursor up and down, to walk; cursor left and right to
+turn the town a quarter and see it from another side; `R` to take every
+roof off. A roof comes off by itself when you step into its building.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Open: the walls cut down, the insides shown |
 |---|---|
@@ -62,11 +63,12 @@ correct occlusion for this projection.
 |---|---|
 | Squares (padded with 3 of wood all round) | 36 × 28 |
 | Character map | 100 × 31 = **3,100 bytes** per view |
-| Distinct characters, roofed and open views together | **90** (the engine has 160 below the text font) |
-| Characters where two surfaces wanted different own colours | 12 roofed, 14 open (the tool resolves these: below) |
+| Distinct characters, roofed and open views together | **90** from one side, **124** from all four (the engine has 160 below the text font) |
+| Characters where two surfaces wanted different own colours | 11–27 a map (the tool resolves these: below) |
 | Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) |
 | Colour RAM from the screen | ~22,500 cycles (counted) |
-| The whole program | 10 KB, 8 KB of it the town |
+| All eight maps (four sides, roofed and open) | 26,752 bytes |
+| The whole program | 34.6 KB |
 
 The other hand-made towns are 2.2–3.3 KB a view. The largest a town can
 be (40 × 25) would be 4.2 KB.
@@ -94,16 +96,37 @@ be (40 × 25) would be 4.2 KB.
 3. **Own colours.** Multicolour characters have one own colour each. Where
    two surfaces with different own colours share a character (thatch
    against a wall's side, say), the surface with fewer such pixels draws
-   them in its alt pen. That happened in 12–14 of the characters; it
+   them in its alt pen. That happened in 11–27 characters a map; it
    shows as a seam in a slightly different shade. Choosing the art's
    colours with this in mind keeps it small.
-4. **Doors on west and north walls can't be seen**, because only front and
-   east faces show. Three of Millford's five doors are on west walls and
-   don't show in the roofed view. Maps for this view would
-   want doors on south and east walls. The town generator (`tgen.s`)
-   could place them that way.
+4. **Doors on the far walls can't be seen**, because only front and east
+   faces show. Three of Millford's five doors are on west walls and don't
+   show from the south. Turning the town (below) shows them from another
+   side; otherwise maps for this view would want doors on south and east
+   walls, which the town generator (`tgen.s`) could place.
 5. **People behind a house are hidden** in the roofed view, as in any
    such game.
+
+## Turning the town
+
+The town can be seen from each of its four sides, a quarter turn at a
+time (cursor left and right). The projection never changes: side *k* is
+the map turned *k* quarters clockwise, drawn again with the same art.
+`mkiso.py` draws all four, with one character set for all of them, so a
+turn is only a different map shown, at once. The hero's square is turned
+with the map, and up is always away from the viewer.
+
+![The gate from each side: south (as drawn), west, north, east](isotown/vice-sides.png)
+
+What it costs: 34 more characters for the other three sides (124 in all)
+and three more pairs of maps. The east and west sides are 92 × 39,
+taller than the screen, so the camera scrolls up and down there too. The
+light turns with the camera: front faces are always the lit ones. Only
+quarter turns are possible, and a turn is a cut to the new side.
+
+In the game, keeping eight maps (26.7 KB for Millford) is too much. There
+the town would be drawn again on the C64 (below) when it turns, one side
+at a time, at a cost of a short pause.
 
 ## What it would take to make it the game's
 
@@ -125,9 +148,11 @@ work that way everywhere:
   being expanded from metatiles. A step east is two characters, as now; a
   step north is one character up and one right, which is a diagonal shift
   the engine already makes for its aslant moves.
-- **Memory**: one view of the largest town is 4.2 KB, the size of `WORLD`
-  (`$B000`, 4 KB): a tight fit for that one, with room for every existing
-  town. The open view can be patched per building rather than kept whole.
+- **Memory**: one view of the largest town (40 × 25) is 4.2 KB from the
+  south, about the size of `WORLD` (`$B000`, 4 KB), and 5.3 KB from the
+  east or west, which would need more room. Every existing town fits from
+  any side. The open view can be patched per building rather than kept
+  whole.
 - **The overworld** is a larger job. Its land already has three levels,
   which suit this view. But it is generated, has its edges and blends,
   land fog, roaming monsters and the sea. Composed whole it would be

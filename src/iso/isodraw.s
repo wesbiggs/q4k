@@ -4,17 +4,19 @@
 ;
 ; The town is drawn once, offline, into a character map (tools/mkiso.py),
 ; so showing any part of it is a copy, as in the open world's engine: 25
-; rows of 40 from a map ISO_MAPW wide. Each character has its own colour
+; rows of 40 from a map bl_stride wide (each side of the town has its own
+; width). Each character has its own colour
 ; (_iso_ccol), so colour RAM is a function of the screen, as the engine's
 ; ow_chcol makes it.
 
-        .export _iso_blit, _iso_colour, _bl_src, _bl_dst
-        .import _iso_ccol, ISO_MAPW
+        .export _iso_blit, _iso_colour, _bl_src, _bl_dst, _bl_stride
+        .import _iso_ccol
         .importzp ptr1, ptr2, tmp1
 
         .segment "BSS"
 _bl_src: .res 2                 ; the map's character at the window's top left
 _bl_dst: .res 2                 ; the screen
+_bl_stride: .res 1              ; the map's width
 
         .segment "CODE"
 
@@ -36,11 +38,11 @@ col:    lda (ptr1),y
         bpl col
         clc
         lda ptr1
-        adc #<ISO_MAPW
+        adc _bl_stride
         sta ptr1
-        lda ptr1+1
-        adc #>ISO_MAPW
-        sta ptr1+1
+        bcc :+
+        inc ptr1+1
+:
         clc
         lda ptr2
         adc #40
