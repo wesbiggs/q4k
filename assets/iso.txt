@@ -17,12 +17,17 @@
 # the whole town is a character map, scrolled like the open world's.
 #
 #   palette <bg> <mc1> <mc2>          the shared colours, as overworld.txt
-#   surface <name> <colour|none> [alt <pen>]
-#       then 8 rows of 4 or 8 double-width pixels:
+#   surface <name>[:2] <colour|none> [alt <pen>]
+#       then 8 or 16 rows of 4, 8 or 16 double-width pixels:
 #         .  background  a  mc1  b  mc2  c  the character's own colour
 #         -  whatever was drawn there before (nothing is drawn)
-#       8 wide: the left half for a face's left character, the right half
-#       for its right. Where two surfaces with different own colours meet
+#       The art is tiled over a face: 8 wide, its left half for a face's
+#       left character, its right half for its right. Named <name>:2, it is
+#       <name> in the double-sized view (tools/mkiso.py --scale 2: a square
+#       four characters wide and two deep, a height two rows), where a face
+#       of one square and one level is four characters by two: 16 by 16
+#       draws one window, not four. Where two surfaces with different own
+#       colours meet
 #       in a character, the one with fewer pixels of it turns them to its
 #       alt pen (b unless given).
 #
@@ -204,6 +209,82 @@ bcbbbbbc
 bcbbbbbc
 bcbbbbbc
 bcbbbbbc
+
+# The same, in the double-sized view: one window to a storey, the eave
+# over plaster, a door with plaster either side (white, the plaster's, so
+# its handle is grey).
+
+surface window:2 white
+bccccccccccccccb
+bccccccccccccccb
+bccbbbbbbbbbbccb
+bccbaaabbaaabccb
+bccbaaabbaaabccb
+bccbaaabbaaabccb
+bccbbbbbbbbbbccb
+bccbaaabbaaabccb
+bccbaaabbaaabccb
+bccbaaabbaaabccb
+bccbbbbbbbbbbccb
+bccccccccccccccb
+bccccccccccccccb
+bbbbbbbbbbbbbbbb
+bccccccccccccccb
+bbbbbbbbbbbbbbbb
+
+surface eave:2 yellow
+cccccccccccccccc
+cbcccbcccbcccbcc
+ccbcccbcccbcccbc
+cccccccccccccccc
+bcbcbcbcbcbcbcbc
+cbcbcbcbcbcbcbcb
+bbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+
+surface plaster:2 white
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bbbbbbbbbbbbbbbb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bccccccbbccccccb
+bbbbbbbbbbbbbbbb
+
+surface door:2 white
+bcccbbbbbbbbcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbaabcccb
+bcccbabbbaabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bcccbabbbbabcccb
+bbbbbbbbbbbbbbbb
 
 # --- Trees: a crown on a trunk --------------------------------------------
 

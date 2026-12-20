@@ -13,14 +13,19 @@ parallelogram, rows shifted along like
 with a second and third layer standing up off the ground for height, on
 the C64, in the engine's way? The answer is **yes**, at least for the
 towns, the castle and the dungeons. The program `dist/isotown.prg` shows
-Millford that way, and you can walk around it:
+Millford that way, and you can walk around it; `dist/isotown2.prg` is the
+same with every square twice the size (below, "Double size"):
 
 ```bash
-make dist/isotown.prg
+make dist/isotown.prg dist/isotown2.prg
 ```
 
 ```bash
 tools/run.sh dist/isotown.prg
+```
+
+```bash
+tools/run.sh dist/isotown2.prg
 ```
 
 Keys: `WASD`, or cursor up and down, to walk; cursor left and right to
@@ -59,29 +64,35 @@ correct occlusion for this projection.
 
 ## What the experiment found
 
-| | Millford |
-|---|---|
-| Squares (padded with 3 of wood all round) | 36 × 28 |
-| Character map | 100 × 31 = **3,100 bytes** per view |
-| Distinct characters, roofed and open views together | **90** from one side, **124** from all four (the engine has 160 below the text font) |
-| Characters where two surfaces wanted different own colours | 11–27 a map (the tool resolves these: below) |
-| Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) |
-| Colour RAM from the screen | ~22,500 cycles (counted) |
-| All eight maps (four sides, roofed and open) | 26,752 bytes |
-| The whole program | 34.6 KB |
+| Millford | `isotown` (scale 1) | `isotown2` (scale 2) |
+|---|---|---|
+| A square | 2 characters wide, 1 deep, a height 1 row | 4 wide, 2 deep, a height 2 rows |
+| Squares on screen | about 20 across, 25 deep | about 10 across, 12 deep |
+| Squares, padded with wood all round | 36 × 28 (3 of wood) | 32 × 24 (1 of wood) |
+| One view's character map, from the south | 100 × 31 = **3,100 bytes** | 176 × 54 = **9,504 bytes** |
+| From the east or west | 92 × 39 = 3,588 bytes | 160 × 70 = 11,200 bytes |
+| All eight maps (four sides, roofed and open) | 26,752 bytes | 82,816 bytes |
+| Packed, with the squares' tables | **7,010 bytes** | **12,579 bytes** |
+| Unpacking a side when the town turns | 11–13 jiffies (~0.2 s) | 29–34 jiffies (~0.55 s) |
+| Distinct characters, all four sides | **124** (the engine has 160 below the text font) | **169**: too many for the engine as it is |
+| Characters where two surfaces wanted different own colours, all eight maps | 125 (11–27 a map) | 289 |
+| Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) | the same |
+| Colour RAM from the screen | ~22,500 cycles (counted) | the same |
+| The whole program | 11.2 KB | 17.2 KB |
 
-The other hand-made towns are 2.2–3.3 KB a view. The largest a town can
-be (40 × 25) would be 4.2 KB.
+The unpacking is timed by the program itself (the probe's scratch byte 0,
+in jiffies of 1/60 s). The other hand-made towns are 2.2–3.3 KB a view at
+scale 1. The largest a town can be (40 × 25) would be 4.2 KB.
 
 ## Problems found, and what the experiment does about them
 
 1. **Walls hide the floor behind them.** A map row is only a character
    deep, so a wall two rows high covers the two rows behind it, and a
    house's inside disappears. The open view therefore cuts walls down to one
-   row, as Ultima VII and Diablo do. A deeper geometry (two characters of
-   depth per square, true-45° squares 16 × 16) would hide less, show about
-   11 rows of depth instead of 25, and cost more characters. It is worth
-   trying in `mkiso.py` before settling.
+   row, as Ultima VII and Diablo do. Doubling everything (`isotown2`)
+   does not change this: depth and height grow together, so a wall two
+   levels high still covers two rows of squares. Only squares deeper but
+   no taller would hide less.
 2. **Sprites and occlusion.** People are hardware sprites. The VIC's
    priority bit puts a sprite behind the character pens `%10` and `%11`
    (mc2 and the character's own colour). So the art keeps the ground to
@@ -119,7 +130,8 @@ with the map, and up is always away from the viewer.
 ![The gate from each side: south (as drawn), west, north, east](isotown/vice-sides.png)
 
 What it costs: 34 more characters for the other three sides (124 in all)
-and three more pairs of maps. The east and west sides are 92 × 39,
+and three more pairs of maps, kept packed and unpacked when the town turns
+(see the table above for how long that takes). The east and west sides are 92 × 39,
 taller than the screen, so the camera scrolls up and down there too. The
 light turns with the camera: front faces are always the lit ones. Only
 quarter turns are possible, and a turn is a cut to the new side.
@@ -127,6 +139,43 @@ quarter turns are possible, and a turn is a cut to the new side.
 In the game, keeping eight maps (26.7 KB for Millford) is too much. There
 the town would be drawn again on the C64 (below) when it turns, one side
 at a time, at a cost of a short pause.
+
+## Double size
+
+`isotown2` is the same program over Millford drawn with every square
+twice the size each way (`mkiso.py --scale 2`): four characters wide, two
+deep, a height two rows. Every edge still falls on a character's border or
+its diagonal, so it is the same kind of map. The art is the same, tiled
+over the bigger faces, except where a face's art makes sense only once:
+`assets/iso.txt` draws a scale-2 window, eave, plaster and door
+(`window:2` and so on), 16 pixels by 16, one to a storey.
+
+![isotown2 in VICE: the gate, turned to the west, up the street, inside the inn](isotown/vice-scale2.png)
+
+What it gives: bigger, more detailed houses, one window to a storey with
+its timber frame, and a scene that reads at a glance. The hero and the
+people stay 16 pixels tall, so the houses tower over them (a storey is
+now a person's height); the VIC can double a sprite's size, but in blocky
+pixels.
+
+What it costs:
+
+- **A quarter of the view.** About 10 squares across and 12 deep: less
+  than the game's 20 × 11 today, and a town is seen a corner at a time.
+- **Characters.** 169 for the four sides, past the 160 the engine has (the
+  text font has the rest). Bigger faces mean more places where two
+  surfaces and their art's phases meet. It would need fewer sides kept at
+  once, plainer art, or characters for one side only, swapped on a turn.
+- **Memory.** Each view's map is three to four times as big (9.5–11.2 KB),
+  so it is more than the 4 KB the engine's `WORLD` keeps for a place.
+  Packed, the whole town from all four sides is 12.6 KB. In the game it
+  would have to be drawn on the C64 a side at a time into a bigger buffer,
+  or kept packed and unpacked (about half a second a turn).
+- **Colour.** Twice as many characters where two own colours meet.
+
+Neither scale changes how much a wall hides (above), the sprites'
+priority, or what the program costs a step: a window is still 1,000
+characters copied.
 
 ## What it would take to make it the game's
 
@@ -162,9 +211,10 @@ work that way everywhere:
 
 ## Suggested next steps
 
-1. Try the deeper geometry (2 characters of depth a square) in
-   `mkiso.py` and compare the two by eye. The tool is built so that only
-   the projection's few lines change.
+1. Choose the scale: compare `isotown` and `isotown2` by eye. If neither
+   is right, squares deeper but no taller (2 wide, 2 deep, a height 1) are
+   the one geometry that hides less behind walls, and `mkiso.py` would
+   need its depth and height scales apart.
 2. Do an art pass in `assets/iso.txt`: furniture and signs, the castle's
    glyphs (water, drawbridge, throne room), the dungeon's.
 3. Add smooth scrolling to `isotown` by borrowing `smooth.s`'s
@@ -179,8 +229,8 @@ work that way everywhere:
 
 | | |
 |---|---|
-| The program, its keys and its memory | `src/isotown.c` (head), `cfg/c64-iso.cfg` |
-| The window copy and colour RAM | `src/iso/isodraw.s` |
+| The program, its keys and its memory | `src/iso/isotown.inc` (head), `cfg/c64-iso.cfg`; `src/isotown.c` and `src/isotown2.c` are it at each scale |
+| The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
 | The geometry and the art | `assets/iso.txt` (head) |
-| The drawing, the character set, the sprites' priority | `tools/mkiso.py` (head) |
-| What it makes (generated, checked in) | `src/iso/iso_data.s`, `src/iso/iso_data.h` |
+| The drawing, the character set, the sprites' priority, the packing | `tools/mkiso.py` (head) |
+| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h` (scale 1), `iso2_data.s`, `.h` (scale 2) |

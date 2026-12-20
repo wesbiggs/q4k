@@ -56,10 +56,12 @@ PALETTE = [
     (0xBB, 0xBB, 0xBB),
 ]
 PEN = {".": 0, "a": 1, "b": 2, "c": 3}
-PAD = 3                  # squares of wood round the town
+PAD = 3                  # squares of wood round the town (1 at scale 2,
+                         # where they cost four times as much)
 SOLID = "#+"             # what closes a building (town.c's flood)
 ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
 FULL, UL, LR = 0, 1, 2
+SCALE = 1                # --scale (main() sets it)
 
 
 def fail(msg):
@@ -73,28 +75,33 @@ class Surface:
         self.name, self.colour, self.alt = name, colour, alt
         self.rows = []
 
-    def pixel(self, phase, x, y):
-        row = self.rows[y]
-        if len(row) == 8:
-            return row[phase * 4 + x]
-        return row[x]
+    def pixel(self, px, py, x, y):
+        """Pixel (x, y) of the character px across and py down a face:
+        the art is tiled over the face, 8 or 16 rows by 4, 8 or 16."""
+        row = self.rows[(py * 8 + y) % len(self.rows)]
+        return row[(px * 4 + x) % len(row)]
 
 
-def read_art(path):
+def read_art(path, S):
+    """The art at scale S: a surface named <name>:2 is <name> at scale 2,
+    and nothing at scale 1."""
     palette, surfaces, columns = None, {}, {}
+    own = set()                 # surfaces a :2 one has replaced
     cur = None
     for n, raw in enumerate(open(path), 1):
         # (a column's glyph may be #, so its line keeps it)
         line = raw.rstrip() if raw.startswith("column") \
             else raw.split("#")[0].rstrip()
         f = line.split()
-        if cur is not None and len(cur.rows) < 8:
-            if not f or len(f) != 1 or len(f[0]) not in (4, 8) \
-                    or set(f[0]) - set(".abc-"):
-                fail("%s:%d: surface %s wants 8 rows of 4 or 8 of .abc-"
-                     % (path, n, cur.name))
-            cur.rows.append(f[0])
-            continue
+        if cur is not None:             # a surface's rows, 8 or 16
+            if len(f) == 1 and len(f[0]) in (4, 8, 16) \
+                    and not set(f[0]) - set(".abc-") and len(cur.rows) < 16:
+                cur.rows.append(f[0])
+                continue
+            if len(cur.rows) not in (8, 16):
+                fail("%s:%d: surface %s wants 8 or 16 rows of 4, 8 or 16 "
+                     "of .abc-" % (path, n, cur.name))
+            cur = None
         if not f:
             continue
         if f[0] == "palette":
@@ -104,7 +111,14 @@ def read_art(path):
             alt = "b"
             if len(f) > 4 and f[3] == "alt":
                 alt = f[4]
-            cur = surfaces[f[1]] = Surface(f[1], colour, alt)
+            name, _, at = f[1].partition(":")
+            cur = Surface(name, colour, alt)
+            if at:
+                if int(at) == S:
+                    surfaces[name] = cur
+                    own.add(name)
+            elif name not in own:
+                surfaces[name] = cur
         elif f[0] == "column":
             col = {"h": int(f[2]), "top": None, "front": [], "side": [],
                    "ground": None}
@@ -262,7 +276,7 @@ class Picture:
         self.surf = [None] * n
         self.near = [None] * n
 
-    def paint(self, r, c, part, surf, phase, near):
+    def paint(self, r, c, part, surf, px, py, near):
         if surf is None or not (0 <= r < self.rows and 0 <= c < self.cols):
             return
         for y in range(8):
@@ -270,7 +284,7 @@ class Picture:
                 lr = 2 * x + y >= 7
                 if part == UL and lr or part == LR and not lr:
                     continue
-                p = surf.pixel(phase, x, y)
+                p = surf.pixel(px, py, x, y)
                 if p == "-":
                     continue
                 i = (r * 8 + y) * self.cols * 4 + c * 4 + x
@@ -280,43 +294,52 @@ class Picture:
                 self.near[i] = near
 
 
-def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax):
-    """The whole town: square (x, y) is depth d = H-1-y rows from the
-    front; its ground is on character row Y0-d, from column 2x+d."""
-    cols = 2 * (W - 1) + (H - 1) + 3
-    rows = H + hmax
-    y0 = H - 1 + hmax
+def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax, S):
+    """The whole town at scale S: square (x, y) is depth d = H-1-y rows
+    from the front; its ground is S character rows, the lowest Y0-S*d, and
+    its lowest row starts at column S*(2x+d). Each row up is a column
+    further right, and a height is S rows."""
+    cols = S * (2 * (W - 1) + (H - 1) + 3)
+    rows = S * (H + hmax)
+    y0 = rows - 1
     pic = Picture(cols, rows)
+
+    def parallelogram(base, c0, surf, near):
+        """A top or the ground: S rows up from row base, each 2S+1
+        characters from c0 (half ones at the ends), each a column right."""
+        for j in range(S):
+            r, c = base - j, c0 + j
+            for o in range(2 * S + 1):
+                part = LR if o == 0 else UL if o == 2 * S else FULL
+                pic.paint(r, c + o, part, surf, o, S - 1 - j, near)
+
     for y in range(H):                      # far (north) first
         d = H - 1 - y
         for x in range(W):                  # west to east
             col = columns[column_of(grid, x, y, roofs, roofed)]
-            c0, ry = 2 * x + d, y0 - d
+            c0, ry = S * (2 * x + d), y0 - S * d
             h = col["h"]
             near = d if h else None
             if col["ground"]:
-                g = surfaces[col["ground"]]
-                pic.paint(ry, c0, LR, g, 0, None)
-                pic.paint(ry, c0 + 1, FULL, g, 1, None)
-                pic.paint(ry, c0 + 2, UL, g, 0, None)
-            r = ry - h
+                parallelogram(ry, c0, surfaces[col["ground"]], None)
+            r = ry - S * h                  # the top's lowest row
             top = surfaces.get(col["top"]) if col["top"] else None
-            pic.paint(r, c0, LR, top, 0, near)
-            pic.paint(r, c0 + 1, FULL, top, 1, near)
-            pic.paint(r, c0 + 2, UL, top, 0, near)
-            for k in range(1, h + 1):
-                fl = col["front"]
-                s = fl[min(k - 1, len(fl) - 1)] if fl else None
+            parallelogram(r, c0, top, near)
+            fl = col["front"]
+            for k in range(S * h):          # the front, its rows top down
+                s = fl[min(k // S, len(fl) - 1)] if fl else None
                 s = surfaces[s] if s else None
-                pic.paint(r + k, c0, FULL, s, 0, near)
-                pic.paint(r + k, c0 + 1, FULL, s, 1, near)
+                for o in range(2 * S):
+                    pic.paint(r + 1 + k, c0 + o, FULL, s, o, k % S, near)
             if h:
                 sl = col["side"]
-                for k in range(h + 1):
-                    s = sl[min(k, len(sl) - 1)] if sl else None
-                    s = surfaces[s] if s else None
-                    part = LR if k == 0 else UL if k == h else FULL
-                    pic.paint(r + k, c0 + 2, part, s, 0, near)
+                for j in range(S):          # the side, a column at a time
+                    for kk in range(S * h + 1):
+                        s = sl[min(kk // S, len(sl) - 1)] if sl else None
+                        s = surfaces[s] if s else None
+                        part = LR if kk == 0 else UL if kk == S * h else FULL
+                        pic.paint(r - j + kk, c0 + 2 * S + j, part, s, j, kk,
+                                  near)
     return pic, y0
 
 
@@ -334,7 +357,7 @@ def cut(pic, fill, charset, index, bg):
                 for y in range(8):      # never drawn: the wood
                     for x in range(4):
                         i = idx[y * 4 + x]
-                        p = fill.pixel(c & 1, x, y)
+                        p = fill.pixel(c, r, x, y)
                         pic.pen[i] = PEN[p]
                         pic.colour[i] = fill.colour if p == "c" else None
                         pic.surf[i] = fill
@@ -394,14 +417,69 @@ def behind(pic, x, y, H, y0):
 
 
 def sprite_xy(x, y, H, y0):
-    """The sprite's top left in the map's pixels (hires x): its feet a few
-    pixels into its square's row, its middle on the parallelogram's."""
+    """The sprite's top left in the map's pixels (hires x): 16 wide, its
+    middle on the parallelogram's, and 16 high, its feet on the middle of
+    its rows. isotown.c's place() does the same sums."""
+    S = SCALE
     d = H - 1 - y
-    c0, ry = 2 * x + d, y0 - d
-    return c0 * 8 + 4, ry * 8 + 6 - 16
+    c0, ry = S * (2 * x + d), y0 - S * d
+    return c0 * 8 + 12 * S - 8, ry * 8 - 6 - 4 * S
 
 
 # --- Out --------------------------------------------------------------------
+
+def lz_pack(data):
+    """isodraw.s's iso_unpack()'s format: a byte under $80 is that many
+    bytes plus one, as they are; one from $80 is a copy of its low seven
+    bits plus three bytes from as many back as the two bytes after it say
+    (low first), which may overlap what it writes. A map's rows are mostly
+    the rows above them, shifted, so the copies are long."""
+    out, lit, chains, i, n = [], [], {}, 0, len(data)
+
+    def flush():
+        while lit:
+            run = lit[:128]
+            del lit[:128]
+            out.append(len(run) - 1)
+            out.extend(run)
+    while i < n:
+        best, off = 0, 0
+        key = tuple(data[i:i + 3])
+        for p in reversed(chains.get(key, [])[-64:]):
+            l = 0
+            while i + l < n and data[p + l] == data[i + l] and l < 130:
+                l += 1
+            if l > best:
+                best, off = l, i - p
+        step = best if best >= 4 else 1
+        for q in range(i, i + step):
+            chains.setdefault(tuple(data[q:q + 3]), []).append(q)
+        if best >= 4:
+            flush()
+            out += [0x80 | (best - 3), off & 0xFF, off >> 8]
+        else:
+            lit.append(data[i])
+        i += step
+    flush()
+    if lz_unpack(out, n) != list(data):
+        fail("lz_pack: the round trip failed")
+    return out
+
+
+def lz_unpack(packed, n):
+    out, i = [], 0
+    while len(out) < n:
+        t = packed[i]
+        if t < 0x80:
+            out += packed[i + 1:i + 2 + t]
+            i += 2 + t
+        else:
+            off = packed[i + 1] | packed[i + 2] << 8
+            for _ in range((t & 0x7F) + 3):
+                out.append(out[-off])
+            i += 3
+    return out
+
 
 def render(path, pic, people, hero, palette, sprites, H, y0, flags_key):
     from PIL import Image
@@ -477,6 +555,7 @@ def emit(path, args, palette, charset, sides, colours, sprites):
         for sd in sides:
             w("        .byte %s" % (", ".join(
                 str(p[k]) for p in sd["people"]) or "0"))
+    w("; Each side's maps and squares, packed (lz_pack())")
     for name in ("roofed", "open", "sq"):
         w("_iso_%s: .addr %s" % (name, ", ".join(
             "%s%d" % (name, k) for k in range(len(sides)))))
@@ -489,38 +568,46 @@ def emit(path, args, palette, charset, sides, colours, sprites):
     for i in range(0, len(charset), 16):
         w("        .byte " + ", ".join(
             "$%02X" % ((c[1] & 7) | 8) for c in charset[i:i + 16]))
+    packed = 0
     for k, sd in enumerate(sides):
-        mapw, maph = sd["mapw"], sd["maph"]
-        for name in ("roofed", "open"):
-            w("; Side %d, %s: %d rows of %d" % (k, name, maph, mapw))
+        sq = [f for row in sd["flags"] for f in row]
+        for name, data, what in (
+                ("roofed", sd["roofed"], "%d rows of %d" % (sd["maph"],
+                                                            sd["mapw"])),
+                ("open", sd["open"], "%d rows of %d" % (sd["maph"],
+                                                        sd["mapw"])),
+                ("sq", sq, "1 walkable, 2 inside a building, 4 a sprite "
+                 "there is behind the roofed town, 8 the open one")):
+            p = lz_pack(data)
+            packed += len(p)
+            w("; Side %d, %s: %s; %d bytes packed in %d"
+              % (k, name, what, len(data), len(p)))
             w("%s%d:" % (name, k))
-            m = sd[name]
-            for r in range(maph):
-                row = m[r * mapw:(r + 1) * mapw]
-                for i in range(0, mapw, 24):
-                    w("        .byte " + ", ".join(
-                        "$%02X" % b for b in row[i:i + 24]))
-        w("; Side %d's squares: 1 walkable, 2 inside a building, 4 a sprite"
-          % k)
-        w("; there is behind the roofed town, 8 behind the open one")
-        w("sq%d:" % k)
-        for row in sd["flags"]:
-            w("        .byte " + ", ".join(str(f) for f in row))
+            for i in range(0, len(p), 24):
+                w("        .byte " + ", ".join("$%02X" % b
+                                               for b in p[i:i + 24]))
     w("; The hero (the warrior) and the villager, as sprites")
     w("_iso_spr:")
     for s in sprites:
         for i in range(0, 64, 16):
             w("        .byte " + ", ".join("$%02X" % b for b in s[i:i + 16]))
     open(path, "w").write("\n".join(o) + "\n")
+    mapbuf = max(sd["mapw"] * sd["maph"] for sd in sides)
+    sqbuf = max(sd["w"] * sd["h"] for sd in sides)
     h = os.path.splitext(path)[0] + ".h"
     open(h, "w").write("""/* Generated by tools/mkiso.py: do not edit. The town (%s) in the
-   oblique view, from each of its four sides: src/iso/iso_data.s. Side k
-   is the map turned k quarters clockwise; each array of four is indexed
-   by side. */
+   oblique view at scale %d, from each of its four sides: %s.
+   Side k is the map turned k quarters clockwise; each array of four is
+   indexed by side. The maps and the squares are packed (isodraw.s's
+   iso_unpack()), to be unpacked into buffers this big. */
 
 #ifndef ISO_DATA_H
 #define ISO_DATA_H
 
+#define ISO_S      %d   /* the scale: a square 2S characters wide, S deep,
+                           a height S rows */
+#define ISO_MAPBUF %d   /* the largest side's map */
+#define ISO_SQBUF  %d   /* and its squares */
 #define ISO_SIDES  4
 #define ISO_WALK   1    /* iso_sq[side]'s bits */
 #define ISO_INSIDE 2
@@ -534,13 +621,14 @@ extern const unsigned char iso_chars[], iso_ccol[], iso_spr[];
 extern const unsigned char iso_mapw[4], iso_maph[4], iso_w[4], iso_h[4];
 extern const unsigned char iso_y0[4];
 extern const unsigned char *const iso_roofed[4], *const iso_open[4];
-extern const unsigned char *const iso_sq[4];
+extern const unsigned char *const iso_sq[4];        /* (packed) */
 /* the people: their squares side by side (iso_npc_x[side * n + i]) */
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
 extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */
 
 #endif
-""" % args.town)
+""" % (args.town, SCALE, os.path.relpath(path, ROOT), SCALE, mapbuf, sqbuf))
+    return packed
 
 
 def main():
@@ -550,11 +638,17 @@ def main():
                                                   "iso_data.s"))
     ap.add_argument("--png", help="the roofed town, as a picture")
     ap.add_argument("--png-open", help="the open town, as a picture")
+    ap.add_argument("--scale", type=int, choices=(1, 2), default=1,
+                    help="2: every square twice the size, each way")
     ap.add_argument("--side", type=int, default=0,
                     help="which side the pictures are from (0-3)")
     args = ap.parse_args()
 
-    palette, surfaces, columns = read_art(ART)
+    global SCALE, PAD
+    S = SCALE = args.scale
+    if S == 2:
+        PAD = 1
+    palette, surfaces, columns = read_art(ART, S)
     ents, rows = read_town(TOWNS, args.town)
     grid, W, H, start, people = squares(rows, ents)
     used = {grid[y][x] for y in range(H) for x in range(W)}
@@ -591,7 +685,8 @@ def main():
         sd = {"start": start, "people": people, "w": W, "h": H}
         pics = {}
         for name, roofs in (("roofed", True), ("open", False)):
-            pic, y0 = draw(grid, W, H, columns, surfaces, roofs, roofed, hmax)
+            pic, y0 = draw(grid, W, H, columns, surfaces, roofs, roofed, hmax,
+                           S)
             sd[name], f = cut(pic, surfaces["offmap"], charset, index,
                               palette[0])
             fights[name] += f
@@ -626,17 +721,18 @@ def main():
                     render(path, pics[name], ppl, hero, palette,
                            [hero_rows, villager_rows], H, y0, None)
         grid, people, start = rotate(grid, people, start)
-    if len(charset) > 256:
-        fail("%d characters: more than a set holds" % len(charset))
+    if len(charset) > 192:
+        fail("%d characters: isotown has room for 192 (its sprites are at "
+             "$CE00)" % len(charset))
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    emit(args.out, args, palette, charset, sides, colours, sprites)
-    print("mkiso: %s, from four sides: maps of %s characters (%d bytes, "
-          "roofed and open), %d characters, own colours fought in %d "
-          "(roofed) and %d (open)"
-          % (args.town, ", ".join("%dx%d" % (sd["mapw"], sd["maph"])
-                                  for sd in sides),
-             sum(2 * sd["mapw"] * sd["maph"] for sd in sides),
+    packed = emit(args.out, args, palette, charset, sides, colours, sprites)
+    print("mkiso: %s at scale %d, from four sides: maps of %s characters "
+          "(%d bytes, roofed and open, and the squares: %d packed), %d "
+          "characters, own colours fought in %d (roofed) and %d (open)"
+          % (args.town, S, ", ".join("%dx%d" % (sd["mapw"], sd["maph"])
+                                     for sd in sides),
+             sum(2 * sd["mapw"] * sd["maph"] for sd in sides), packed,
              len(charset), fights["roofed"], fights["open"]))
 
 
