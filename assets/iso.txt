@@ -1,0 +1,376 @@
+# Quest for the King -- the oblique (2.5D) town experiment's art.
+#
+# tools/mkiso.py reads this and a town of assets/towns.txt and draws the town
+# as seen from above and to the south-east, at 45 degrees: each square's
+# ground is a parallelogram two characters wide and one tall, every row of
+# the map a character further right than the row south of it,
+#
+#        ______
+#       /_/_/_/          a square of height h stands h character rows
+#      /_/_/_/           up, with its front face (two characters wide,
+#     /_/_/_/            h rows) below its top and its east side, a
+#                        slanted strip a character wide, beside it.
+#
+# Every slanted edge in that picture is a '/' through a character's
+# diagonal, and every other edge is on a character's border, so each
+# character of the screen is one surface, or two split by the diagonal:
+# the whole town is a character map, scrolled like the open world's.
+#
+#   palette <bg> <mc1> <mc2>          the shared colours, as overworld.txt
+#   surface <name> <colour|none> [alt <pen>]
+#       then 8 rows of 4 or 8 double-width pixels:
+#         .  background  a  mc1  b  mc2  c  the character's own colour
+#         -  whatever was drawn there before (nothing is drawn)
+#       8 wide: the left half for a face's left character, the right half
+#       for its right. Where two surfaces with different own colours meet
+#       in a character, the one with fewer pixels of it turns them to its
+#       alt pen (b unless given).
+#
+#   column <glyph> <h> [top=<s>] [front=<s>,<s>...] [side=<s>,<s>...]
+#          [ground=<s>]
+#       How a map glyph stands up: h rows high, its top face, its front
+#       face's rows from the top down, its side's characters from the top
+#       down (the top's own row first; the last repeats), and the ground
+#       drawn under it first (for a column with gaps: - or a face of none).
+#
+# Sprites go behind the town's pens b and c only (the VIC's sprite
+# priority), so the ground is drawn in . and a, and anything that stands
+# up and can hide someone behind it mostly in b and c.
+#
+# The buildings (a closed area with a door, found as town.c finds them) are
+# drawn twice: roofed, from outside, as the columns house, housedoor (a
+# door with open ground south of it) and housedoorside (east of it); and
+# open, from inside, as their own glyphs -- the walls cut down to a row, as
+# a map row is only a character deep and a wall two high would hide the
+# two rows of floor behind it.
+
+palette green gray3 brown
+
+# --- The ground -----------------------------------------------------------
+
+surface grass none
+........
+..a.....
+........
+.....a..
+........
+........
+.a......
+........
+
+surface cobble none
+aaa.aaa.
+aaa.aaa.
+aaa.aaa.
+........
+.aaa.aaa
+.aaa.aaa
+.aaa.aaa
+........
+
+# Beyond the map: the wood's crowns, flat, as the town's own trees' tops.
+surface offmap black
+..c.....
+.c..c..c
+....c...
+c......c
+..c..c..
+.....c..
+.c.c....
+c......c
+
+# --- The town's wall: grey stone, its top white, its face brown -----------
+
+surface stonetop black
+aaacaaac
+aaacaaac
+aaacaaac
+cccccccc
+acaaacaa
+acaaacaa
+acaaacaa
+cccccccc
+
+surface stone black
+bbbbbbbc
+bbbbbbbc
+cccccccc
+bbbcbbbb
+bbbcbbbb
+cccccccc
+bbbbbbbc
+bbbbbbbc
+
+surface stoneside black
+bcbcbcbc
+cbcbcbcb
+bcbcbcbc
+cccccccc
+bcbcbcbc
+cbcbcbcb
+bcbcbcbc
+cccccccc
+
+# --- Houses, open: the walls' timber top, plaster faces -------------------
+
+surface walltop black
+bbbbbbbb
+bcbcbcbc
+bbbbbbbb
+cbcbcbcb
+bbbbbbbb
+bcbcbcbc
+bbbbbbbb
+cccccccc
+
+surface plaster white
+bccccccb
+bccccccb
+bccccccb
+bccccccb
+bbbbbbbb
+bccccccb
+bccccccb
+bbbbbbbb
+
+surface window white
+bccccccb
+bcbbbbcb
+bcb..bcb
+bcb..bcb
+bcbbbbcb
+bccccccb
+bccccccb
+bbbbbbbb
+
+surface wallside black
+bbbcbbbc
+bbcbbbcb
+bcbbbcbb
+cbbbcbbb
+bbbcbbbc
+bbcbbbcb
+bcbbbcbb
+cbbbcbbb
+
+# --- Houses, roofed: thatch ------------------------------------------------
+
+surface thatch yellow
+cbccccbc
+ccbccccb
+cccbcccc
+bccccbcc
+cbccccbc
+ccbccccb
+cccbcccc
+bccccbcc
+
+surface eave yellow
+cccccccc
+cbcbcbcb
+bcbcbcbc
+bbbbbbbb
+bbbbbbbb
+bccccccb
+bccccccb
+bccccccb
+
+surface thatchside yellow
+bcbbbcbb
+bbcbbbcb
+bbbcbbbc
+cbbbcbbb
+bcbbbcbb
+bbcbbbcb
+bbbcbbbc
+cbbbcbbb
+
+surface door yellow
+bbbbbbbb
+babbbbab
+babbbbab
+babbbbab
+babbcbab
+babbbbab
+babbbbab
+babbbbab
+
+surface doorside black
+bcbbbbbc
+bcbbbbbc
+bcbbbbbc
+bcbcbbbc
+bcbbbbbc
+bcbbbbbc
+bcbbbbbc
+bcbbbbbc
+
+# --- Trees: a crown on a trunk --------------------------------------------
+
+surface leaves black
+..c.....
+.c..c..c
+....c...
+c......c
+..c..c..
+.....c..
+.c.c....
+c......c
+
+surface leavesfront black
+.c..c.c.
+c.c...cc
+.c.cc.c.
+c...c..c
+.cc..c.c
+c..c.c..
+.c..c..c
+..c..c..
+
+surface leavesside black
+c.cc.c.c
+.c.cc.cc
+cc.c.c.c
+.cc.cc.c
+c.c.c.cc
+cc.cc.c.
+.c.c.cc.
+cc.c.c.c
+
+surface trunk none
+---b----
+---b----
+--bb----
+---b----
+---b----
+---b----
+--bbb---
+--------
+
+# --- Furniture: a box a row high, its top the tile's colour ---------------
+
+surface plank none
+bbbbbbbb
+b.bbb.bb
+bbbbbbbb
+bb.bbb.b
+bbbbbbbb
+b.bbb.bb
+bbbbbbbb
+........
+
+surface bedtop red
+aaaacccc
+aaaacccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+bbbbbbbb
+
+surface swordtop white
+bbbbbbbb
+b.c.c.c.
+b.c.c.c.
+b.c.c.c.
+b.c.c.c.
+bbbbbbbb
+bbbbbbbb
+bbbbbbbb
+
+surface potiontop purple
+bbbbbbbb
+bcb.cbc.
+bcb.cbc.
+b.cb.cbc
+b.cb.cbc
+bbbbbbbb
+bbbbbbbb
+bbbbbbbb
+
+# --- The well and the signs -----------------------------------------------
+
+surface welltop blue
+-aaaaaa-
+aaccccaa
+acccccca
+acccccca
+aaccccaa
+-aaaaaa-
+-b----b-
+-b----b-
+
+surface wellfront none
+-aaaaaa-
+aa.aa.aa
+aaaaaaaa
+a.aa.aaa
+aaaaaaaa
+aa.aa.aa
+aaaaaaaa
+-aaaaaa-
+
+surface signinn yellow
+--bbbb--
+-bccccb-
+-bcaacb-
+-bcaacb-
+-bccccb-
+-bccccb-
+--bbbb--
+----b---
+
+surface signitem red
+--bbbb--
+-bccccb-
+-bc..cb-
+-bccccb-
+-bccccb-
+-bccccb-
+--bbbb--
+----b---
+
+surface signweapon blue
+--bbbb--
+-baccab-
+-bcaacb-
+-bcaacb-
+-baccab-
+-bccccb-
+--bbbb--
+----b---
+
+surface post none
+----b---
+----b---
+----b---
+----b---
+----b---
+----b---
+---bbb--
+--------
+
+# --- How each glyph stands up ---------------------------------------------
+
+column . 0 top=grass
+column t 2 top=leaves front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
+column _ 0 top=cobble
+column x 0 top=cobble
+column $ 0 top=cobble
+column I 2 top=stonetop front=stone side=stoneside
+column ? 2 top=stonetop front=stone side=stoneside
+column # 1 top=walltop front=plaster side=wallside
+column + 0 top=cobble
+column / 1 top=swordtop front=plank side=plank ground=cobble
+column ! 1 top=potiontop front=plank side=plank ground=cobble
+column B 1 top=bedtop front=plank side=plank ground=cobble
+column u 1 top=welltop front=wellfront side=- ground=cobble
+column i 2 front=signinn,post side=- ground=cobble
+column p 2 front=signitem,post side=- ground=cobble
+column X 2 front=signweapon,post side=- ground=cobble
+column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
+
+column house 3 top=thatch front=eave,window,plaster side=thatchside,thatchside,wallside
+column housedoor 3 top=thatch front=eave,window,door side=thatchside,thatchside,wallside
+column housedoorside 3 top=thatch front=eave,window,plaster side=thatchside,thatchside,wallside,doorside

@@ -133,6 +133,7 @@ GEN_FIGHT := src/fight/fight_data.s src/ow/foe_art.s src/ow/roam_art.s
 GEN_OWFONT := src/ow/ow_font.s
 GEN_OWICONS := src/ow/ow_icons.inc
 GEN_OWPFONT := src/ow/ow_pfont.inc
+GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
 # character set, or a path to a C64 charset binary. FONT_STYLE only applies
@@ -148,7 +149,7 @@ FONT_STYLE  ?= bold
 
 assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
         $(GEN_LOOT) $(GEN_MUSIC) $(GEN_TUNES) $(GEN_OW) $(GEN_FIGHT) \
-        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT)
+        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT) $(GEN_ISO)
 
 # A generator that writes several files is a grouped target (&:): with a
 # plain `:`, make -j runs it once for each file it finds out of date, the
@@ -164,6 +165,12 @@ $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
              assets/tiles.txt assets/npcs.json tools/mkloot.py tools/mktowns.py \
              tools/mktiles.py
 	tools/mkloot.py
+
+# The oblique town experiment (src/isotown.c): Millford drawn by
+# tools/mkiso.py from assets/iso.txt.
+$(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
+             assets/monsters.txt assets/overworld.txt tools/mkiso.py
+	tools/mkiso.py
 
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 	tools/mkmusic.py
@@ -271,6 +278,22 @@ $(DIST)/%.prg: $(BUILD)/%.o $(LIB) $(wildcard cfg/*.cfg)
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C $(LDCFG) -m $(BUILD)/$*.map \
 	    -Wl -Ln,$(BUILD)/$*.lbl -o $@ $< $(LIB)
+	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
+
+# The oblique town experiment: a program of its own, apart from the game
+# and its disks, with a map of its own (cfg/c64-iso.cfg). Run it with
+# tools/run.sh dist/isotown.prg.
+$(BUILD)/isotown.o: src/iso/iso_data.h
+
+$(BUILD)/iso/%.o: src/iso/%.s
+	@mkdir -p $(dir $@)
+	$(CL65) $(ASFLAGS) -c -o $@ $<
+
+$(DIST)/isotown.prg: $(BUILD)/isotown.o $(BUILD)/iso/iso_data.o \
+                     $(BUILD)/iso/isodraw.o cfg/c64-iso.cfg
+	@mkdir -p $(DIST)
+	$(CL65) $(LDFLAGS) -C cfg/c64-iso.cfg -m $(BUILD)/isotown.map \
+	    -Wl -Ln,$(BUILD)/isotown.lbl -o $@ $(filter %.o,$^)
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
 # The smooth-scrolling prototype: a bootstrap (openworld.prg, built as any

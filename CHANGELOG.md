@@ -226,6 +226,11 @@ classic game's.
   of them at the same time. A test that cannot run because the build did
   not make what it needs fails the run instead of being skipped. CI and `tools/cloud-setup.sh` take cc65 and VICE
   from wesbiggs/c64-cloud-toolchain.
+- An experiment, apart from the game: `make` also builds
+  `dist/isotown.prg`, Millford seen from above and to the south-east at 45
+  degrees, its houses and walls standing up off the ground, to walk about
+  (`tools/run.sh dist/isotown.prg`; the cursor keys or `WASD`, `R` for no
+  roofs). `tools/mkiso.py` draws it from `assets/iso.txt`.
 
 ## 0.11.0 — 2026-11-06
 
