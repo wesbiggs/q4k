@@ -22,12 +22,15 @@ and in a row west to east, each square's column -- ground, top, front, side
 different own colours end up in one character, the one with more pixels of
 its own colour keeps it, and the other's turn to its alt pen.
 
-For each square it also works out how much of a sprite standing there
-shows (shown()): its rows from the top down to the first that what is
-nearer the viewer covers. The program draws the sprite in front of the
-town and cuts it off there, so a head shows over a hedge or a near wall.
-That is a property of the square, and of roofed or open, so the program
-only looks it up.
+For each square it also works out which of a sprite's pixels what is
+nearer the viewer covers there (mask_of()): a mask of 16 rows of 8. The
+program draws the sprite in front of the town with those pixels cleared,
+so the town's own pixels show through them: a head over a hedge, a body
+through the gaps in a tree, a shoulder coming out from behind a wall. The
+masks are a property of the square, and of roofed or open; the distinct
+ones are a table, and each square has its mask's number. Where a mask
+leaves too little of the hero (HIDDEN), the square says so, and the
+program shows a marker over him instead.
 
 Out: src/iso/iso_data.s (for src/isotown.c) and, with --png, a picture of
 the whole map with its people, at double width.
@@ -63,6 +66,11 @@ SOLID = "#+"             # what closes a building (town.c's flood)
 ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
 FULL, UL, LR = 0, 1, 2
 SCALE = 1                # --scale (main() sets it)
+HIDDEN = 0.4             # less of the hero than this shows: the marker
+MARKER = ["........", "........", "........",       # it, pointing down
+          "kkkkkkkk", "kttttttk", "kttttttk", ".kttttk.", ".kttttk.",
+          "..kttk..", "..kttk..", "...kk...",
+          "........", "........", "........", "........", "........"]
 
 
 def fail(msg):
@@ -395,29 +403,42 @@ def cut(pic, fill, charset, index, bg):
     return out, fights
 
 
-def shown(pic, x, y, H, y0):
-    """How many of a sprite's 16 rows show on square (x, y): those above
-    the first row whose middle half (where the figure is) is half covered
-    or more by a nearer column, whatever its pens. The sprite is in front
-    of the whole town and cut off there, so what is behind it stays behind
-    and what is nearer hides its lower part (a person's legs behind a
-    hedge, all of him behind a house)."""
+def mask_of(pic, x, y, H, y0):
+    """Which of a sprite's pixels (16 rows of 8, multicolour) a nearer
+    column covers on square (x, y), whatever its pens: 16 bytes, a row's
+    leftmost pixel its top bit. At scale 2 a sprite's pixel is two of the
+    screen's each way (the VIC doubles it), covered if half of them are."""
     S = SCALE
     d = H - 1 - y
     px, py = sprite_xy(x, y, H, y0)
+    out = []
     for r in range(16):
-        covered = n = 0
-        for yy in range(py + r * S, py + (r + 1) * S):
-            for xx in range(px // 2 + 2 * S, px // 2 + 6 * S):
+        byte = 0
+        for c in range(8):
+            covered = 0
+            for yy in range(py + r * S, py + (r + 1) * S):
+                for xx in range(px // 2 + c * S, px // 2 + (c + 1) * S):
+                    if not (0 <= yy < pic.rows * 8
+                            and 0 <= xx < pic.cols * 4):
+                        continue
+                    i = yy * pic.cols * 4 + xx
+                    if pic.near[i] is not None and pic.near[i] < d:
+                        covered += 1
+            byte = byte << 1 | (covered * 2 >= S * S)
+        out.append(byte)
+    return tuple(out)
+
+
+def seen(rows, mask):
+    """How much of a sprite (read_sprite()'s rows) a mask leaves: the
+    share of its pixels."""
+    n = left = 0
+    for r in range(16):
+        for c in range(8):
+            if rows[r][c] != ".":
                 n += 1
-                if not (0 <= yy < pic.rows * 8 and 0 <= xx < pic.cols * 4):
-                    continue
-                i = yy * pic.cols * 4 + xx
-                if pic.near[i] is not None and pic.near[i] < d:
-                    covered += 1
-        if covered * 2 >= n:
-            return r
-    return 16
+                left += not (mask[r] >> (7 - c) & 1)
+    return left / n
 
 
 def sprite_xy(x, y, H, y0):
@@ -497,16 +518,16 @@ def render(path, pic, people, hero, palette, sprites, H, y0, flags_key):
             p = pic.pen[i]
             rgb = (bg, m1, m2, PALETTE[(pic.colour[i] or 0) & 7])[p]
             px[2 * xx, yy] = px[2 * xx + 1, yy] = rgb
-    for (x, y, colour, rows, hide) in [(hero[0], hero[1], 1, sprites[0],
+    for (x, y, colour, rows, hide) in [(hero[0], hero[1], 1, hero[3],
                                         hero[2])] + \
             [(p[0], p[1], p[2], sprites[1], p[3]) for p in people]:
         sx, sy = sprite_xy(x, y, H, y0)
         S = SCALE
         cols = {"k": PALETTE[0], "s": PALETTE[10], "t": PALETTE[colour]}
-        for yy in range(min(hide, 16) * S):
+        for yy in range(16 * S):
             for xx in range(8 * S):
                 ch = rows[yy // S][xx // S]
-                if ch == ".":
+                if ch == "." or hide[yy // S] >> (7 - xx // S) & 1:
                     continue
                 X, Y = sx + 2 * xx, sy + yy
                 if not (0 <= X < pic.cols * 8 and 0 <= Y < pic.rows * 8):
@@ -526,7 +547,7 @@ def rotate(grid, people, start):
             (H - 1 - start[1], start[0]))
 
 
-def emit(path, args, palette, charset, sides, colours, sprites):
+def emit(path, args, palette, charset, sides, colours, sprites, masks):
     o = []
     w = o.append
     n = len(colours)
@@ -535,7 +556,7 @@ def emit(path, args, palette, charset, sides, colours, sprites):
     w("")
     w("        .export _iso_chars, _iso_nchars, _iso_ccol, _iso_pal")
     w("        .export _iso_roofed, _iso_open, _iso_sq, _iso_spr")
-    w("        .export _iso_vr, _iso_vo")
+    w("        .export _iso_mr, _iso_mo, _iso_masks")
     w("        .export _iso_mapw, _iso_maph, _iso_w, _iso_h, _iso_y0")
     w("        .export _iso_npc_n, _iso_npc_x, _iso_npc_y, _iso_npc_col")
     w("        .export _iso_start_x, _iso_start_y")
@@ -559,7 +580,7 @@ def emit(path, args, palette, charset, sides, colours, sprites):
             w("        .byte %s" % (", ".join(
                 str(p[k]) for p in sd["people"]) or "0"))
     w("; Each side's maps and squares, packed (lz_pack())")
-    for name in ("roofed", "open", "sq", "vr", "vo"):
+    for name in ("roofed", "open", "sq", "mr", "mo"):
         w("_iso_%s: .addr %s" % (name, ", ".join(
             "%s%d" % (name, k) for k in range(len(sides)))))
     w("; The character set: %d characters" % len(charset))
@@ -579,10 +600,11 @@ def emit(path, args, palette, charset, sides, colours, sprites):
                                                             sd["mapw"])),
                 ("open", sd["open"], "%d rows of %d" % (sd["maph"],
                                                         sd["mapw"])),
-                ("sq", sq, "1 walkable, 2 inside a building"),
-                ("vr", [v for row in sd["shown"]["roofed"] for v in row],
-                 "how many of a sprite's rows show there, roofed"),
-                ("vo", [v for row in sd["shown"]["open"] for v in row],
+                ("sq", sq, "1 walkable, 2 inside a building, 4 the hero "
+                 "is hidden there roofed, 8 open"),
+                ("mr", [v for row in sd["mask"]["roofed"] for v in row],
+                 "each square's mask, roofed"),
+                ("mo", [v for row in sd["mask"]["open"] for v in row],
                  "and open")):
             p = lz_pack(data)
             packed += len(p)
@@ -592,7 +614,12 @@ def emit(path, args, palette, charset, sides, colours, sprites):
             for i in range(0, len(p), 24):
                 w("        .byte " + ", ".join("$%02X" % b
                                                for b in p[i:i + 24]))
-    w("; The hero (the warrior) and the villager, as sprites")
+    w("; The masks (mask_of()), 16 bytes each, the first none")
+    w("_iso_masks:")
+    for m in masks:
+        w("        .byte " + ", ".join("$%02X" % b for b in m))
+    w("; The hero (the warrior), the villager and the hero's marker, as "
+      "sprites")
     w("_iso_spr:")
     for s in sprites:
         for i in range(0, 64, 16):
@@ -617,6 +644,8 @@ def emit(path, args, palette, charset, sides, colours, sprites):
 #define ISO_SIDES  4
 #define ISO_WALK   1    /* iso_sq[side]'s bits */
 #define ISO_INSIDE 2
+#define ISO_HID_ROOFED 4  /* too little of the hero would show */
+#define ISO_HID_OPEN   8
 
 extern const unsigned char iso_pal[3], iso_nchars;
 extern const unsigned char iso_chars[], iso_ccol[], iso_spr[];
@@ -626,8 +655,11 @@ extern const unsigned char iso_mapw[4], iso_maph[4], iso_w[4], iso_h[4];
 extern const unsigned char iso_y0[4];
 extern const unsigned char *const iso_roofed[4], *const iso_open[4];
 extern const unsigned char *const iso_sq[4];        /* (packed) */
-/* how many of a sprite's 16 rows show on each square, roofed and open */
-extern const unsigned char *const iso_vr[4], *const iso_vo[4];  /* (packed) */
+/* each square's mask, roofed and open: which of a sprite's pixels what is
+   nearer hides there, iso_masks[16 * n], a row a byte, its left pixel the
+   top bit */
+extern const unsigned char *const iso_mr[4], *const iso_mo[4];  /* (packed) */
+extern const unsigned char iso_masks[];
 /* the people: their squares side by side (iso_npc_x[side * n + i]) */
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
 extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */
@@ -665,7 +697,9 @@ def main():
     colours = [ROBES[i % len(ROBES)] for i in range(len(people))]
     hero_rows = read_sprite(MONSTERS, "warrior")
     villager_rows = read_sprite(OVERWORLD, "villager")
-    sprites = [sprite_bytes(hero_rows), sprite_bytes(villager_rows)]
+    sprites = [sprite_bytes(hero_rows), sprite_bytes(villager_rows),
+               sprite_bytes(MARKER)]
+    masks, mindex = [(0,) * 16], {(0,) * 16: 0}
 
     tiles = {}
     for l in open(os.path.join(ROOT, "assets", "tiles.txt")):
@@ -711,16 +745,33 @@ def main():
                     f |= 2
                 flags[y][x] = f
         sd["flags"] = flags
-        sd["shown"] = {name: [[shown(pics[name], x, y, H, y0)
-                               for x in range(W)] for y in range(H)]
-                       for name in pics}
+        sd["mask"] = {}
+        for name, bit in (("roofed", 4), ("open", 8)):
+            ix = []
+            for y in range(H):
+                row = []
+                for x in range(W):
+                    m = mask_of(pics[name], x, y, H, y0)
+                    if m not in mindex:
+                        mindex[m] = len(masks)
+                        masks.append(m)
+                    row.append(mindex[m])
+                    if seen(hero_rows, m) < HIDDEN:
+                        flags[y][x] |= bit
+                ix.append(row)
+            sd["mask"][name] = ix
         sides.append(sd)
         if k == args.side:
             for name, path in (("roofed", args.png), ("open", args.png_open)):
                 if path:
-                    v = sd["shown"][name]
-                    hero = (start[0], start[1], v[start[1]][start[0]])
-                    ppl = [(x, y, c, v[y][x])
+                    v = sd["mask"][name]
+                    bit = 4 if name == "roofed" else 8
+                    hid = flags[start[1]][start[0]] & bit
+                    hero = (start[0], start[1],
+                            (0,) * 16 if hid
+                            else masks[v[start[1]][start[0]]],
+                            MARKER if hid else hero_rows)
+                    ppl = [(x, y, c, masks[v[y][x]])
                            for (x, y, _), c in zip(people, colours)]
                     render(path, pics[name], ppl, hero, palette,
                            [hero_rows, villager_rows], H, y0, None)
@@ -730,7 +781,10 @@ def main():
              "$CF00)" % len(charset))
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    packed = emit(args.out, args, palette, charset, sides, colours, sprites)
+    if len(masks) > 256:
+        fail("%d masks: a square has a byte for its mask" % len(masks))
+    packed = emit(args.out, args, palette, charset, sides, colours, sprites,
+                  masks)
     print("mkiso: %s at scale %d, from four sides: maps of %s characters "
           "(%d bytes, roofed and open, and the squares: %d packed), %d "
           "characters, own colours fought in %d (roofed) and %d (open)"
@@ -738,6 +792,7 @@ def main():
                                      for sd in sides),
              sum(2 * sd["mapw"] * sd["maph"] for sd in sides), packed,
              len(charset), fights["roofed"], fights["open"]))
+    print("mkiso: %d masks (%d bytes)" % (len(masks), 16 * len(masks)))
 
 
 if __name__ == "__main__":

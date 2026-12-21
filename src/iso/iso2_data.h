@@ -14,6 +14,8 @@
 #define ISO_SIDES  4
 #define ISO_WALK   1    /* iso_sq[side]'s bits */
 #define ISO_INSIDE 2
+#define ISO_HID_ROOFED 4  /* too little of the hero would show */
+#define ISO_HID_OPEN   8
 
 extern const unsigned char iso_pal[3], iso_nchars;
 extern const unsigned char iso_chars[], iso_ccol[], iso_spr[];
@@ -23,8 +25,11 @@ extern const unsigned char iso_mapw[4], iso_maph[4], iso_w[4], iso_h[4];
 extern const unsigned char iso_y0[4];
 extern const unsigned char *const iso_roofed[4], *const iso_open[4];
 extern const unsigned char *const iso_sq[4];        /* (packed) */
-/* how many of a sprite's 16 rows show on each square, roofed and open */
-extern const unsigned char *const iso_vr[4], *const iso_vo[4];  /* (packed) */
+/* each square's mask, roofed and open: which of a sprite's pixels what is
+   nearer hides there, iso_masks[16 * n], a row a byte, its left pixel the
+   top bit */
+extern const unsigned char *const iso_mr[4], *const iso_mo[4];  /* (packed) */
+extern const unsigned char iso_masks[];
 /* the people: their squares side by side (iso_npc_x[side * n + i]) */
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
 extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */

@@ -232,8 +232,9 @@ classic game's.
   (`tools/run.sh dist/isotown.prg`; `WASD` or cursor up and down to walk,
   cursor left and right to turn the town a quarter and see it from another
   side, `R` for no roofs), and `dist/isotown2.prg`, the same with every
-  square and every person twice the size. Someone behind a hedge, a wall
-  or a counter shows from it up. `tools/mkiso.py` draws them from `assets/iso.txt`.
+  square and every person twice the size. Whatever is nearer hides people
+  pixel by pixel (a head over a hedge, a body through a tree); where the
+  hero would be all but hidden, a white arrow points down at him. `tools/mkiso.py` draws them from `assets/iso.txt`.
 
 ## 0.11.0 — 2026-11-06
 

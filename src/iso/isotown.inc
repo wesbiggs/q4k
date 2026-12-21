@@ -16,19 +16,23 @@
  * is copied out of. The town is drawn once, offline, roofed and open, from
  * each of its four sides (eight maps, the sides' sizes in iso_mapw[] and
  * the rest), and packed; the side shown is unpacked into roofed[] and
- * opened[], its squares into sq[] and vr[] and vo[], when the town turns.
+ * opened[], its squares into sq[] and mr[] and mo[], when the town turns.
  *
  * The hero and the five people are hardware sprites, doubled each way at
  * scale 2 (a person two levels tall), always in front of the town. What is
- * nearer the viewer hides them by cutting them off: each square says how
- * many of a sprite's 16 rows show there, roofed (vr[]) and open (vo[]),
- * down to the first that something nearer covers (mkiso.py's shown()), and
- * the sprite is copied with the rows below that cleared. So a head shows
- * over a hedge or a near wall, and what is behind someone stays behind
- * him. Behind a house the people are gone; the hero keeps his head
- * (HERO_MIN rows), to be found. Each screen has its own sprite blocks
- * ($E000 and $E180, RAM under the KERNAL, which the VIC reads in bank 3),
- * so the cut sprites flip with the screen. Moving is a square at a time, the camera following in characters:
+ * nearer the viewer hides them through a mask: each square has the number
+ * of one, roofed (mr[]) and open (mo[]), of iso_masks[]'s, which says
+ * which of a sprite's pixels something nearer covers there (mkiso.py's
+ * mask_of()). The sprite is copied with those pixels cleared, and the
+ * town's own pixels show through: a head over a hedge, a body through a
+ * tree, a shoulder out from behind a wall, and what is behind someone
+ * stays behind him. Where too little of the hero would show (ISO_HID_*),
+ * a marker is shown instead, a white arrow pointing down at him. Each
+ * screen has its own sprite blocks ($E000 and $E180, RAM under the
+ * KERNAL, which the VIC reads in bank 3), so the masked sprites flip with
+ * the screen.
+ *
+ * Moving is a square at a time, the camera following in characters:
  * a step north is S characters up and S right, one east 2S right. Smooth
  * scrolling is the engine's (src/ow/smooth.s) and is not attempted here.
  *
@@ -55,7 +59,6 @@
 #define CHARS    ((unsigned char *)0xC800)
 #define SPRITES  ((unsigned char *)0xE000)  /* six blocks a screen */
 #define SPRBLOCK 128                    /* ($E000 & $3FFF) / 64 */
-#define HERO_MIN 6                      /* rows of the hero always shown */
 #define D018_A   0x02                   /* screen +$0000, chars +$0800 */
 #define D018_B   0x12                   /* screen +$0400 */
 #define SPR_X(i)   (*(unsigned char *)(0xD000 + 2 * (i)))
@@ -77,7 +80,11 @@ void iso_colour(void);
 void iso_unpack(void);
 
 static unsigned char roofed[ISO_MAPBUF], opened[ISO_MAPBUF], sq[ISO_SQBUF];
-static unsigned char vr[ISO_SQBUF], vo[ISO_SQBUF];
+static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
+static const unsigned char wide[16] = {     /* a mask's 4 pixels as 8 bits */
+    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
+    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
+};
 static unsigned char side;              /* which side the town is seen from */
 static unsigned char hx, hy;            /* the hero's square, on that side */
 static unsigned char xray;              /* R: no roofs anywhere */
@@ -104,16 +111,18 @@ static void load_side(void)
     unpack(iso_roofed[side], roofed, n);
     unpack(iso_open[side], opened, n);
     unpack(iso_sq[side], sq, iso_w[side] * iso_h[side]);
-    unpack(iso_vr[side], vr, iso_w[side] * iso_h[side]);
-    unpack(iso_vo[side], vo, iso_w[side] * iso_h[side]);
+    unpack(iso_mr[side], mr, iso_w[side] * iso_h[side]);
+    unpack(iso_mo[side], mo, iso_w[side] * iso_h[side]);
     PROBE[4] = JIFFY - t;
 }
 
 /* A sprite on square (x, y): where it is in the window (mkiso.py's
-   sprite_xy()), and its shape, cut off where the square says (v[], vr[] or
-   vo[]), into its block for the back screen (blk). */
+   sprite_xy()), and its shape, masked as the square says (m[], mr[] or
+   mo[]; the hero's marker where the square's hid bit says), into its
+   block for the back screen (blk). */
 static void place(unsigned char n, unsigned char x, unsigned char y,
-                  const unsigned char *v, unsigned char *blk)
+                  const unsigned char *m, unsigned char hid,
+                  unsigned char *blk)
 {
     unsigned char d = iso_h[side] - 1 - y;
     int c0 = ISO_S * (2 * x + d);
@@ -121,21 +130,27 @@ static void place(unsigned char n, unsigned char x, unsigned char y,
     int py = (iso_y0[side] - ISO_S * d - cam_r) * 8 - 6 - 4 * ISO_S
              - 16 * (ISO_S - 1) + 50;
     unsigned char bit = 1 << n;
-    unsigned char rows = v[y * iso_w[side] + x];
+    unsigned int at = y * iso_w[side] + x;
+    const unsigned char *src = iso_spr + (n ? 64 : 0);
+    const unsigned char *mask = iso_masks + 16 * m[at];
+    unsigned char r, k;
 
     if (px < 0 || px > 343 || py < 30 - 21 * ISO_S || py > 250) {
         return;
     }
-    if (n == 0 && rows < HERO_MIN) {
-        rows = HERO_MIN;
+    if (n == 0 && (sq[at] & hid)) {
+        src = iso_spr + 128;            /* the marker, unmasked */
+        mask = iso_masks;
     }
-    if (!rows) {
-        return;
-    }
-    rows *= 3;
     blk += 64 * n;
-    memcpy(blk, iso_spr + (n ? 64 : 0), rows);
-    memset(blk + rows, 0, 63 - rows);
+    for (r = 0; r < 16; ++r) {
+        k = mask[r];
+        blk[0] = *src++ & ~wide[k >> 4];
+        blk[1] = *src++ & ~wide[k & 15];
+        blk[2] = 0;
+        ++src;
+        blk += 3;
+    }
     sx[n] = (unsigned char)px;
     sy[n] = (unsigned char)py;
     if (px > 255) {
@@ -152,6 +167,7 @@ static void show(void)
     unsigned char maph = iso_maph[side];
     unsigned char n = iso_npc_n;
     const unsigned char *v;
+    unsigned char hid;
     unsigned char *back;
     const unsigned char *map;
     unsigned char i;
@@ -173,10 +189,12 @@ static void show(void)
     }
     if (inside || xray) {
         map = opened;
-        v = vo;
+        v = mo;
+        hid = ISO_HID_OPEN;
     } else {
         map = roofed;
-        v = vr;
+        v = mr;
+        hid = ISO_HID_ROOFED;
     }
     back = front ? SCR_A : SCR_B;
     bl_src = (unsigned char *)map + cam_r * mapw + cam_c;
@@ -185,10 +203,10 @@ static void show(void)
     iso_blit();
 
     hi = ena = 0;
-    place(0, hx, hy, v, SPRITES + (front ? 0 : 0x180));
+    place(0, hx, hy, v, hid, SPRITES + (front ? 0 : 0x180));
     for (i = 0; i < n; ++i) {
         place(i + 1, iso_npc_x[side * n + i], iso_npc_y[side * n + i], v,
-              SPRITES + (front ? 0 : 0x180));
+              0, SPRITES + (front ? 0 : 0x180));
     }
 
     while (VIC.rasterline != 251) {
@@ -214,6 +232,7 @@ int main(void)
     VIC.bgcolor1 = iso_pal[1];
     VIC.bgcolor2 = iso_pal[2];
     memset(SCR_A, 0, 0x800);
+    memset(SPRITES, 0, 0x300);          /* (rows 16-20 are never written) */
     memcpy(CHARS, iso_chars, iso_nchars * 8);
     for (i = 0; i < 8; ++i) {
         SCR_A[0x3F8 + i] = SPRBLOCK + i;        /* $E000 with screen A */
