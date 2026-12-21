@@ -236,8 +236,8 @@ classic game's.
   square and every person twice the size. Whatever is nearer hides people
   pixel by pixel (a head over a hedge, a body through a tree); where the
   hero would be all but hidden, a white arrow points down at him.
-  `tools/mkiso.py --scene` draws a dungeon and a fight the same way, as
-  pictures. `tools/mkiso.py` draws them from `assets/iso.txt`.
+  `tools/mkiso.py` draws them from `assets/iso.txt`, and with `--scene` a
+  dungeon and a fight the same way, as pictures.
 
 ## 0.11.0 — 2026-11-06
 
