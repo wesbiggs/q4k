@@ -9,7 +9,7 @@
 
 #define ISO_S      1   /* the scale: a square 2S characters wide, S deep,
                            a height S rows */
-#define ISO_MAPBUF 3588   /* the largest side's map */
+#define ISO_MAPBUF 3772   /* the largest side's map */
 #define ISO_SQBUF  1008   /* and its squares */
 #define ISO_SIDES  4
 #define ISO_WALK   1    /* iso_sq[side]'s bits */

@@ -66,6 +66,13 @@ SOLID = "#+"             # what closes a building (town.c's flood)
 ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
 FULL, UL, LR = 0, 1, 2
 SCALE = 1                # --scale (main() sets it)
+WALL = 2                 # a house's walls, in levels, under its roof
+RIDGE = "x"              # its ridge: across the view (x), along it (d),
+                         # or along the building's longer side (long)
+PITCH = 0.5              # its roof's rise, levels a square
+OVERHANG = 0.0           # how far its roof stands out, in squares
+THICK = 1.0              # and how thick its edge is, in levels at scale 1
+                         # (a character row at either scale: roof() /S)
 HIDDEN = 0.4             # less of the hero than this shows: the marker
 MARKER = ["........", "........", "........",       # it, pointing down
           "kkkkkkkk", "kttttttk", "kttttttk", ".kttttk.", ".kttttk.",
@@ -222,7 +229,8 @@ def buildings(grid, W, H, start):
     """town.c's flood: region 1 from the start through anything but walls
     and doors; every other region is a building's inside. Returns the set
     of squares under a roof (insides and the walls and doors round them)
-    and of squares that are inside (where the roofs come off)."""
+    and of squares that are inside (where the roofs come off), and each roofed
+square's building, as its rectangle (x0, x1, y0, y1), walls and all."""
     region = [[0] * W for _ in range(H)]
 
     def fill(x0, y0, r):
@@ -241,10 +249,13 @@ def buildings(grid, W, H, start):
             if not region[y][x] and grid[y][x] not in SOLID:
                 fill(x, y, nxt)
                 nxt += 1
-    roofed, inside = set(), set()
+    roofed, inside, box = set(), set(), {}
     for y in range(H):
         for x in range(W):
-            if region[y][x] > 1:
+            r = region[y][x]
+            if r > 1:
+                x0, x1, y0, y1 = box.get(r, (x, x, y, y))
+                box[r] = (min(x0, x), max(x1, x), min(y0, y), max(y1, y))
                 roofed.add((x, y))
                 inside.add((x, y))
                 for dy in (-1, 0, 1):
@@ -254,7 +265,12 @@ def buildings(grid, W, H, start):
                             roofed.add((xx, yy))
                             if grid[yy][xx] == "+":
                                 inside.add((xx, yy))
-    return roofed, inside
+    rect = {}
+    for x0, x1, y0, y1 in box.values():
+        for y in range(y0 - 1, y1 + 2):
+            for x in range(x0 - 1, x1 + 2):
+                rect[(x, y)] = (x0 - 1, x1 + 1, y0 - 1, y1 + 1)
+    return roofed, inside, rect
 
 
 def column_of(grid, x, y, roofs, roofed):
@@ -303,7 +319,135 @@ class Picture:
                 self.near[i] = near
 
 
-def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax, S):
+    def poly(self, pts, surf, near, anchor):
+        """A convex polygon, its corners in multicolour pixels across and
+        rows down: every pixel whose middle is inside, the art tiled over
+        the screen from anchor, a corner of the face."""
+        if surf is None:
+            return
+        n = len(pts)
+        area = sum(pts[i][0] * pts[(i + 1) % n][1]
+                   - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+        if abs(area) < 1e-9:
+            return
+        sign = 1 if area > 0 else -1
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        ax, ay = int(round(anchor[0])), int(round(anchor[1]))
+        for y in range(max(0, int(min(ys)) - 1),
+                       min(self.rows * 8, int(max(ys)) + 1)):
+            for x in range(max(0, int(min(xs)) - 1),
+                           min(self.cols * 4, int(max(xs)) + 1)):
+                cx, cy = x + 0.5, y + 0.5
+                for i in range(n):
+                    (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % n]
+                    if sign * ((x2 - x1) * (cy - y1)
+                               - (y2 - y1) * (cx - x1)) < -1e-9:
+                        break
+                else:
+                    row = surf.rows[(y - ay) % len(surf.rows)]
+                    p = row[(x - ax) % len(row)]
+                    if p == "-":
+                        continue
+                    i = y * self.cols * 4 + x
+                    self.pen[i] = PEN[p]
+                    self.colour[i] = surf.colour if p == "c" else None
+                    self.surf[i] = surf
+                    self.near[i] = near
+
+
+def roof_rise(w, d):
+    """A building's roof (w by d squares, walls and all): its ridge along
+    its longer side (along x if it is no deeper than wide), rising PITCH
+    levels a square from the eaves to the ridge, over the middle."""
+    along_x = w >= d if RIDGE == "long" else RIDGE == "x"
+    return along_x, PITCH * (d if along_x else w) / 2
+
+
+def roof_top(columns, grid, start):
+    """How high the highest roof is, in levels, for the picture's room
+    above the back row."""
+    H, W = len(grid), len(grid[0])
+    _, _, rect = buildings(grid, W, H, start)
+    top = 0
+    for x0, x1, y0, y1 in set(rect.values()):
+        _, r = roof_rise(x1 - x0 + 1, y1 - y0 + 1)
+        top = max(top, WALL + THICK / SCALE + r)
+    return int(top + 0.999)
+
+
+def roof(pic, x, y, H, rect, surfaces, y0, S):
+    """Square (x, y)'s piece of its building's roof: the roof over the
+    square (and its overhang, at the building's edges), a slab THICK deep
+    under its slopes, and under it the gable wall on the building's east
+    or south end. A piece is convex, and its building's walls are boxes
+    below it, so the painter's order of squares still holds. A face shows
+    if it faces the viewer: the view is along (east 1, south 2, up 2)."""
+    bx0, bx1, by0, by1 = rect
+    d = H - 1 - y
+    Xlo, Xhi = bx0, bx1 + 1                  # the walls' outside faces
+    Dlo, Dhi = H - 1 - by1, H - by0
+    along_x, rise = roof_rise(Xhi - Xlo, Dhi - Dlo)
+    o = OVERHANG
+    X0 = x - o if x == bx0 else x
+    X1 = x + 1 + o if x == bx1 else x + 1
+    D0 = d - o if d == Dlo else d
+    D1 = d + 1 + o if d == Dhi - 1 else d + 1
+    th = THICK / S
+    if along_x:
+        mid, half = (Dlo + Dhi) / 2, (Dhi - Dlo) / 2
+    else:
+        mid, half = (Xlo + Xhi) / 2, (Xhi - Xlo) / 2
+
+    def z(u):                       # the roof's height at u: its edge
+        return WALL + th + PITCH * (half - abs(u - mid))    # on the walls
+
+    def at(X, D, Z):
+        return (4 * S * (2 * X + D), 8 * (y0 + 1) - 8 * S * (D + Z))
+
+    def face(pts, normal, surf):
+        if normal[0] - 2 * normal[1] + 2 * normal[2] <= 1e-9:
+            return
+        scr = [at(*p) for p in pts]
+        anchor = at(Xlo, Dlo, WALL) if surf.startswith("gable") else (0, 0)
+        pic.poly(scr, surfaces[surf], d, anchor)
+
+    def cuts(a, b):                             # a..b, split at the ridge
+        return [(a, mid), (mid, b)] if a < mid < b else [(a, b)]
+
+    if along_x:
+        if x == bx1:                            # the east gable, its verge
+            for a, b in cuts(max(D0, Dlo), min(D1, Dhi)):
+                face([(Xhi, a, WALL), (Xhi, b, WALL), (Xhi, b, z(b) - th),
+                      (Xhi, a, z(a) - th)], (1, 0, 0), "gableside")
+            for a, b in cuts(D0, D1):
+                face([(X1, a, z(a) - th), (X1, b, z(b) - th), (X1, b, z(b)),
+                      (X1, a, z(a))], (1, 0, 0), "verge")
+        if d == Dlo:                            # the eaves
+            face([(X0, D0, z(D0) - th), (X1, D0, z(D0) - th),
+                  (X1, D0, z(D0)), (X0, D0, z(D0))], (0, -1, 0), "verge")
+        for a, b in cuts(D0, D1):
+            up = 1 if b <= mid else -1
+            face([(X0, a, z(a)), (X1, a, z(a)), (X1, b, z(b)), (X0, b, z(b))],
+                 (0, -PITCH * up, 1), "slope" if up > 0 else "slopeside")
+    else:
+        if d == Dlo:                            # the south gable, its verge
+            for a, b in cuts(max(X0, Xlo), min(X1, Xhi)):
+                face([(a, Dlo, WALL), (b, Dlo, WALL), (b, Dlo, z(b) - th),
+                      (a, Dlo, z(a) - th)], (0, -1, 0), "gable")
+            for a, b in cuts(X0, X1):
+                face([(a, D0, z(a) - th), (b, D0, z(b) - th), (b, D0, z(b)),
+                      (a, D0, z(a))], (0, -1, 0), "verge")
+        if x == bx1:                            # the eaves
+            face([(X1, D0, z(X1) - th), (X1, D1, z(X1) - th),
+                  (X1, D1, z(X1)), (X1, D0, z(X1))], (1, 0, 0), "verge")
+        for a, b in cuts(X0, X1):
+            up = 1 if b <= mid else -1
+            face([(a, D0, z(a)), (b, D0, z(b)), (b, D1, z(b)), (a, D1, z(a))],
+                 (-PITCH * up, 0, 1), "slope" if up > 0 else "slopeside")
+
+
+def draw(grid, W, H, columns, surfaces, roofs, roofed, rect, hmax, S):
     """The whole town at scale S: square (x, y) is depth d = H-1-y rows
     from the front; its ground is S character rows, the lowest Y0-S*d, and
     its lowest row starts at column S*(2x+d). Each row up is a column
@@ -322,15 +466,25 @@ def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax, S):
                 part = LR if o == 0 else UL if o == 2 * S else FULL
                 pic.paint(r, c + o, part, surf, o, S - 1 - j, near)
 
-    for y in range(H):                      # far (north) first
+    for y in range(H):                      # the ground first: under all
         d = H - 1 - y
-        for x in range(W):                  # west to east
+        for x in range(W):
             col = columns[column_of(grid, x, y, roofs, roofed)]
             c0, ry = S * (2 * x + d), y0 - S * d
-            h = col["h"]
-            near = d if h else None
             if col["ground"]:
                 parallelogram(ry, c0, surfaces[col["ground"]], None)
+            if not col["h"]:
+                parallelogram(ry, c0, surfaces.get(col["top"]), None)
+    for y in range(H):                      # then far (north) first
+        d = H - 1 - y
+        for x in range(W):                  # west to east
+            g = column_of(grid, x, y, roofs, roofed)
+            col = columns[g]
+            c0, ry = S * (2 * x + d), y0 - S * d
+            h = col["h"]
+            if not h:
+                continue
+            near = d
             r = ry - S * h                  # the top's lowest row
             top = surfaces.get(col["top"]) if col["top"] else None
             parallelogram(r, c0, top, near)
@@ -349,6 +503,8 @@ def draw(grid, W, H, columns, surfaces, roofs, roofed, hmax, S):
                         part = LR if kk == 0 else UL if kk == S * h else FULL
                         pic.paint(r - j + kk, c0 + 2 * S + j, part, s, j, kk,
                                   near)
+            if g.startswith("house"):
+                roof(pic, x, y, H, rect[(x, y)], surfaces, y0, S)
     return pic, y0
 
 
@@ -670,6 +826,7 @@ extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */
 
 
 def main():
+    global SCALE, PAD, RIDGE, PITCH, OVERHANG, THICK
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--town", default="millford")
     ap.add_argument("--out", default=os.path.join(ROOT, "src", "iso",
@@ -680,9 +837,16 @@ def main():
                     help="2: every square twice the size, each way")
     ap.add_argument("--side", type=int, default=0,
                     help="which side the pictures are from (0-3)")
+    ap.add_argument("--ridge", choices=("long", "x", "d"), default=RIDGE,
+                    help="the roofs' ridges: along the long side, or all "
+                    "east-west (x) or north-south (d)")
+    ap.add_argument("--pitch", type=float, default=PITCH)
+    ap.add_argument("--overhang", type=float, default=OVERHANG)
+    ap.add_argument("--thick", type=float, default=THICK)
     args = ap.parse_args()
 
-    global SCALE, PAD
+    RIDGE, PITCH = args.ridge, args.pitch
+    OVERHANG, THICK = args.overhang, args.thick
     S = SCALE = args.scale
     if S == 2:
         PAD = 1
@@ -694,6 +858,7 @@ def main():
         if g not in columns:
             fail("no column for map glyph %r" % g)
     hmax = max(c["h"] for c in columns.values())
+    hmax = max(hmax, roof_top(columns, grid, start))
     colours = [ROBES[i % len(ROBES)] for i in range(len(people))]
     hero_rows = read_sprite(MONSTERS, "warrior")
     villager_rows = read_sprite(OVERWORLD, "villager")
@@ -721,11 +886,12 @@ def main():
     sides, fights = [], {"roofed": 0, "open": 0}
     for k in range(4):
         H, W = len(grid), len(grid[0])
-        roofed, inside = buildings(grid, W, H, start)
+        roofed, inside, rect = buildings(grid, W, H, start)
         sd = {"start": start, "people": people, "w": W, "h": H}
         pics = {}
         for name, roofs in (("roofed", True), ("open", False)):
-            pic, y0 = draw(grid, W, H, columns, surfaces, roofs, roofed, hmax,
+            pic, y0 = draw(grid, W, H, columns, surfaces, roofs, roofed, rect,
+                           hmax,
                            S)
             sd[name], f = cut(pic, surfaces["offmap"], charset, index,
                               palette[0])
@@ -777,6 +943,10 @@ def main():
                            [hero_rows, villager_rows], H, y0, None)
         grid, people, start = rotate(grid, people, start)
     if len(charset) > 224:
+        if args.png or args.png_open:
+            print("mkiso: %d characters, too many: pictures only"
+                  % len(charset))
+            return
         fail("%d characters: isotown has room for 224 (the probe page is at "
              "$CF00)" % len(charset))
 

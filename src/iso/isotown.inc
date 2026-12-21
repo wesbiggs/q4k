@@ -15,8 +15,11 @@
  * open world's kind of screen: a multicolour character map which a window
  * is copied out of. The town is drawn once, offline, roofed and open, from
  * each of its four sides (eight maps, the sides' sizes in iso_mapw[] and
- * the rest), and packed; the side shown is unpacked into roofed[] and
- * opened[], its squares into sq[] and mr[] and mo[], when the town turns.
+ * the rest), and packed; the side shown has its squares unpacked into
+ * sq[] and mr[] and mo[] when the town turns, and one of its maps, roofed
+ * or open, into map[]: the other when the view wants it (going in or out
+ * of a building, or R), which costs a fifth of a second or so at scale 2;
+ * both at once did not fit.
  *
  * The hero and the five people are hardware sprites, doubled each way at
  * scale 2 (a person two levels tall), always in front of the town. What is
@@ -42,7 +45,8 @@
  * a quarter clockwise takes (x, y) to (h-1-y, x), h the side's height, and
  * back is (x, y) to (y, h-1-x), h the height of the side turned back to. Up
  * is always away from the viewer, whichever side that is. The probe's
- * scratch byte 0 is how many jiffies the last turn's unpacking took.
+ * scratch bytes 0 and 1 are how many jiffies the last unpacking of the
+ * squares (on a turn) and of a map took.
  *
  * Memory: one load from $0801 (cfg/c64-iso.cfg), the buffers in BSS below
  * $C000; the VIC in bank 3, two screens at $C000 and $C400 (drawn into the
@@ -79,7 +83,8 @@ void iso_blit(void);
 void iso_colour(void);
 void iso_unpack(void);
 
-static unsigned char roofed[ISO_MAPBUF], opened[ISO_MAPBUF], sq[ISO_SQBUF];
+static unsigned char map[ISO_MAPBUF], sq[ISO_SQBUF];
+static unsigned char map_open = 0xFF;   /* which is in map[]: 0 roofed */
 static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
 static const unsigned char wide[16] = {     /* a mask's 4 pixels as 8 bits */
     0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
@@ -102,18 +107,31 @@ static void unpack(const unsigned char *src, unsigned char *dst,
     iso_unpack();
 }
 
-/* The side shown: its maps and squares out of their packing. */
+/* The side shown: its squares out of their packing (its map when it is
+   shown: load_map()). */
 static void load_side(void)
 {
-    unsigned int n = iso_mapw[side] * iso_maph[side];
     unsigned char t = JIFFY;
 
-    unpack(iso_roofed[side], roofed, n);
-    unpack(iso_open[side], opened, n);
+    map_open = 0xFF;
     unpack(iso_sq[side], sq, iso_w[side] * iso_h[side]);
     unpack(iso_mr[side], mr, iso_w[side] * iso_h[side]);
     unpack(iso_mo[side], mo, iso_w[side] * iso_h[side]);
     PROBE[4] = JIFFY - t;
+}
+
+/* Its map, roofed (0) or open (1), if that is not the one in map[]. */
+static void load_map(unsigned char open)
+{
+    unsigned char t = JIFFY;
+
+    if (open == map_open) {
+        return;
+    }
+    unpack(open ? iso_open[side] : iso_roofed[side], map,
+           iso_mapw[side] * iso_maph[side]);
+    map_open = open;
+    PROBE[5] = JIFFY - t;
 }
 
 /* A sprite on square (x, y): where it is in the window (mkiso.py's
@@ -169,7 +187,6 @@ static void show(void)
     const unsigned char *v;
     unsigned char hid;
     unsigned char *back;
-    const unsigned char *map;
     unsigned char i;
 
     /* the hero's middle, 1.5S characters into his square, mid-screen */
@@ -188,16 +205,16 @@ static void show(void)
         cam_r = maph - 25;
     }
     if (inside || xray) {
-        map = opened;
+        load_map(1);
         v = mo;
         hid = ISO_HID_OPEN;
     } else {
-        map = roofed;
+        load_map(0);
         v = mr;
         hid = ISO_HID_ROOFED;
     }
     back = front ? SCR_A : SCR_B;
-    bl_src = (unsigned char *)map + cam_r * mapw + cam_c;
+    bl_src = map + cam_r * mapw + cam_c;
     bl_stride = mapw;
     bl_dst = back;
     iso_blit();

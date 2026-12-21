@@ -189,6 +189,61 @@ bbcbbbcb
 bbbcbbbc
 cbbbcbbb
 
+# A ridged roof (tools/mkiso.py's roof()): its slopes, the one facing the
+# light and the other, its edge (the thatch's thickness under its eaves and
+# verges) and its gables, plaster in front and the side's on the east.
+# Four pixels by eight, a character's, so that a roof's slopes are the same
+# character all over and only their edges differ.
+surface slope yellow
+ccbc
+cccc
+bccc
+cccc
+cccb
+cccc
+cbcc
+cccc
+
+surface slopeside yellow
+bbcb
+bbbb
+cbbb
+bbbb
+bbbc
+bbbb
+bcbb
+bbbb
+
+surface verge yellow
+bbbb
+bcbb
+bbbb
+bbbc
+bbbb
+bcbb
+bbbb
+bbbc
+
+surface gable white
+cccc
+cccc
+cccc
+bbbb
+cccc
+cccc
+cccc
+bbbb
+
+surface gableside yellow
+bbbb
+bbbb
+bbbb
+cccc
+bbbb
+bbbb
+bbbb
+cccc
+
 surface door yellow
 bbbbbbbb
 babbbbab
@@ -451,6 +506,6 @@ column p 2 front=signitem,post side=- ground=cobble
 column X 2 front=signweapon,post side=- ground=cobble
 column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
 
-column house 3 top=thatch front=eave,window,plaster side=thatchside,thatchside,wallside
-column housedoor 3 top=thatch front=eave,window,door side=thatchside,thatchside,wallside
-column housedoorside 3 top=thatch front=eave,window,plaster side=thatchside,thatchside,wallside,doorside
+column house 2 front=window,plaster side=wallside
+column housedoor 2 front=window,door side=wallside
+column housedoorside 2 front=window,plaster side=wallside,doorside
