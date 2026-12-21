@@ -54,7 +54,8 @@ character's border or on its `/` diagonal**:
   slanted strip one character wide).
 
 So every character on the screen shows one surface, or two split along its
-diagonal, and **the view is still a multicolour character map**. It is the
+diagonal, and **the view is still a multicolour character map**. (The
+ridged roofs, below, break the rule, and pay for it in characters.) It is the
 same kind of screen the open world scrolls today, not a bitmap. Everything
 the engine already does carries over: double-buffered screens, colour RAM
 made from the screen, the text window's split, and sprites for people.
@@ -69,20 +70,24 @@ correct occlusion for this projection.
 | A square | 2 characters wide, 1 deep, a height 1 row | 4 wide, 2 deep, a height 2 rows |
 | Squares on screen | about 20 across, 25 deep | about 10 across, 12 deep |
 | Squares, padded with wood all round | 36 × 28 (3 of wood) | 32 × 24 (1 of wood) |
-| One view's character map, from the south | 100 × 31 = **3,100 bytes** | 176 × 54 = **9,504 bytes** |
-| From the east or west | 92 × 39 = 3,588 bytes | 160 × 70 = 11,200 bytes |
-| All eight maps (four sides, roofed and open) | 26,752 bytes | 82,816 bytes |
-| Packed, with the squares' tables (and how much of a person shows on each) | **9,074 bytes** | **14,180 bytes** |
-| Unpacking a side when the town turns | 11–13 jiffies (~0.2 s) | 29–34 jiffies (~0.55 s) |
-| Distinct characters, all four sides | **124** (the engine has 160 below the text font) | **169**: too many for the engine as it is |
-| Characters where two surfaces wanted different own colours, all eight maps | 125 (11–27 a map) | 289 |
+| One view's character map, from the south | 100 × 33 = **3,300 bytes** | 176 × 56 = **9,856 bytes** |
+| From the east or west | 92 × 41 = 3,772 bytes | 160 × 72 = 11,520 bytes |
+| All eight maps (four sides, roofed and open) | 28,288 bytes | 85,504 bytes |
+| Packed, with the squares' tables (and each square's masks) | **11,030 bytes** | **16,299 bytes** |
+| Masks for the people (below, "Hidden people") | 66 (1,056 bytes) | 67 (1,072 bytes) |
+| Unpacking a side's squares and its map when the town turns | 5–6 and 6 jiffies (~0.2 s) | 5 and 17 jiffies (~0.37 s) |
+| Unpacking the other map, going in or out of a building | 6 jiffies (0.1 s) | 14–17 jiffies (~0.25 s) |
+| Distinct characters, all four sides | **185** (the engine has 160 below the text font; 124 before the ridged roofs) | **222**: too many for the engine as it is (169 before the roofs) |
+| Characters where two surfaces wanted different own colours, all eight maps | 229 | 522 |
 | Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) | the same |
 | Colour RAM from the screen | ~22,500 cycles (counted) | the same |
-| The whole program | 13.3 KB | 18.7 KB |
+| The whole program | 17.0 KB | 22.6 KB |
 
-The unpacking is timed by the program itself (the probe's scratch byte 0,
-in jiffies of 1/60 s). The other hand-made towns are 2.2–3.3 KB a view at
-scale 1. The largest a town can be (40 × 25) would be 4.2 KB.
+The unpacking is timed by the program itself (the probe's scratch bytes 0
+and 1, in jiffies of 1/60 s). Only one of a side's two maps is kept
+unpacked, roofed or open: both did not fit at scale 2. The other
+hand-made towns are 2.2–3.3 KB a view at scale 1 (before the roofs, which
+add two rows). The largest a town can be (40 × 25) would be 4.2 KB.
 
 ## Problems found, and what the experiment does about them
 
@@ -97,12 +102,13 @@ scale 1. The largest a town can be (40 × 25) would be 4.2 KB.
    priority bit was tried first: it puts a sprite behind the character
    pens `%10` and `%11`, but behind everything in them, things beyond the
    sprite too, so someone between two rows of houses was cut by both.
-   Instead, a sprite is always in front and is cut off in software: see
+   Instead, a sprite is always in front and masked in software: see
    "Hidden people" below.
 3. **Own colours.** Multicolour characters have one own colour each. Where
    two surfaces with different own colours share a character (thatch
    against a wall's side, say), the surface with fewer such pixels draws
-   them in its alt pen. That happened in 11–27 characters a map; it
+   them in its alt pen. That happened in 11–27 characters a map before
+   the roofs, and in about twice that with them (a gable's edges); it
    shows as a seam in a slightly different shade. Choosing the art's
    colours with this in mind keeps it small.
 4. **Doors on the far walls can't be seen**, because only front and east
@@ -111,7 +117,7 @@ scale 1. The largest a town can be (40 × 25) would be 4.2 KB.
    side; otherwise maps for this view would want doors on south and east
    walls, which the town generator (`tgen.s`) could place.
 5. **People behind a house are hidden** in the roofed view, as in any
-   such game. The hero keeps his head, so he can be found.
+   such game. Where the hero is, a white arrow points down at him.
 
 ## Turning the town
 
@@ -124,9 +130,10 @@ with the map, and up is always away from the viewer.
 
 ![The gate from each side: south (as drawn), west, north, east](isotown/vice-sides.png)
 
-What it costs: 34 more characters for the other three sides (124 in all)
-and three more pairs of maps, kept packed and unpacked when the town turns
-(see the table above for how long that takes). The east and west sides are 92 × 39,
+What it costs: characters for the other three sides (before the roofs,
+34 more than one side's 90) and three more pairs of maps, kept packed and
+unpacked when the town turns (see the table above for how long that
+takes). The east and west sides are 92 × 41,
 taller than the screen, so the camera scrolls up and down there too. The
 light turns with the camera: front faces are always the lit ones. Only
 quarter turns are possible, and a turn is a cut to the new side.
@@ -156,15 +163,16 @@ What it costs:
 
 - **A quarter of the view.** About 10 squares across and 12 deep: less
   than the game's 20 × 11 today, and a town is seen a corner at a time.
-- **Characters.** 169 for the four sides, past the 160 the engine has (the
-  text font has the rest). Bigger faces mean more places where two
+- **Characters.** 222 for the four sides with the roofs (169 without),
+  past the 160 the engine has (the text font has the rest). Bigger faces mean more places where two
   surfaces and their art's phases meet. It would need fewer sides kept at
   once, plainer art, or characters for one side only, swapped on a turn.
-- **Memory.** Each view's map is three to four times as big (9.5–11.2 KB),
+- **Memory.** Each view's map is three to four times as big (9.9–11.5 KB),
   so it is more than the 4 KB the engine's `WORLD` keeps for a place.
-  Packed, the whole town from all four sides is 14.2 KB. In the game it
+  Packed, the whole town from all four sides is 16.3 KB. In the game it
   would have to be drawn on the C64 a side at a time into a bigger buffer,
-  or kept packed and unpacked (about half a second a turn).
+  or kept packed and unpacked (about a third of a second a turn, and a
+  quarter going into or out of a building).
 - **Colour.** Twice as many characters where two own colours meet.
 
 Neither scale changes how much a wall hides (above) or what the program
@@ -174,29 +182,107 @@ costs a step: a window is still 1,000 characters copied.
 
 Walking between buildings, people are often partly behind something. A
 sprite here is always in front of the town, and what is nearer hides it
-by cutting it off: for each square, roofed and open, `mkiso.py`'s
-`shown()` finds the first of a sprite's 16 rows (from the top) whose
-middle half a nearer column covers half or more of, and the square
-records how many rows show above it. The program copies the sprite with
-the rows below that cleared (63 bytes a sprite a step). So a head and
-shoulders show over a hedge, a near wall or the inn's counter, and what
-is behind someone stays behind him, which the priority bit could not do.
+through a mask: for each square, roofed and open, `mkiso.py`'s
+`mask_of()` works out which of a sprite's 8 × 16 pixels a nearer column
+covers there (at scale 2 a sprite's pixel is two by two of the screen's,
+covered if half of them are). The distinct masks are a table (66 of
+them, a kilobyte), and each square has its mask's number. The program
+copies a person's sprite with those pixels cleared, and the town's own
+pixels show through: a head over a hedge or the inn's counter, a body
+between a tree's leaves, a shoulder out from behind a wall, and what is
+behind someone stays behind him, which the VIC's priority bit could not
+do. It costs 16 bytes ANDed a sprite a step.
 
-![isotown2: inside the inn, the hero and the innkeeper behind the counter; outside the gate, behind the trees, only the hero's head](isotown/vice-hidden.png)
+Where a mask leaves less than 40% of the hero (`mkiso.py`'s `HIDDEN`),
+as in an alley with a house on its south side, the square says so, and
+the program shows a white arrow pointing down at where he stands instead
+of what is left of him. The townsfolk are simply hidden.
 
-Behind a house the cut leaves nothing, and the people are gone. The hero
-keeps his top six rows whatever (`HERO_MIN`), his head on the roof, so
-he can be found. It is a straight cut, so a slanting edge in front (a
-wall's side) cuts a whole row; the figure is as wide as its square, so
-that is rarely seen.
+![isotown2: outside the gate behind the trees, the arrow; inside the inn, the hero and the innkeeper behind the counter; in an alley behind a house, the arrow; turned to the west, the hero's head over a roof](isotown/vice-masks.png)
 
 Each screen has its own six sprite blocks (`$E000` and `$E180`, RAM under
-the KERNAL, which the VIC reads in bank 3), so a cut sprite changes with
-the screen it belongs to. The tables cost about 2.4 KB packed for all
-four sides at either scale.
+the KERNAL, which the VIC reads in bank 3), so a masked sprite changes
+with the screen it belongs to.
 
-A hole cut in the town round a hidden hero (as Fallout does) was tried
-before this, and dropped: square-edged, it looked pasted on.
+Two other ways were tried before this, and dropped: a hole cut in the
+town round a hidden hero (as Fallout does), which, square-edged, looked
+pasted on; and cutting a sprite off below the first row something nearer
+covers, which drew the hero over the edge of a wall he was coming out
+from behind.
+
+The masks are a sprite-sized version of drawing the nearer thing again
+over the person, as a sprite of its own: they give the same picture
+without spending sprites, since the town's pixels are already on the
+screen under the hole the mask makes.
+
+## Roofs
+
+A house's roof rises from its walls to a ridge, a layer of thatch on top
+of the walls: `mkiso.py`'s `roof()`. Each square of a building has its
+piece of the roof over it, the slope (or the two, where the ridge
+crosses it) and, at the building's edges, the thatch's thickness and the
+gable wall under it. A piece is convex and its building's walls are
+boxes under it, so drawing a square's piece with the square keeps the
+painter's order right. A face is drawn if it faces the viewer: the view
+is along (east 1, south 2, up 2), so a face whose outward normal has a
+positive dot product with that shows. The walls stand two levels high,
+window and plaster, under it.
+
+The slopes' edges are not on the characters' diagonals, so the roofs are
+painted as polygons, pixel by pixel, and cost characters. To keep that
+down, their art repeats every character (4 pixels by 8), so a slope is
+the same character all over and only its edges differ, and the thatch's
+thickness at the eaves is a character row at either scale, so the slope
+starts on a row. Three ways of laying the ridges, all with the same art:
+
+![Millford's roofs: ridges across the view, as the programs draw them; ridges along it; ridges along each house's longer side, seen from the west](isotown/roofs.png)
+
+| Ridges | How it looks | Characters, scale 1 / 2 |
+|---|---|---|
+| Across the view, pitch 0.5 (the programs) | The near slope, a dark band of the far slope above the ridge, the gable at the east end | 185 / 222 |
+| Along the view, pitch 1 (`--ridge d --pitch 1`) | A gable in front, timbered, and both slopes, lit and shaded: the most house-like, but tall | 211 / 255 |
+| Along each house's longer side (`--ridge long`) | As a real town: across the view or along it as the house lies, and turning with the town | 212 / 280 |
+
+The programs draw the ridges across the view whichever side the town is
+seen from, which is a cheat: a house's ridge turns with the camera. A
+pitch of 1 across the view puts the far slope edge-on, the ridge on the
+roof's top edge, and the roof reads as flat; 0.5 shows a band of the far
+slope. An overhang (the roof standing out past the walls) looked good
+but cost 30–60 characters, its edges falling between rows.
+
+## Dungeons and fights
+
+`mkiso.py --scene` draws a scene of `assets/iso_scenes.txt` with the
+game's own sprites, as pictures (no program shows them): a dungeon level
+of the kind the generator makes, in the dungeons' colours
+(`assets/iso_deep.txt`), and the grass fight field of
+`assets/fields.txt`.
+
+![A dungeon level: at scale 1 with its rock standing two levels and cut down to one; the same at scale 2](isotown/dungeon.png)
+
+The dungeon is rooms and corridors cut out of rock: the rock's top dark,
+its faces brown stone, the floor grey flags. It is cheap, 25 characters
+for both drawings at scale 1 and 27 at scale 2, because nothing in it is
+anything but blocks. But it is where the first problem above bites most:
+the rock standing two levels high hides the two rows of floor behind it,
+so a room five deep shows three, the stairs down behind a south wall are
+not seen at all, and the hero two squares north of a wall is half hidden.
+Cut down to a level (top right), the rooms are whole. A dungeon in this
+view would be drawn cut down all the time, or cut down round the party,
+as Diablo does.
+
+![The grass field: the party of three against three goblins, at scale 1](isotown/fight.png)
+
+A fight is a field seen whole, without scrolling, and the oblique view is
+two characters a square across and one more for every row deep: the
+game's fields, 20 squares by 9, would be 49 characters wide. The picture
+is the middle 15 columns (39 characters); a field for this view would be
+15 or 16 squares across. It is 11 rows high, leaving the panel its seven
+and some to spare, and 24 characters. At scale 2 a field this size would
+be 78 characters wide: fights would stay at scale 1, the people at 16
+pixels, as the game has them. The boulders and the trees stand up and
+can hide someone behind them, which the fight would have to show (the
+masks would do it, a square at a time).
 
 ## What it would take to make it the game's
 
@@ -210,7 +296,8 @@ work that way everywhere:
   character for every pair that can occur. The 6502 painter would then
   write surface numbers into a cell buffer, square by square, and finish
   with one lookup per character. A building's roof is a patch over its
-  rectangle. Surfaces with see-through pixels (the signs, the trees'
+  rectangle; a ridged one is pieces that are not on the diagonals, so it
+  would come as pictures drawn ahead, one per size of building and side. Surfaces with see-through pixels (the signs, the trees'
   trunks) need their combinations listed too, or have to go.
 - **Smooth scrolling**: `smooth.s` already builds the back screen by
   copying the front shifted, plus a new row or column. Here the new
@@ -237,7 +324,8 @@ work that way everywhere:
    the one geometry that hides less behind walls, and `mkiso.py` would
    need its depth and height scales apart.
 2. Do an art pass in `assets/iso.txt`: furniture and signs, the castle's
-   glyphs (water, drawbridge, throne room), the dungeon's.
+   glyphs (water, drawbridge, throne room); and choose the roofs' ridges
+   (above).
 3. Add smooth scrolling to `isotown` by borrowing `smooth.s`'s
    double buffer and colour chase.
 4. Write the C64-side painter (surface pairs to characters), so that
@@ -252,6 +340,7 @@ work that way everywhere:
 |---|---|
 | The program, its keys and its memory | `src/iso/isotown.inc` (head), `cfg/c64-iso.cfg`; `src/isotown.c` and `src/isotown2.c` are it at each scale |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
-| The geometry and the art | `assets/iso.txt` (head) |
-| The drawing, the character set, how much of a sprite shows, the packing | `tools/mkiso.py` (head) |
+| The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
+| The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
+| The drawing, the roofs, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |
 | What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h` (scale 1), `iso2_data.s`, `.h` (scale 2) |

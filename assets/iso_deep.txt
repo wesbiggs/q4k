@@ -1,0 +1,117 @@
+# The oblique view's dungeon art (tools/mkiso.py --scene: assets/iso_scenes.txt).
+# The format and the geometry are assets/iso.txt's; the colours are the
+# dungeons' (assets/dungeon_tiles.txt): dark grey underfoot, mid grey and
+# brown shared, the way up and down in white.
+#
+# A dungeon is rooms and corridors cut out of rock: the rock stands two
+# levels high all round them, its top dark, its faces brown stone where
+# they are seen from the floor. Drawn cut down, the rock is a level high.
+
+palette gray1 gray2 brown
+
+# --- Underfoot --------------------------------------------------------------
+
+surface flags black
+........
+..a.....
+aaaaaaaa
+....a...
+........
+......c.
+aaaaaaaa
+a.......
+
+# --- The rock -----------------------------------------------------------------
+
+surface rocktop black
+cccccccc
+ccbccccc
+cccccccc
+cccccbcc
+cccccccc
+cbcccccc
+cccccccc
+ccccccbc
+
+surface rockface black
+bbbbbbbb
+abbbabbb
+abbbabbb
+cccccccc
+bbbbbbbb
+bbabbbab
+bbabbbab
+cccccccc
+
+surface rockside black
+bbbbbbbb
+babbbabb
+bbbbbbbb
+cccccccc
+bbbbbbbb
+bbbabbba
+bbbbbbbb
+cccccccc
+
+# --- The way down and up -----------------------------------------------------
+
+surface hole black
+cccccccc
+cacccccc
+cccccccc
+aaaaaaaa
+cccccccc
+cccccccc
+aaaaaaaa
+cccccccc
+
+surface steps white
+aaaaaaaa
+cccccccc
+cccccccc
+bbbbbbbb
+aaaaaaaa
+cccccccc
+cccccccc
+bbbbbbbb
+
+surface stepside white
+bbbbbbbb
+bcbcbcbc
+bbbbbbbb
+cbcbcbcb
+bbbbbbbb
+bcbcbcbc
+bbbbbbbb
+cbcbcbcb
+
+# --- A chest ------------------------------------------------------------------
+
+surface lid yellow
+bbbbbbbb
+bccccccb
+bccccccb
+bbbbbbbb
+bccccccb
+bccccccb
+bccccccb
+bbbbbbbb
+
+surface chestfront yellow
+bbbbbbbb
+bbbbbbbb
+cccccccc
+bbbcbbbb
+bbbcbbbb
+bbbbbbbb
+bbbbbbbb
+cccccccc
+
+# --- How each glyph stands up -------------------------------------------------
+
+column . 0 top=flags
+column # 2 top=rocktop front=rockface side=rockside
+column offmap 2 top=rocktop front=rockface side=rockside
+column > 0 top=hole
+column < 1 top=steps front=steps side=stepside ground=flags
+column C 1 top=lid front=chestfront side=chestfront ground=flags

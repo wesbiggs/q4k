@@ -1,0 +1,60 @@
+# Scenes for the oblique view beyond the town: tools/mkiso.py --scene NAME
+# draws one, with its art file's columns and its people as the game's
+# sprites, cut into characters as the town is, into pictures of the whole
+# and of a 40 by 25 screen (docs/isotown.md). Pictures only: no program
+# shows them.
+#
+#   scene <name> <art file in assets/, without .txt>
+#   ground <glyph>                 what is under the people
+#   person <glyph> <sprite> <colour>
+#                                  a sprite of assets/monsters.txt standing
+#                                  where the map has the glyph; @ is the
+#                                  hero, the one the screen follows
+#   map                            then its rows, to a blank line
+#
+# The dungeon is a level such as the generator makes (src/lib/dungeon.c):
+# rooms joined by corridors along the axes, the stairs down (>) and up
+# (<), a chest (C), monsters about. The fight is the grass field of
+# assets/fields.txt, its middle 15 columns of 20: the oblique view is two
+# characters a square across and one more for every row deep, so a field
+# 20 wide by 9 deep would be 49 characters, and 15 is what fits in 40.
+
+scene dungeon iso_deep
+ground .
+person @ warrior white
+person 1 skeleton white
+person 2 goblin cyan
+person 4 keeper red
+map
+##########################
+#......######............#
+#..1...######.....C......#
+#....................2...#
+#......######............#
+#..>...######............#
+###.##################.###
+###.##################.###
+###.##################.###
+#.......#.......#........#
+#.......#...4...#........#
+#..C....................<#
+#.......#...@............#
+#.......#.......#........#
+##########################
+
+scene fight iso
+ground .
+person @ warrior white
+person 1 archer cyan
+person 2 wizard purple
+person 3 goblin cyan
+map
+.....t......t..
+...............
+...o..333.....t
+...............
+...............
+o............o.
+..........t....
+......1@2......
+..t............

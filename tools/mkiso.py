@@ -22,6 +22,10 @@ and in a row west to east, each square's column -- ground, top, front, side
 different own colours end up in one character, the one with more pixels of
 its own colour keeps it, and the other's turn to its alt pen.
 
+A house is its walls, and over them a ridged roof (roof()): polygons
+that are not on the characters' diagonals, painted pixel by pixel, a
+convex piece a square so that the painter's order still holds.
+
 For each square it also works out which of a sprite's pixels what is
 nearer the viewer covers there (mask_of()): a mask of 16 rows of 8. The
 program draws the sprite in front of the town with those pixels cleared,
@@ -33,7 +37,8 @@ leaves too little of the hero (HIDDEN), the square says so, and the
 program shows a marker over him instead.
 
 Out: src/iso/iso_data.s (for src/isotown.c) and, with --png, a picture of
-the whole map with its people, at double width.
+the whole map with its people, at double width. With --scene, a dungeon
+or a fight of assets/iso_scenes.txt, as pictures only (scene()).
 """
 
 import argparse
@@ -45,6 +50,7 @@ ART = os.path.join(ROOT, "assets", "iso.txt")
 TOWNS = os.path.join(ROOT, "assets", "towns.txt")
 MONSTERS = os.path.join(ROOT, "assets", "monsters.txt")
 OVERWORLD = os.path.join(ROOT, "assets", "overworld.txt")
+SCENES = os.path.join(ROOT, "assets", "iso_scenes.txt")
 
 COLOURS = {
     "black": 0, "white": 1, "red": 2, "cyan": 3, "purple": 4, "green": 5,
@@ -447,7 +453,8 @@ def roof(pic, x, y, H, rect, surfaces, y0, S):
                  (-PITCH * up, 0, 1), "slope" if up > 0 else "slopeside")
 
 
-def draw(grid, W, H, columns, surfaces, roofs, roofed, rect, hmax, S):
+def draw(grid, W, H, columns, surfaces, roofs, roofed, rect, hmax, S,
+         cap=None):
     """The whole town at scale S: square (x, y) is depth d = H-1-y rows
     from the front; its ground is S character rows, the lowest Y0-S*d, and
     its lowest row starts at column S*(2x+d). Each row up is a column
@@ -481,7 +488,7 @@ def draw(grid, W, H, columns, surfaces, roofs, roofed, rect, hmax, S):
             g = column_of(grid, x, y, roofs, roofed)
             col = columns[g]
             c0, ry = S * (2 * x + d), y0 - S * d
-            h = col["h"]
+            h = col["h"] if cap is None else min(col["h"], cap)
             if not h:
                 continue
             near = d
@@ -825,6 +832,106 @@ extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */
     return packed
 
 
+def read_scene(path, want):
+    """A scene of assets/iso_scenes.txt: its art file, the glyph under its
+    people, its people ({glyph: (sprite, colour)}) and its map's rows."""
+    lines = open(path).read().split("\n")
+    for i, l in enumerate(lines):
+        f = l.split()
+        if len(f) == 3 and f[0] == "scene" and f[1] == want:
+            break
+    else:
+        fail("no scene %s in %s" % (want, path))
+    art, ground, people, rows = f[2], ".", {}, []
+    i += 1
+    while lines[i].strip() != "map":
+        f = lines[i].split()
+        if f and f[0] == "ground":
+            ground = f[1]
+        elif f and f[0] == "person":
+            people[f[1]] = (f[2], COLOURS[f[3]])
+        i += 1
+    i += 1
+    while i < len(lines) and lines[i].strip():
+        rows.append(lines[i].rstrip())
+        i += 1
+    return art, ground, people, rows
+
+
+def scene(args, S):
+    """--scene: a dungeon or a fight in the oblique view, as pictures: the
+    whole of it, and the 40 by 25 screen round its hero, its walls standing
+    (roofed) and cut down to a level (open), its people masked as the
+    town's are (mask_of()), the hero's marker where too little of him
+    shows."""
+    from PIL import Image
+    art, ground, cast, rows = read_scene(SCENES, args.scene)
+    palette, surfaces, columns = read_art(
+        os.path.join(ROOT, "assets", art + ".txt"), S)
+    pad = 1 if "offmap" in columns and art != "iso" else 0
+    W, H = len(rows[0]) + 2 * pad, len(rows) + 2 * pad
+    grid = [["offmap"] * W for _ in range(H)]
+    people, hero = [], None
+    for y, row in enumerate(rows):
+        for x, g in enumerate(row):
+            if g in cast:
+                sprite, colour = cast[g]
+                p = (x + pad, y + pad,
+                     read_sprite(MONSTERS, sprite), colour)
+                if g == "@":
+                    hero = p
+                else:
+                    people.append(p)
+                g = ground
+            if g not in columns:
+                fail("no column for %r in %s" % (g, art))
+            grid[y + pad][x + pad] = g
+    hmax = max(c["h"] for c in columns.values())
+    charset, index = [], {}
+    for name, cap in (("roofed", None), ("open", 1)):
+        pic, y0 = draw(grid, W, H, columns, surfaces, True, set(), {},
+                       hmax, S, cap)
+        fill = columns["offmap"]["top"] if "offmap" in columns \
+            else columns[ground]["top"]
+        cmap, fights = cut(pic, surfaces[fill], charset, index, palette[0])
+        img = Image.new("RGB", (pic.cols * 8, pic.rows * 8))
+        px = img.load()
+        bg, m1, m2 = (PALETTE[c] for c in palette)
+        for yy in range(pic.rows * 8):
+            for xx in range(pic.cols * 4):
+                i = yy * pic.cols * 4 + xx
+                rgb = (bg, m1, m2, PALETTE[(pic.colour[i] or 0) & 7])[
+                    pic.pen[i]]
+                px[2 * xx, yy] = px[2 * xx + 1, yy] = rgb
+        for p in people + [hero]:
+            x, y, srows, colour = p
+            m = mask_of(pic, x, y, H, y0)
+            if p is hero and seen(srows, m) < HIDDEN:
+                srows, m = MARKER, (0,) * 16
+            sx, sy = sprite_xy(x, y, H, y0)
+            cols = {"k": PALETTE[0], "s": PALETTE[10], "t": PALETTE[colour]}
+            for yy in range(16 * S):
+                for xx in range(8 * S):
+                    ch = srows[yy // S][xx // S]
+                    if ch == "." or m[yy // S] >> (7 - xx // S) & 1:
+                        continue
+                    X, Y = sx + 2 * xx, sy + yy
+                    if 0 <= X < pic.cols * 8 and 0 <= Y < pic.rows * 8:
+                        px[X, Y] = px[X + 1, Y] = cols[ch]
+        d = H - 1 - hero[1]
+        c = max(0, min(pic.cols - 40, S * (2 * hero[0] + d) + 3 * S // 2
+                       - 20))
+        r = max(0, min(pic.rows - 25, y0 - S * d - 14))
+        base = os.path.splitext(args.png)[0]
+        img.save("%s-%s-all.png" % (base, name))
+        img.crop((c * 8, r * 8, c * 8 + 320, r * 8 + 200)).save(
+            "%s-%s.png" % (base, name))
+        print("mkiso: scene %s, %s: %dx%d characters, own colours fought "
+              "in %d" % (args.scene, name, pic.cols, pic.rows, fights))
+    print("mkiso: scene %s at scale %d: %d characters, both drawings"
+          % (args.scene, S, len(charset)))
+
+
 def main():
     global SCALE, PAD, RIDGE, PITCH, OVERHANG, THICK
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -843,6 +950,9 @@ def main():
     ap.add_argument("--pitch", type=float, default=PITCH)
     ap.add_argument("--overhang", type=float, default=OVERHANG)
     ap.add_argument("--thick", type=float, default=THICK)
+    ap.add_argument("--scene", help="a scene of assets/iso_scenes.txt, "
+                    "drawn as pictures (--png FILE: FILE-roofed.png and so "
+                    "on) and not as data")
     args = ap.parse_args()
 
     RIDGE, PITCH = args.ridge, args.pitch
@@ -850,6 +960,11 @@ def main():
     S = SCALE = args.scale
     if S == 2:
         PAD = 1
+    if args.scene:
+        if not args.png:
+            fail("--scene wants --png")
+        scene(args, S)
+        return
     palette, surfaces, columns = read_art(ART, S)
     ents, rows = read_town(TOWNS, args.town)
     grid, W, H, start, people = squares(rows, ents)

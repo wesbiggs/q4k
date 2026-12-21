@@ -39,14 +39,17 @@
 #       drawn under it first (for a column with gaps: - or a face of none).
 #
 # Sprites are always in front of the town and cut off below what is
-# nearer (tools/mkiso.py's shown()), so the pens do not matter to them.
+# nearer masked (tools/mkiso.py's mask_of()), so the pens do not matter
+# to them.
 #
 # The buildings (a closed area with a door, found as town.c finds them) are
 # drawn twice: roofed, from outside, as the columns house, housedoor (a
 # door with open ground south of it) and housedoorside (east of it); and
 # open, from inside, as their own glyphs -- the walls cut down to a row, as
 # a map row is only a character deep and a wall two high would hide the
-# two rows of floor behind it.
+# two rows of floor behind it. Roofed, a house's columns are its walls,
+# and mkiso.py's roof() puts a ridged roof over them in the surfaces
+# slope, slopeside, verge, gable and gableside (below).
 
 palette green gray3 brown
 
@@ -504,6 +507,7 @@ column u 1 top=welltop front=wellfront side=- ground=cobble
 column i 2 front=signinn,post side=- ground=cobble
 column p 2 front=signitem,post side=- ground=cobble
 column X 2 front=signweapon,post side=- ground=cobble
+column o 1 top=stonetop front=stone side=stoneside ground=grass
 column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
 
 column house 2 front=window,plaster side=wallside
