@@ -460,9 +460,16 @@ work that way everywhere:
 3. The castle, Wardlow and Ashcombe drawn (an art pass in
    `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
    and throne room).
-4. The generated towns: about sixteen layouts generated ahead into
-   `assets/towns.txt` (from `tools/townref.py`), hand-editable, drawn by
-   `mkiso.py` and dealt out at random each game.
+4. The generated towns: sixteen layouts generated ahead into
+   `assets/towns.txt` (**done**: `town made0` to `made15`, written once by
+   `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;
+   `mktowns.py` leaves them out of the engine's tables, `checkmap.py`
+   checks them, and `mkiso.py` draws them, at about 3K a town). Each
+   keeps the ground it was made with. Still to do: drawn onto the disk,
+   their people in the town's file, and dealt out at random each game
+   (`t_enter()` handing every made town to `owiso`, which names it, and
+   its inn, as `town_gen.c` does, and makes home's item shop its magic
+   shop).
 5. Retire the town overlay, and send `ow_back()` straight to `owiso`.
 
 ## Where things are

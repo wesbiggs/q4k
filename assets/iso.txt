@@ -491,6 +491,63 @@ surface post none
 
 # --- How each glyph stands up ---------------------------------------------
 
+# --- The made towns' ground and goods (tools/mktownpool.py) --------------
+
+surface swamp blue
+........
+.cc..a..
+cccc....
+.cc...cc
+.....cc.
+..a.....
+.cc.....
+cccc..a.
+surface shore yellow
+cccccccc
+ccc.cccc
+cccccccc
+cccccc.c
+cccccccc
+c.cccccc
+cccccccc
+cccc.ccc
+surface shieldtop cyan
+bbbbbbbb
+bcccbccc
+bcacbcac
+bcccbccc
+b.c.b.c.
+bbbbbbbb
+bbbbbbbb
+bbbbbbbb
+surface bowtop yellow
+bbbbbbbb
+b.c..c..
+bc.ac.a.
+bc.ac.a.
+b.c..c..
+bbbbbbbb
+bbbbbbbb
+bbbbbbbb
+surface signarmour cyan
+--bbbb--
+-bccccb-
+-bcaacb-
+-bcaacb-
+-bccccb-
+-b.cc.b-
+--bbbb--
+----b---
+surface signbow yellow
+--bbbb--
+-b.ca.b-
+-bc.a.b-
+-bc.a.b-
+-b.ca.b-
+-bccccb-
+--bbbb--
+----b---
+
 column . 0 top=grass
 column t 2 top=leaves front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
 column _ 0 top=cobble
@@ -508,6 +565,12 @@ column i 2 front=signinn,post side=- ground=cobble
 column p 2 front=signitem,post side=- ground=cobble
 column X 2 front=signweapon,post side=- ground=cobble
 column o 1 top=stonetop front=stone side=stoneside ground=grass
+column % 0 top=swamp
+column , 0 top=shore
+column ) 1 top=shieldtop front=plank side=plank ground=cobble
+column } 1 top=bowtop front=plank side=plank ground=cobble
+column a 2 front=signarmour,post side=- ground=cobble
+column y 2 front=signbow,post side=- ground=cobble
 column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
 
 column house 2 front=window,plaster side=wallside

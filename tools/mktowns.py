@@ -29,7 +29,10 @@ class Town:
                  "placed", "codes", "inns", "w", "h")
 
 
-def parse(by_char):
+def parse(by_char, made=False):
+    """The towns of SRC: the drawn ones, in order (their index is TOWN_*);
+    with made, the pool of the towns the game makes after them too (the
+    name *: tools/mktownpool.py), which the engine's tables leave out."""
     towns, cur, reading = [], None, False
     for lineno, raw in enumerate(open(SRC), 1):
         line = raw.rstrip("\n")
@@ -55,6 +58,11 @@ def parse(by_char):
             towns.append(cur)
         elif word == "ent":
             parts = line.split(None, 4)
+            if len(parts) == 3 and parts[2] == "villager":
+                parts.append("-")
+            if len(parts) < 4:
+                sys.exit("%s:%d: an entity needs a kind and what it is"
+                         % (SRC, lineno))
             cur.ents[parts[1]] = (parts[2], parts[3])
             if parts[2] == "inn":
                 if len(parts) < 5:
@@ -72,6 +80,19 @@ def parse(by_char):
         if t.w > MAX_W or t.h > MAX_H:
             sys.exit("town %s is %dx%d; a town may be %dx%d at most"
                      % (t.id, t.w, t.h, MAX_W, MAX_H))
+    drawn = [t for t in towns if t.name != "*"]
+    if any(t.name == "*" for t in towns[:len(drawn)]):
+        sys.exit("%s: the made towns (named *) come after the drawn ones"
+                 % SRC)
+    if not made:
+        return drawn
+    for t in towns[len(drawn):]:
+        for kind, param in t.ents.values():
+            if kind == "npc":
+                sys.exit("town %s: a made town has no one who talks" % t.id)
+            if kind == "inn" and t.inns[param] != "*":
+                sys.exit("town %s: a made town's inn is named by the game "
+                         "(*)" % t.id)
     return towns
 
 
@@ -149,6 +170,8 @@ def main():
                     sys.exit("town %s: inn %r is declared twice" % (t.id, param))
                 ents.append((x, y, "ENT_INN", len(inns)))
                 inns.append((param, t.inns[param]))
+            elif kind == "villager":
+                ents.append((x, y, "ENT_VILLAGER", 0))
             else:
                 sys.exit("town %s: unknown entity kind %r" % (t.id, kind))
     first.append(len(ents))

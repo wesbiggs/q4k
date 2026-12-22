@@ -44,7 +44,7 @@ def check_towns(by_char, walkable, loot):
     every treasure, which you have to stand on rather than beside."""
     import mktowns
 
-    towns = mktowns.parse(by_char)
+    towns = mktowns.parse(by_char, made=True)
     bad = 0
     for t in towns:
         ent_at = {}
