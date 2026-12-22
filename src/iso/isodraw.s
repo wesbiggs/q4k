@@ -18,6 +18,8 @@
         .import _iso_ccol
         .importzp ptr1, ptr2, ptr3, tmp1
 
+MAPROWS = 22                    ; isotown.inc's: the text window under them
+
         .segment "BSS"
 _bl_src: .res 2                 ; the map's character at the window's top left
 _bl_dst: .res 2                 ; the screen
@@ -28,7 +30,8 @@ _lz_end: .res 2                 ; and where it ends
 
         .segment "CODE"
 
-; void iso_blit (void): bl_src's window into bl_dst. About 18,000 cycles.
+; void iso_blit (void): bl_src's window into bl_dst, the map's 22 rows
+; (the three under them are the text window's). About 16,000 cycles.
 .proc _iso_blit
         lda _bl_src
         sta ptr1
@@ -38,7 +41,7 @@ _lz_end: .res 2                 ; and where it ends
         sta ptr2
         lda _bl_dst+1
         sta ptr2+1
-        ldx #25
+        ldx #MAPROWS
 row:    ldy #39
 col:    lda (ptr1),y
         sta (ptr2),y
@@ -62,10 +65,10 @@ col:    lda (ptr1),y
         rts
 .endproc
 
-; void iso_colour (void): colour RAM from the screen at bl_dst, top down
-; (four pages: the last 24 bytes are the sprite pointers' and colour RAM's
-; unseen nybbles). About 22,500 cycles: started in the bottom border it
-; stays ahead of the beam for the top two thirds of the screen.
+; void iso_colour (void): colour RAM from the screen at bl_dst, top down,
+; the map's 22 rows: three pages and 112 bytes. About 20,000 cycles:
+; started in the bottom border it stays ahead of the beam for the top two
+; thirds of the screen.
 .proc _iso_colour
         lda _bl_dst
         sta ptr1
@@ -75,7 +78,7 @@ col:    lda (ptr1),y
         sta ptr2
         lda #$D8
         sta ptr2+1
-        lda #4
+        lda #3
         sta tmp1
         ldy #0
 loop:   lda (ptr1),y
@@ -88,6 +91,13 @@ loop:   lda (ptr1),y
         inc ptr2+1
         dec tmp1
         bne loop
+        ldy #MAPROWS * 40 - 768 - 1
+tail:   lda (ptr1),y
+        tax
+        lda _iso_ccol,x
+        sta (ptr2),y
+        dey
+        bpl tail
         rts
 .endproc
 
@@ -169,7 +179,8 @@ done:   rts
 ; void iso_unpack_ram (void): iso_unpack() with nothing but RAM showing,
 ; for the character set at $F000, under the KERNAL: a copy reads back what
 ; was written, which with the ROM in would be the ROM. Interrupts are off
-; meanwhile.
+; meanwhile. It also clears $FFFF, under the KERNAL, the byte the VIC
+; shows in the band above the text window (isomux.s).
 .proc _iso_unpack_ram
         php
         sei
@@ -178,6 +189,8 @@ done:   rts
         lda #$34
         sta $01
         jsr _iso_unpack
+        lda #0                  ; what the VIC shows where it has no row
+        sta $FFFF               ; to show (isomux.s's band): nothing
         pla
         sta $01
         plp

@@ -40,13 +40,21 @@
  * and $E400), so the masked sprites flip with the screen: isomux.s's
  * interrupt does the flip, with the plan made for it.
  *
+ * The map is rows 0-21; rows 22-24 are the text window, as the engine's
+ * (src/ow/stlow.s): the party's lines, or what is said over them until
+ * the next step (say(), party_lines()). It has a character set of its own
+ * at $C800 (TEXTCH: the engine's 96 letters, then the names, drawn in
+ * Puyallup by mkiso.py), which isomux.s's split shows it in, so the map
+ * has all 256 characters and the names need no letters put back.
+ *
  * Moving is a square at a time, the camera following in characters:
  * a step north is S characters up and S right, one east 2S right. Smooth
  * scrolling is the engine's (src/ow/smooth.s) and is not attempted here.
  *
  * Memory: one load from $0801 (cfg/c64-iso.cfg), the buffers in BSS below
  * $C000; the VIC in bank 3, two screens at $C000 and $C400 (drawn into the
- * hidden one, then flipped), the character set at $F000 and the sprites
+ * hidden one, then flipped), the text window's letters at $C800, the
+ * map's character set at $F000 and the sprites
  * at $E000 and $E400, in the RAM under the KERNAL (256 characters,
  * unpacked with the ROMs banked out, as a copy reads what it wrote; not at
  * $D000, under the I/O, where VICE's VIC shows the character ROM).
@@ -64,6 +72,12 @@
 #define NV       16                     /* people: sprites, multiplexed */
 #define D018_A   0x0C                   /* screen +$0000, chars +$3000 */
 #define D018_B   0x1C                   /* screen +$0400 */
+#define TEXTCH   ((unsigned char *)0xC800)  /* the text window's letters */
+#define MAPROWS  22                     /* the map's rows; then the window */
+#define TEXT_A   (SCR_A + MAPROWS * 40)
+#define TEXT_B   (SCR_B + MAPROWS * 40)
+#define TEXT_C   ((unsigned char *)0xD800 + MAPROWS * 40)
+#define EVLAST   0xDC                   /* isomux.s's: no event after it */
 #define PROBE ((unsigned char *)0xCF00)
 #define JIFFY (*(unsigned char *)0xA2)
 
@@ -78,7 +92,7 @@ void iso_colour(void);
 void iso_unpack(void);
 void iso_unpack_ram(void);
 void mx_start(void);
-extern unsigned char mx_pending, mx_cur;
+extern unsigned char mx_pending, mx_cur, mx_bg;
 extern unsigned char p_x[32], p_y[32], p_bit[32], p_msb[32], p_num[32];
 extern unsigned char p_ptr[32], p_col[32], p_line[32];
 extern unsigned char p_n[32], p_ena[32], p_d018[32];
@@ -195,7 +209,7 @@ static void place(unsigned char i, unsigned char *blk, unsigned char ptr)
     unsigned char hid, r, k;
 
     vs_y[i] = 0;
-    if (px < 0 || px > 343 || py < 30 - 21 * ISO_S || py > 250) {
+    if (px < 0 || px > 343 || py < 30 - 21 * ISO_S || py > EVLAST) {
         return;
     }
     if (b == 0) {
@@ -272,7 +286,7 @@ static void mx_plan(unsigned char d018)
         line = 0;
         if (k >= 8) {
             line = last_y[r] + 22;
-            if (line > 248 || y < line + 3) {
+            if (line > EVLAST || y < line + 3) {
                 ++mx_drops;             /* no room for it this frame */
                 continue;
             }
@@ -313,12 +327,12 @@ static void show(void)
     if (cam_c > mapw - 40) {
         cam_c = mapw - 40;
     }
-    cam_r = (int)(iso_y0 - ISO_S * d) - 14;
+    cam_r = (int)(iso_y0 - ISO_S * d) - 12;
     if (cam_r < 0) {
         cam_r = 0;
     }
-    if (cam_r > maph - 25) {
-        cam_r = maph - 25;
+    if (cam_r > maph - MAPROWS) {
+        cam_r = maph - MAPROWS;
     }
     open_building(ISO_BLD(sq[hy * iso_w + hx]));
     back = front ? SCR_A : SCR_B;
@@ -340,6 +354,151 @@ static void show(void)
     }
     blink = JIFFY;
     iso_colour();
+}
+
+/* The text window, rows 22-24 of both screens (isomux.s's split shows them
+   in a character set of their own, TEXTCH): what is said, or the party's
+   lines, laid out as the engine's (src/ow/stlow.s's st_draw). tpos is
+   where out() writes, 0-39 row 22 and 40-79 row 23, in tink. */
+static unsigned char tpos, tink, msg_up;
+/* The party's numbers, the experiment's own (the game's are its block's) */
+static const unsigned char hp[ISO_PARTY] = { 24, 18, 12 };
+static const unsigned char mp[ISO_PARTY] = { 0, 0, 9 };
+static const unsigned char food = 20, potions = 1, arrows = 12;
+static const unsigned int gold = 9;
+
+static void put(unsigned char c)        /* a screen code */
+{
+    TEXT_A[tpos] = c;
+    TEXT_B[tpos] = c;
+    TEXT_C[tpos] = tink;
+    ++tpos;
+}
+
+static void out(unsigned char c)        /* PETSCII, as cc65 has it */
+{
+    if (c >= 0xC0) {
+        c &= 0x7F;                      /* A-Z */
+    } else if (c >= 0x40) {
+        c &= 0x1F;                      /* a-z */
+    }
+    put(c);
+}
+
+static unsigned char dbuf[5];
+
+static unsigned char digits(unsigned int v)
+{
+    unsigned char n = 0;
+
+    do {
+        dbuf[n++] = 0x30 + v % 10;
+        v /= 10;
+    } while (v);
+    return n;
+}
+
+static void num(unsigned int v)         /* from tpos */
+{
+    unsigned char n = digits(v);
+
+    while (n) {
+        put(dbuf[--n]);
+    }
+}
+
+static void numr(unsigned int v)        /* ending just before tpos */
+{
+    unsigned char n = digits(v);
+
+    tpos -= n;
+    num(v);
+}
+
+static void at(unsigned char pos, unsigned char ink)
+{
+    tpos = pos;
+    tink = ink;
+}
+
+static void text_clear(void)
+{
+    memset(TEXT_A, 0x20, 120);
+    memset(TEXT_B, 0x20, 120);
+    memset(TEXT_C, 0, 120);
+}
+
+/* Something said: up to two lines, broken at a space. */
+static void say(const char *s, unsigned char ink)
+{
+    unsigned char n, cut, i;
+
+    text_clear();
+    at(1, ink);
+    n = strlen(s);
+    cut = n;
+    if (n > 38) {
+        for (cut = 38; cut && s[cut] != ' '; --cut) {
+        }
+    }
+    for (i = 0; i < cut; ++i) {
+        out(s[i]);
+    }
+    if (cut < n) {
+        at(41, ink);
+        for (i = cut + 1; i < n; ++i) {
+            out(s[i]);
+        }
+    }
+    msg_up = 1;
+}
+
+/* The party's lines: each member's health (green over half, as all are
+   here) and a wizard's magic (cyan) on row 22, the name under it, drawn in
+   its characters (the even one on row 23, the odd under it); and the
+   draughts, arrows, food and gold in the last columns. */
+static void party_lines(void)
+{
+    unsigned char m, c, col, ch;
+
+    text_clear();
+    for (m = 0; m < ISO_PARTY; ++m) {
+        col = 9 * m;
+        at(col + 1, COLOR_GREEN);
+        num(hp[m]);
+        out('/');
+        num(hp[m]);
+        if (mp[m]) {
+            at(col + 7, COLOR_CYAN);
+            num(mp[m]);
+        }
+        ch = ISO_NAME_CH + 2 * ISO_NAME_SLOT * m;
+        for (c = 0; c < ISO_NAME_SLOT; ++c) {
+            at(41 + col + c, COLOR_WHITE);
+            put(ch);
+            TEXT_A[tpos + 39] = ch + 1;
+            TEXT_B[tpos + 39] = ch + 1;
+            TEXT_C[tpos + 39] = COLOR_WHITE;
+            ch += 2;
+        }
+    }
+    at(30, COLOR_PURPLE);
+    put(0x5E);                          /* a draught */
+    at(34, COLOR_WHITE);
+    numr(potions);
+    at(35, COLOR_RED);
+    put(0x5F);                          /* an arrow */
+    at(39, COLOR_WHITE);
+    numr(arrows);
+    at(70, COLOR_GREEN);
+    put(0x5C);                          /* an apple */
+    at(73, COLOR_WHITE);
+    numr(food);
+    at(74, COLOR_YELLOW);
+    put(0x5D);                          /* a coin */
+    at(79, COLOR_WHITE);
+    numr(gold);
+    msg_up = 0;
 }
 
 /* The hero steps from his square to (x, y), and the party follows: onto
@@ -407,6 +566,9 @@ int main(void)
     }
     npeople = ISO_PARTY + iso_npc_n;
     load_town();
+    unpack(iso_text, TEXTCH, ISO_TEXTLEN);
+    mx_bg = iso_pal[0];
+    say("Millford. WASD or the cursor keys to walk.", COLOR_YELLOW);
     mx_start();
     show();
     PROBE[2] = 1;
@@ -438,6 +600,9 @@ int main(void)
         }
         if (sq[ny * iso_w + nx] & ISO_WALK) {
             step(nx, ny);
+            if (msg_up) {
+                party_lines();
+            }
             ++PROBE[3];
             show();
         }

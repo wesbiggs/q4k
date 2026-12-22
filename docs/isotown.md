@@ -64,22 +64,24 @@ correct occlusion for this projection.
 | Millford, from the south | |
 |---|---|
 | A square | 2 characters wide, 1 deep, a height 1 row |
-| Squares on screen | about 20 across, 25 deep |
+| Squares on screen | about 20 across, 22 deep, over the text window |
 | Squares, padded with wood all round | 36 × 28 (3 of wood) |
 | The character map, every house roofed | 100 × 35 = **3,500 bytes** (940 packed) |
 | Its squares: walkable, inside, whose building, the hero hidden | 1,008 bytes (412 packed) |
 | Each square's mask, roofed and with its building open | 2 × 1,008 bytes (925 packed) |
 | The masks themselves (below, "Hidden people") | 49, 784 bytes |
 | The five buildings' patches (below, "Roofs") | 861 bytes (595 packed), the largest 19 × 11 |
-| Distinct characters | **181** (the engine has 160 below the text font) |
+| Distinct characters | **181** (the engine has 160 below the text font; here the window has a set of its own, so the map has 256) |
 | The character set and its own colours | 1,448 + 181 bytes (1,385 packed) |
 | All of it packed | **4,257 bytes**, and the masks |
+| The text window's character set: 96 letters and three names | 1,200 bytes (867 packed) |
 | Characters where two surfaces wanted different own colours | 122 roofed, 526 in the patches |
 | A building's roof off or on again | 1 jiffy (unpack a patch, swap it in) |
-| Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) |
-| Colour RAM from the screen | ~22,500 cycles (counted) |
+| Copying a 40 × 22 window into the back screen | ~16,000 cycles (counted from the code) |
+| Colour RAM from the screen | ~20,000 cycles (counted) |
+| The text window's split | about 190 cycles a frame, most of it a wait |
 | People on screen | up to 16: the party's three, the town's five and the experiment's crowd of eight, multiplexed (below, "People") |
-| The whole program | 10.1 KB: 4.4 KB of code (cc65's library some of it), 5.3 KB of data |
+| The whole program | 12.2 KB: 5.5 KB of code (cc65's library some of it), 6.2 KB of data |
 
 The largest a town can be (40 × 25) would be a map of 4.3 KB.
 
@@ -243,6 +245,47 @@ neighbouring rows) is left out of that frame; in Millford none ever was.
 The interrupt also does the flip, so a new screen and the sprites drawn
 for it change in the same frame.
 
+## The text window
+
+The engine's text window, rows 22-24 under the map, takes 96 of its
+character set's 256 for its letters ($A0-$FF), which leaves the map 160,
+and Millford wants 181. Nothing in the window can be cut to fit: the
+party's names are drawn in Puyallup into 72 characters of their own,
+which are the 96's (stname.s), and `sm_say` puts the letters back over
+them whenever something is said.
+
+So the window gets a set of its own. It already has a raster split above
+it, which sets the fine scroll that keeps it still; one more write there,
+to `$D018`, shows the window from another character set, and the
+interrupt at the bottom of the frame puts the map's back. The map then has
+all 256 characters, and the window its 96 letters and, separately, the
+names' 72 (168 in all), so the swapping in `sm_say` goes too.
+
+`isotown` has it: the map is rows 0-21, as the engine's, and under it the
+window, laid out as the engine's (`src/ow/stlow.s`): the party's health,
+the wizard's magic, the names in Puyallup, the draughts, arrows, food and
+gold; and before the first step, something said in their place, as the
+engine greets a new game. Its letters are the engine's (`mkowfont.py`'s),
+at `$C800`, with the names after them, drawn by `mkiso.py` (the engine
+draws them as it starts; here the party is the experiment's own). The
+split is `isomux.s`'s, after the people's events: the sprites go off, so
+nobody is drawn over the window, and the vertical scroll goes from 3 to
+7, so the window starts four lines lower, at the engine's `$E7`, with the
+same black band above it; then the window's background and character set.
+
+![The text window under the map: each member's health, the wizard's magic and the name; the draughts, arrows, food and gold; and the greeting before the first step](isotown/vice-window.png)
+
+**In the engine** the set must be in the VIC's bank ($4000-$7FFF), which
+is full: the screens and the map's characters, ten sprite blocks at
+`$5000-$527F`, code to `$59FF`, the overlay slot and more sprites to
+`$7FFF`. A character set only needs the characters that are drawn, so the
+window's could be at `$5000` past the sprite blocks: the 96 letters in
+768 bytes (`$5280-$557F`), or with the names' own 1,344 (to `$57BF`).
+That much of the code at `$5280-$59FF` (VICTOP and HIGH) would have to
+move, under the KERNAL, to TAIL or to `ow-data`, as CLAUDE.md says room
+is usually found. The split's interrupt gains a write, and the flip's
+interrupt writes `$D018` every frame, not only on a flip.
+
 ## Tried and dropped
 
 - **Turning the town** a quarter at a time, to see it from each side:
@@ -317,9 +360,10 @@ work that way everywhere:
   being expanded from metatiles. A step east is two characters, as now; a
   step north is one character up and one right, which is a diagonal shift
   the engine already makes for its aslant moves.
-- **Characters**: the text window's font takes 96 of the 256; this view
-  wants about 180 for a town, each town its own. Plainer art at the
-  edges, or the text window drawn another way.
+- **Characters**: this view wants about 180 for a town, each town its
+  own, and the engine's text window takes 96 of the 256. Giving the
+  window a set of its own frees them (below, "The text window"), at the
+  cost of finding it room in the engine's VIC bank.
 - **The overworld** is a larger job. Its land already has three levels,
   which suit this view. But it is generated, has its edges and blends,
   land fog, roaming monsters and the sea. Composed whole it would be
@@ -351,7 +395,8 @@ work that way everywhere:
 |---|---|
 | The program, its keys and its memory | `src/iso/isotown.inc` (head), `cfg/c64-iso.cfg`, `src/isotown.c` |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
-| The people's sprites, multiplexed | `src/iso/isomux.s` (head), `mx_plan()` in `isotown.inc` |
+| The people's sprites, multiplexed, and the text window's split | `src/iso/isomux.s` (head), `mx_plan()` in `isotown.inc` |
+| The text window's lines | `say()` and `party_lines()` in `isotown.inc`; its letters and names, `text_set()` in `tools/mkiso.py` |
 | The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
 | The drawing, the roofs and their patches, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |

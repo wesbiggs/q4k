@@ -37,6 +37,9 @@ distinct ones are a table, and each square has its mask's number. Where a mask
 leaves too little of the hero (HIDDEN), the square says so, and the
 program shows a marker over him instead.
 
+It also makes the text window's own character set (text_set()): the
+engine's letters and the party's names in Puyallup.
+
 Out: src/iso/iso_data.s (for src/isotown.c) and, with --png, a picture of
 the whole map with its people, at double width. With --scene, a dungeon
 or a fight of assets/iso_scenes.txt, as pictures only (scene()).
@@ -72,6 +75,11 @@ PAD = 3                  # squares of wood round the town (1 at scale 2,
 SOLID = "#+"             # what closes a building (town.c's flood)
 ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
 PARTY = [("warrior", 1), ("archer", 14), ("wizard", 4)]  # figures, colours
+NAMES = ["Alaric", "Brenna", "Corwin"]   # the party's, in the text window
+TEXT_FONT = 0x60         # the text window's set: the engine's 96 letters
+NAME_CH = 0x60           # (mkowfont.py's), then the names' characters
+NAME_SLOT = 9            # columns a member (stname.s's SLOT)
+NAME_H = 12              # lines (its PF_H): row 23 and four of row 24
 FULL, UL, LR = 0, 1, 2
 SCALE = 1                # --scale (main() sets it)
 WALL = 2                 # a house's walls, in levels, under its roof
@@ -734,6 +742,43 @@ def rotate(grid, people, start):
             (H - 1 - start[1], start[0]))
 
 
+def text_set():
+    """The text window's own character set (isotown.inc's TEXTCH): the
+    engine's 96 letters, as mkowfont.py makes them (screen codes $00-$5F,
+    the apple, coin, draught and arrow at $5C-$5F), then the party's names
+    drawn in Puyallup as stname.s draws them as the engine starts: each
+    member nine columns, each column two characters, the even one row 23
+    and the odd one the four lines of row 24 that show, so that a column's
+    twelve lines are twelve bytes in a row. Here they are drawn offline,
+    the names being the experiment's own (NAMES)."""
+    import mkowfont
+    import mkgeosfont
+    data = mkowfont.read_font(os.path.join(ROOT, "src/lib/font_data.c"))
+    for code, rows in mkowfont.GLYPHS.items():
+        for y, row in enumerate(rows):
+            data[code * 8 + y] = int(row.replace("#", "1").replace(".", "0"),
+                                     2)
+    gl, h = mkgeosfont.load()
+    if h != NAME_H:
+        fail("Puyallup is %d lines high, wanted %d" % (h, NAME_H))
+    for name in NAMES:
+        px = [[0] * (8 * NAME_SLOT) for _ in range(NAME_H)]
+        x = 0
+        for ch in name:
+            w, cols, _ = gl[ord(ch) - 32]
+            for k, col in enumerate(cols or []):
+                for y in range(NAME_H):
+                    for b in range(8):
+                        if col[y] & 0x80 >> b and x + 8 * k + b < len(px[0]):
+                            px[y][x + 8 * k + b] = 1
+            x += w
+        for c in range(NAME_SLOT):
+            lines = [sum(px[y][8 * c + b] << (7 - b) for b in range(8))
+                     for y in range(NAME_H)]
+            data += lines + [0] * 4
+    return data
+
+
 def emit(path, args, palette, town, colours, sprites, masks):
     o = []
     w = o.append
@@ -746,7 +791,7 @@ def emit(path, args, palette, town, colours, sprites, masks):
     w("        .export _iso_map, _iso_sq, _iso_mr, _iso_mo")
     w("        .export _iso_mapw, _iso_maph, _iso_w, _iso_h, _iso_y0")
     w("        .export _iso_npc_n, _iso_npc_x, _iso_npc_y, _iso_npc_col")
-    w("        .export _iso_party_col")
+    w("        .export _iso_party_col, _iso_text")
     w("        .export _iso_start_x, _iso_start_y")
     w("        .export _iso_pc, _iso_pr, _iso_pw, _iso_ph, _iso_patch")
     w("")
@@ -790,7 +835,10 @@ def emit(path, args, palette, town, colours, sprites, masks):
          % len(charset)),
         ("ccols", [(c & 7) | 8 for _, c in charset]
          + [8] * (256 - len(charset)),
-         "each character's own colour, multicolour on")]
+         "each character's own colour, multicolour on"),
+        ("text", text_set(),
+         "the text window's character set: 96 letters, and the names, "
+         "%d characters" % (TEXT_FONT + 2 * NAME_SLOT * len(NAMES)))]
     for i, p in enumerate(patches):
         blobs.append(("patch%d" % (i + 1), p[4],
                       "building %d open, %d rows of %d" % (i + 1, p[3], p[2])))
@@ -856,13 +904,20 @@ extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
 #define ISO_VILLAGER %d
 #define ISO_MARKER   %d
 extern const unsigned char iso_party_col[];
+/* the text window's character set (packed): the letters, then from
+   ISO_NAME_CH each member's name, ISO_NAME_SLOT columns of two characters */
+extern const unsigned char iso_text[];
+#define ISO_TEXTLEN  %d
+#define ISO_NAME_CH  %d
+#define ISO_NAME_SLOT %d
 extern const unsigned char iso_start_x, iso_start_y;
 
 #endif
 """ % (args.town, SCALE, os.path.relpath(path, ROOT), SCALE,
        town["mapw"] * town["maph"], town["w"] * town["h"],
        max([p[2] * p[3] for p in patches] or [1]),
-       len(PARTY), len(PARTY), len(PARTY) + 1))
+       len(PARTY), len(PARTY), len(PARTY) + 1,
+       8 * (TEXT_FONT + 2 * NAME_SLOT * len(NAMES)), NAME_CH, NAME_SLOT))
     return packed
 
 def read_scene(path, want):

@@ -40,6 +40,12 @@ extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
 #define ISO_VILLAGER 3
 #define ISO_MARKER   4
 extern const unsigned char iso_party_col[];
+/* the text window's character set (packed): the letters, then from
+   ISO_NAME_CH each member's name, ISO_NAME_SLOT columns of two characters */
+extern const unsigned char iso_text[];
+#define ISO_TEXTLEN  1200
+#define ISO_NAME_CH  96
+#define ISO_NAME_SLOT 9
 extern const unsigned char iso_start_x, iso_start_y;
 
 #endif

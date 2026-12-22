@@ -169,7 +169,9 @@ $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
 # The oblique town experiment (src/isotown.c): Millford drawn by
 # tools/mkiso.py from assets/iso.txt.
 $(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
-             assets/monsters.txt assets/overworld.txt tools/mkiso.py
+             assets/monsters.txt assets/overworld.txt tools/mkiso.py \
+             src/lib/font_data.c assets/fonts/puyallup.cvt tools/mkowfont.py \
+             tools/mkgeosfont.py
 	tools/mkiso.py
 
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
