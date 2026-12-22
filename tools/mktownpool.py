@@ -13,7 +13,7 @@ write a second time (--force does, replacing it).
 
 Each layout keeps the generator's shape (a walled town of six lots, the
 gate south, the inn, a shop, maybe a third building and houses with a
-villager in). Its ground is its own: grass, wood, swamp, shore or stones.
+villager in), with two rows of open ground outside the gate. Its ground is its own: grass, wood, swamp, shore or stones.
 Home's town is dealt one with an item shop, which the game makes its
 magic shop, as the generator did.
 
@@ -53,7 +53,17 @@ def layout(seed, land, biome):
         else:
             lines.append("ent %d villager" % n)
     grid[start[1]][start[0]] = "$"
-    return ["".join(r) for r in grid], lines, ents
+    rows = ["".join(r) for r in grid]
+    # Open ground south of the gate, a path out through it and a tree or
+    # two: in the oblique view the wood round a town stands two levels,
+    # and right against the wall it would hide it, gate and all.
+    g = tr.W // 2
+    r = tr.Rng(seed + 1, land)
+    for k in range(2):
+        row = ["t" if r.rnd() % 7 == 0 else "." for _ in range(tr.W)]
+        row[g - 1:g + 2] = "___" if k == 0 else "._."
+        rows.append("".join(row))
+    return rows, lines, ents
 
 
 def pool(count):

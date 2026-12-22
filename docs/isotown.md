@@ -30,8 +30,9 @@ skins, tunics and names), follows the hero. A building's roof comes off
 when you step into it, and goes back on when you step out, as in the
 game's towns. Under the map are the party's lines, as the engine's.
 
-Where it stands (the steps are in "Making it the game's", below): the
-other towns are still the engine's town overlay (`src/ow/town.c`).
+Where it stands (the steps are in "Making it the game's", below):
+Millford and every town the game makes are owiso's; the castle, Wardlow
+and Ashcombe are still the engine's town overlay (`src/ow/town.c`).
 Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
@@ -460,16 +461,20 @@ work that way everywhere:
 3. The castle, Wardlow and Ashcombe drawn (an art pass in
    `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
    and throne room).
-4. The generated towns: sixteen layouts generated ahead into
+4. The generated towns (**done**): sixteen layouts generated ahead into
    `assets/towns.txt` (**done**: `town made0` to `made15`, written once by
    `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;
    `mktowns.py` leaves them out of the engine's tables, `checkmap.py`
    checks them, and `mkiso.py` draws them, at about 3K a town). Each
-   keeps the ground it was made with. Still to do: drawn onto the disk,
-   their people in the town's file, and dealt out at random each game
-   (`t_enter()` handing every made town to `owiso`, which names it, and
-   its inn, as `town_gen.c` does, and makes home's item shop its magic
-   shop).
+   keeps the ground it was made with, and has two rows of open ground
+   south of its gate (the wood, two levels tall, would hide the wall).
+   Each is drawn into `w.N` on the disk, with its game map and people
+   (every town's file has them now, and owiso no longer links
+   `town_maps.c`); `t_enter()` hands every made town to owiso
+   (`ISO_TOWN()`), whose `deal()` picks its layout from the seed and the
+   town, `town_name()` names it as the engine did, and `talk_to()` makes
+   home's item shop sell magic. The engine's generator (`tgen.s`) is
+   left in the town overlay, unused, until step 5.
 5. Retire the town overlay, and send `ow_back()` straight to `owiso`.
 
 ## Where things are

@@ -147,15 +147,20 @@ def neighbour_tile(t, grid, by_char, x, y, default):
     return default
 
 
-def main():
-    tiles = mktiles.parse("assets/tiles.txt")
-    by_char = {t.mapchar: t for t in tiles}
-    towns = parse(by_char)
-    resolve(towns, by_char)
+ENT_CODE = {"ENT_NPC": 0, "ENT_SHOP": 1, "ENT_INN": 2, "ENT_VILLAGER": 3}
+SHOP_CODE = {"SHOP_WEAPON": 0, "SHOP_ARMOUR": 1, "SHOP_ITEM": 2,
+             "SHOP_BOW": 3, "SHOP_MAGIC": 4}
+INN_PROC = 255          # a made town's inn (game.h)
 
-    npc_ids, inns, ents, first = [], [], [], []
+
+def people(towns):
+    """The people of resolved towns, numbered as town_data.c has them: the
+    npcs' ids in order of meeting, the drawn inns (id, name), and each
+    town's (x, y, kind, param), kind and param as C names, or a made
+    town's inn as INN_PROC. codes() turns one into numbers."""
+    npc_ids, inns, per = [], [], []
     for t in towns:
-        first.append(len(ents))
+        ents = []
         for x, y, kind, param in t.placed:
             if kind == "npc":
                 if param not in npc_ids:
@@ -165,6 +170,8 @@ def main():
                 if param not in SHOPS:
                     sys.exit("town %s: unknown shop %r" % (t.id, param))
                 ents.append((x, y, "ENT_SHOP", SHOPS[param]))
+            elif kind == "inn" and t.name == "*":
+                ents.append((x, y, "ENT_INN", INN_PROC))
             elif kind == "inn":
                 if any(i == param for i, _ in inns):
                     sys.exit("town %s: inn %r is declared twice" % (t.id, param))
@@ -174,6 +181,28 @@ def main():
                 ents.append((x, y, "ENT_VILLAGER", 0))
             else:
                 sys.exit("town %s: unknown entity kind %r" % (t.id, kind))
+        per.append(ents)
+    return npc_ids, inns, per
+
+
+def codes(ent):
+    """An entity of people()'s as TownEnt's four bytes."""
+    x, y, kind, param = ent
+    return [x, y, ENT_CODE[kind], SHOP_CODE.get(param, param)
+            if isinstance(param, str) else param]
+
+
+def main():
+    tiles = mktiles.parse("assets/tiles.txt")
+    by_char = {t.mapchar: t for t in tiles}
+    towns = parse(by_char)
+    resolve(towns, by_char)
+
+    npc_ids, inns, per = people(towns)
+    ents, first = [], []
+    for e in per:
+        first.append(len(ents))
+        ents += e
     first.append(len(ents))
 
     with open("include/q4k/town_data.h", "w") as f:

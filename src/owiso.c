@@ -20,11 +20,16 @@
  * The town is drawn once, offline, from the south, every house roofed,
  * and packed, with its squares (sq[]: walkable, inside, and whose
  * building) and their masks: a file of its own (i.N, N the town's number,
- * TOWN_* in town_data.h), loaded at ISO_AT and unpacked at the start. What
- * the game knows of the town (its tiles: the ways out; its people) is the
- * game's own (town_data.c, town_maps.c), as the engine's town overlay has
- * it (src/ow/town.c); a square of the game's map is ISO_PAD squares in
- * and down on the drawing's.
+ * TOWN_* in town_data.h), loaded at ISO_AT and unpacked at the start. The
+ * file also holds what the game knows of the town (its tiles: the ways
+ * out; its people, as town_data.c has them); a square of the game's map
+ * is ISO_PAD squares in and down on the drawing's.
+ *
+ * Every town the game makes (TOWN_PROC on: one to a land, the islands',
+ * home's ports) is one of a pool of layouts, assets/towns.txt's madeN,
+ * each drawn into w.N: deal() picks it from the seed and the town, the
+ * same all game, and town_name() names it as the engine did. Home's is
+ * one with an item shop, which there sells magic (talk_to()).
  *
  * Roofs come off as in the engine's towns: only the building you step
  * into. For each building mkiso.py draws the town again with that one open
@@ -108,6 +113,10 @@
 #include <q4k/tiles.h>
 #include <q4k/town_data.h>
 #include <q4k/loot_data.h>
+#include <q4k/isle.h>
+#include <q4k/isles.h>
+#include <q4k/isotowns.h>
+#include <q4k/names_data.h>
 #include "iso/iso_data.h"
 
 #if ISO_S != 1
@@ -200,18 +209,49 @@ static void unpack(const unsigned char *src, unsigned char *dst,
     iso_unpack();
 }
 
-/* The town's file (i.N at ISO_AT), and from it its character set and
-   their colours, its map, its squares and their masks; and the game's own
-   map of it, for its tiles. */
-static char town_file[] = "i.0";
+/* The town's file (at ISO_AT): a drawn town's i.N (TOWN_*), a made
+   town's w.N, the layout of the pool (assets/towns.txt's madeN) it is
+   dealt; and from it its character set and their colours, its map, its
+   squares and their masks, the game's own map of it, for its tiles, and
+   its people. */
+static char town_file[] = "i.00";
 static unsigned char tiles[TOWN_MAX_W * TOWN_MAX_H];
 static unsigned char town, tw, th;      /* TOWN_*, and the game's map's size */
+static unsigned char made;              /* 1 + the layout, or 0: drawn */
 static const TownEnt *ents;
 static unsigned char nents;
 
+/* A made town's layout: the same for the same town all game (its index,
+   or its land's for TOWN_PROC, one to a land), and for a new game a new
+   deal; home's one with an item shop (ISO_HOMES), which sells magic
+   there, as the generator's did. Two towns of a game may share one: the
+   game makes 21, and the pool is ISO_MADE. */
+static const unsigned char homes[ISO_NHOMES] = ISO_HOMES;
+
+static unsigned char deal(void)
+{
+    unsigned char key = town;
+
+    if (town == TOWN_PROC) {
+        if (G->land == ISLE_HOME) {
+            return homes[G->seed % ISO_NHOMES];
+        }
+        key = G->land;
+    }
+    return (unsigned char)(G->seed + 5 * key) % ISO_MADE;
+}
+
 static void load_town(void)
 {
-    town_file[2] = '0' + town;
+    if (town >= TOWN_PROC) {
+        made = deal();
+        town_file[0] = 'w';
+        utoa(made, town_file + 2, 10);
+        ++made;
+    } else {
+        town_file[2] = '0' + town;
+        town_file[3] = 0;
+    }
     while (!ow_cload(town_file, 0)) {
     }
     unpack(IT->chars, CHARS, 0x800);
@@ -220,11 +260,38 @@ static void load_town(void)
     unpack(IT->sq, sq, ISO_SQBUF);
     unpack(IT->mr, mr, ISO_SQBUF);
     unpack(IT->mo, mo, ISO_SQBUF);
-    tw = town_w[town];
-    th = town_h[town];
-    rle_unpack(tiles, town_map[town], tw * th);
-    ents = town_ents + town_ent_first[town];
-    nents = town_ent_first[town + 1] - town_ent_first[town];
+    tw = IT->tw;
+    th = IT->th;
+    unpack(IT->tiles, tiles, tw * th);
+    ents = IT->ents;
+    nents = IT->nents;
+}
+
+/* A made town's name, as the engine's (town_gen.c, world.c): a port's
+   own, or one of the names, by the seed and its land (an island's is a
+   land of its own). */
+static const char *const gen_names[TOWN_COUNT] = TOWN_NAMES;
+static const char pn0[] = "Kingsport";
+static const char pn1[] = "Port Fairweather";
+static const char pn2[] = "Fishcote";
+static const char pn3[] = "Cliffhaven";
+static const char *const port_names[NUM_HOME_PORTS] = { pn0, pn1, pn2, pn3 };
+
+static const char *town_name(void)
+{
+    unsigned char d;
+
+    if (!made) {
+        return town_names[town];
+    }
+    if (town >= TOWN_PORT) {
+        return port_names[town - TOWN_PORT];
+    }
+    d = G->land;
+    if (town > TOWN_PROC) {
+        d = town - (TOWN_PROC + 1) + ISL_LAND;
+    }
+    return gen_names[(G->seed + TOWN_STRIDE * d) & (TOWN_COUNT - 1)];
 }
 
 /* The game's tile at a square of the drawing's (0 off the game's map). */
@@ -884,6 +951,17 @@ static void talk_to(unsigned char n)
     default:       return;
     }
     OWB->npc = OWB->arg = e->param;
+    if (e->kind == ENT_SHOP) {          /* home's made town sells magic */
+        if (made) {
+            if (town == TOWN_PROC) {
+                if (G->land == ISLE_HOME) {
+                    if (e->param == SHOP_ITEM) {
+                        OWB->arg = SHOP_MAGIC;
+                    }
+                }
+            }
+        }
+    }
     OW_ICON_SRC = (unsigned int)(iso_spr + 64 * shape[n]);
     OW_ICON_COL = wcol[n];
     OW_ICON_MODE = OW_ICON_FLASH;
@@ -1279,7 +1357,7 @@ int main(void)
     }
     status();
     if (gate) {
-        say(town_names[town], COLOR_YELLOW);    /* in at the gate */
+        say(town_name(), COLOR_YELLOW);         /* in at the gate */
     }
     owt_music_on();                     /* the engine's tune, carried on */
     mx_start();

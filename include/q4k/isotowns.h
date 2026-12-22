@@ -2,12 +2,17 @@
    oblique view, which owiso (src/owiso.c) shows in place of the engine's
    town overlay: a bit each, TOWN_* (q4k/town_data.h), millford; and the test
    for one (spelled out, not a shift by a variable, which costs a routine
-   in programs that have no room for it). */
+   in programs that have no room for it), every town the game makes
+   (TOWN_PROC on) among them when the pool is drawn. ISO_MADE: the made
+   towns' pool, files w.0 on; ISO_HOMES those home's town may be. */
 
 #ifndef Q4K_ISOTOWNS_H
 #define Q4K_ISOTOWNS_H
 
 #define ISO_TOWNS 0x01
-#define ISO_TOWN(t) ((t) == 0)
+#define ISO_TOWN(t) ((t) == 0 || (t) >= 4)
+#define ISO_MADE 16
+#define ISO_NHOMES 6
+#define ISO_HOMES { 1, 7, 8, 13, 14, 15 }
 
 #endif

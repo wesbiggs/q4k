@@ -13,7 +13,7 @@
                            x, y is x + ISO_PAD, y + ISO_PAD) */
 #define ISO_MAPBUF 3500   /* the map */
 #define ISO_SQBUF  1008   /* the squares */
-#define ISO_PATCHBUF 209 /* the largest patch */
+#define ISO_PATCHBUF 216 /* the largest patch */
 #define ISO_MAXBLD 15   /* buildings a town, at most */
 #define ISO_WALK   1    /* a square's bits */
 #define ISO_INSIDE 2
@@ -29,7 +29,7 @@ typedef struct {
     unsigned char mapw, maph;           /* the character map */
     unsigned char w, h;                 /* the squares, padded */
     unsigned char y0;                   /* the front row's ground's row */
-    unsigned char nbld, spare;
+    unsigned char nbld, nents;          /* buildings; people (ents) */
     /* packed: the map, the squares, their masks (roofed and with the
        building open: masks[16 * n], which of a sprite's pixels what is
        nearer hides, a row a byte, its left pixel the top bit), the
@@ -40,6 +40,11 @@ typedef struct {
     unsigned char pc[ISO_MAXBLD], pr[ISO_MAXBLD];
     unsigned char pw[ISO_MAXBLD], ph[ISO_MAXBLD];
     const unsigned char *patch[ISO_MAXBLD];
+    /* the town as the game has it: tw by th tiles (packed) and its
+       people, as town_data.c's */
+    unsigned char tw, th;
+    const unsigned char *tiles;
+    const TownEnt *ents;
 } IsoTown;
 #define IT ((const IsoTown *)ISO_AT)
 

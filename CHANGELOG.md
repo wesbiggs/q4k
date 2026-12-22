@@ -237,9 +237,13 @@ classic game's.
   people talk, and its shop and inn trade, as before, and Garrett still
   keeps an unarmed party in. The party screen, help, a draught, the music
   and saving and loading work there as anywhere, and the party steps on
-  the diagonals too; for now its people stand still and `L` does nothing
-  there, and the other
-  towns are drawn as before. `tools/mkiso.py` draws it from
+  the diagonals too (its people do not yet shift their feet). The towns
+  the game makes -- each land's, the islands', home's ports -- are drawn
+  the same way: each is one of sixteen layouts in `assets/towns.txt`,
+  dealt anew each game and for the editing, and keeps its own ground
+  (grass, wood, swamp, shore or stones) rather than its land's. The
+  castle, Wardlow and Ashcombe are drawn as before. `tools/mkiso.py`
+  draws them from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
 

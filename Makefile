@@ -136,8 +136,11 @@ GEN_OWPFONT := src/ow/ow_pfont.inc
 # The towns drawn in the oblique view (owiso), and each one's number
 # (TOWN_* in town_data.h), which names its file on the disk: i.N.
 ISOTOWNS  := millford
+# The made towns' pool (towns.txt's madeN: tools/mktownpool.py) is drawn
+# too, every one, each into w.N.
+ISOMADE   := $(shell sed -n 's/^town \(made[0-9]*\) \*$$/\1/p' assets/towns.txt)
 ISO_NUM    = $(shell sed -n "s/^.define TOWN_$$(echo $(1) | tr a-z A-Z)  *\([0-9]*\).*/\1/p" include/q4k/town_data.h)
-GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h include/q4k/isotowns.h $(patsubst %,src/iso/t_%.s,$(ISOTOWNS))
+GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h include/q4k/isotowns.h $(patsubst %,src/iso/t_%.s,$(ISOTOWNS) $(ISOMADE))
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
 # character set, or a path to a C64 charset binary. FONT_STYLE only applies
@@ -175,7 +178,7 @@ $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
 $(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
              assets/monsters.txt assets/overworld.txt tools/mkiso.py \
              src/lib/font_data.c tools/mkowfont.py
-	tools/mkiso.py $(ISOTOWNS)
+	tools/mkiso.py $(ISOTOWNS) $(ISOMADE)
 
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 	tools/mkmusic.py
@@ -288,22 +291,17 @@ $(DIST)/%.prg: $(BUILD)/%.o $(LIB) $(wildcard cfg/*.cfg)
 # owiso, the towns in the oblique view: a program of the open world with a
 # map of its own (cfg/c64-owiso.cfg), its read-only data a file apart
 # (owiso.hi), linked with the game's town tables (town_data.c from the
-# library, town_maps.c built here: the library leaves it out) and the
-# engine's drawing of the names (stname.s). Each town is a file of its own,
-# i.N, linked at ISO_AT (cfg/iso-town.cfg).
+# library: the drawn towns' names and people) and the engine's drawing of
+# the names (stname.s). Each town is a file of its own, i.N (a made town's
+# w.N), linked at ISO_AT (cfg/iso-town.cfg), with its map and people.
 $(BUILD)/owiso.o: src/iso/iso_data.h
 
 $(BUILD)/iso/%.o: src/iso/%.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
-$(BUILD)/iso/town_maps.o: src/lib/town_maps.c
-	@mkdir -p $(dir $@)
-	cc65 $(CFLAGS) -o $(@:.o=.s) $<
-	ca65 -t c64 -o $@ $(@:.o=.s)
-
 OWISO_OBJ := $(BUILD)/owiso.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
-             $(BUILD)/iso/isodraw.o $(BUILD)/iso/town_maps.o $(BUILD)/ow/stname.o
+             $(BUILD)/iso/isodraw.o $(BUILD)/ow/stname.o
 
 $(DIST)/owiso.hi: $(DIST)/owiso.prg ;
 $(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
@@ -313,7 +311,8 @@ $(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
 	@mv $@.hi $(DIST)/owiso.hi
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
-ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/i.$(call ISO_NUM,$(t)))
+ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/i.$(call ISO_NUM,$(t))) \
+            $(patsubst made%,$(BUILD)/iso/w.%,$(ISOMADE))
 define ISO_TOWN
 $(BUILD)/iso/i.$(call ISO_NUM,$(1)): src/iso/t_$(1).s cfg/iso-town.cfg
 	@mkdir -p $$(dir $$@)
@@ -321,6 +320,10 @@ $(BUILD)/iso/i.$(call ISO_NUM,$(1)): src/iso/t_$(1).s cfg/iso-town.cfg
 	ld65 -C cfg/iso-town.cfg -o $$@ $$(BUILD)/iso/t_$(1).o
 endef
 $(foreach t,$(ISOTOWNS),$(eval $(call ISO_TOWN,$(t))))
+$(BUILD)/iso/w.%: src/iso/t_made%.s cfg/iso-town.cfg
+	@mkdir -p $(dir $@)
+	ca65 -o $(BUILD)/iso/t_made$*.o $<
+	ld65 -C cfg/iso-town.cfg -o $@ $(BUILD)/iso/t_made$*.o
 
 # The smooth-scrolling prototype: a bootstrap (openworld.prg, built as any
 # program here) and two engines from one source, with and without the REU
@@ -539,7 +542,7 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
     $(foreach e,cpu reu,$(foreach o,hi tl world town dungeon,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
-    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/i.*' \
+    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/[iw].*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
     --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
