@@ -35,8 +35,8 @@ other towns are still the engine's town overlay (`src/ow/town.c`).
 Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
-engine, and `Q`, `E`, `Z` and `X` step diagonally. Not yet: people
-walking, `L` and `1`/`2`.
+engine, and `Q`, `E`, `Z` and `X` step diagonally. Not yet: the people
+shifting their feet, and `1`/`2`.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -450,8 +450,13 @@ work that way everywhere:
 2. Talk, shops and inns, Garrett's gate, the engine's other keys
    (**done**: `talk_to()`, `gate_shut()`, `command()` in `owiso.c`; the
    town's loot is `+`, as in the engine, and `N` and `F3` load OW-DATA
-   back first, which the bootstrap expects to find; the diagonals);
-   people walking, `L` and the castle's stair still to do.
+   back first, which the bootstrap expects to find; the diagonals; the
+   castle's stair, `stair()`, for when the castle is drawn). Still to do:
+   the people shifting their feet as the engine's do every sixteen frames
+   (a second frame of each figure, with the art of step 3), and `1`/`2`,
+   the slow walk (the step's script is eight frames; a slow one sixteen).
+   The engine's townsfolk do not walk about, and `L` does nothing in its
+   towns either.
 3. The castle, Wardlow and Ashcombe drawn (an art pass in
    `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
    and throne room).

@@ -931,6 +931,7 @@ static const char s_draught[] = "You find a draught.";
 static const char s_find[] = "You find ";
 static const char s_draughts[] = " draughts.";
 static const char s_gold[] = " gold.";
+static const char s_barred[] = "The king's guards bar the stair.";
 static const char owparty[] = "owparty";
 static char said[40];
 
@@ -1098,11 +1099,30 @@ static void dig(void)
     say(s_nothing, COLOR_WHITE);
 }
 
+/* + on the castle's stair (the engine's t_use()): down to the dungeon
+   below it, once the king has sent the party for his Sigil, by way of the
+   engine, which starts it from the top (OWG_GATE: not where it was). */
+static void stair(void)
+{
+    if (G->quest_stage < Q_SENT) {
+        say(s_barred, COLOR_CYAN);
+        return;
+    }
+    G->area = AREA_DUNGEON;
+    G->place = DUN_CASTLE;
+    G->x = OWG_GATE;
+    go(0);
+}
+
 static void command(unsigned char k)
 {
     switch (k) {
     case '+':
-        dig();
+        if (tile_at(wx[0], wy[0]) == T_STAIRDN) {
+            stair();            /* (returns if barred) */
+        } else {
+            dig();
+        }
         break;
     case 'i':
         OWB->mode = OWB_PARTY;
