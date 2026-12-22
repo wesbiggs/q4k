@@ -3,19 +3,19 @@
 """Draw a town in the oblique (2.5D) view: the isotown experiment.
 
     mkiso.py [--town millford] [--out src/iso/iso_data.s] [--png FILE]
-             [--png-open FILE] [--side 0-3]
+             [--png-open FILE] [--side 0-3] [--scale 1-2]
 
 Reads assets/iso.txt (the art, and the geometry, in its head) and one
 town of assets/towns.txt, and draws the whole town, padded with the wood
 round it, into a picture at the C64's own resolution: multicolour pixels in
 the pens . a b c, and an own colour for each character. The picture is then
 cut into characters, and the distinct ones (pixels and own colour) are the
-character set; the town is a character map of them, drawn once roofed
-(from outside) and once open (from inside a building). And all that from
-each of the town's four sides: the map is turned a quarter at a time and
-drawn again (rotate()), with the same projection and the same art. Each
-side has a character set of its own (up to 256: the four together would be
-too many), which the program unpacks when it turns.
+character set; the town is a character map of them, from the south, every
+house roofed. Then each building is drawn open (its roof off, its walls cut
+down to a level, the rest as it was), and the rectangle of characters that
+changed is that building's patch, which the program lays over the map when
+the hero steps in (town.c's way: only the roof of where you are comes off).
+--side draws the town from another side (rotate()), as pictures only.
 
 How it is drawn: the painter's way, the far rows of the map first (north),
 and in a row west to east, each square's column -- ground, top, front, side
@@ -32,8 +32,8 @@ nearer the viewer covers there (mask_of()): a mask of 16 rows of 8. The
 program draws the sprite in front of the town with those pixels cleared,
 so the town's own pixels show through them: a head over a hedge, a body
 through the gaps in a tree, a shoulder coming out from behind a wall. The
-masks are a property of the square, and of roofed or open; the distinct
-ones are a table, and each square has its mask's number. Where a mask
+masks are a property of the square, roofed or with its building open; the
+distinct ones are a table, and each square has its mask's number. Where a mask
 leaves too little of the hero (HIDDEN), the square says so, and the
 program shows a marker over him instead.
 
@@ -236,8 +236,10 @@ def buildings(grid, W, H, start):
     """town.c's flood: region 1 from the start through anything but walls
     and doors; every other region is a building's inside. Returns the set
     of squares under a roof (insides and the walls and doors round them)
-    and of squares that are inside (where the roofs come off), and each roofed
-square's building, as its rectangle (x0, x1, y0, y1), walls and all."""
+    and of squares that are inside (where the roofs come off), each roofed
+    square's building, as its rectangle (x0, x1, y0, y1), walls and all, and
+    each inside square's own building (home: a door's, the one it opens
+    into), as its rectangle too."""
     region = [[0] * W for _ in range(H)]
 
     def fill(x0, y0, r):
@@ -256,7 +258,7 @@ square's building, as its rectangle (x0, x1, y0, y1), walls and all."""
             if not region[y][x] and grid[y][x] not in SOLID:
                 fill(x, y, nxt)
                 nxt += 1
-    roofed, inside, box = set(), set(), {}
+    roofed, inside, box, home = set(), set(), {}, {}
     for y in range(H):
         for x in range(W):
             r = region[y][x]
@@ -265,6 +267,7 @@ square's building, as its rectangle (x0, x1, y0, y1), walls and all."""
                 box[r] = (min(x0, x), max(x1, x), min(y0, y), max(y1, y))
                 roofed.add((x, y))
                 inside.add((x, y))
+                home[(x, y)] = r
                 for dy in (-1, 0, 1):
                     for dx in (-1, 0, 1):
                         xx, yy = x + dx, y + dy
@@ -272,12 +275,16 @@ square's building, as its rectangle (x0, x1, y0, y1), walls and all."""
                             roofed.add((xx, yy))
                             if grid[yy][xx] == "+":
                                 inside.add((xx, yy))
+                                home.setdefault((xx, yy), r)
     rect = {}
     for x0, x1, y0, y1 in box.values():
         for y in range(y0 - 1, y1 + 2):
             for x in range(x0 - 1, x1 + 2):
                 rect[(x, y)] = (x0 - 1, x1 + 1, y0 - 1, y1 + 1)
-    return roofed, inside, rect
+    for sq, r in home.items():
+        x0, x1, y0, y1 = box[r]
+        home[sq] = (x0 - 1, x1 + 1, y0 - 1, y1 + 1)
+    return roofed, inside, rect, home
 
 
 def column_of(grid, x, y, roofs, roofed):
@@ -375,7 +382,7 @@ def roof_top(columns, grid, start):
     """How high the highest roof is, in levels, for the picture's room
     above the back row."""
     H, W = len(grid), len(grid[0])
-    _, _, rect = buildings(grid, W, H, start)
+    _, _, rect, _ = buildings(grid, W, H, start)
     top = 0
     for x0, x1, y0, y1 in set(rect.values()):
         _, r = roof_rise(x1 - x0 + 1, y1 - y0 + 1)
@@ -455,11 +462,12 @@ def roof(pic, x, y, H, rect, surfaces, y0, S):
 
 
 def draw(grid, W, H, columns, surfaces, roofs, roofed, rect, hmax, S,
-         cap=None):
+         cap=None, capped=None):
     """The whole town at scale S: square (x, y) is depth d = H-1-y rows
     from the front; its ground is S character rows, the lowest Y0-S*d, and
     its lowest row starts at column S*(2x+d). Each row up is a column
-    further right, and a height is S rows."""
+    further right, and a height is S rows. With cap, columns are cut down
+    to that height: all of them, or those of the squares in capped."""
     cols = S * (2 * (W - 1) + (H - 1) + 3)
     rows = S * (H + hmax)
     y0 = rows - 1
@@ -489,7 +497,9 @@ def draw(grid, W, H, columns, surfaces, roofs, roofed, rect, hmax, S,
             g = column_of(grid, x, y, roofs, roofed)
             col = columns[g]
             c0, ry = S * (2 * x + d), y0 - S * d
-            h = col["h"] if cap is None else min(col["h"], cap)
+            h = col["h"]
+            if cap is not None and (capped is None or (x, y) in capped):
+                h = min(h, cap)
             if not h:
                 continue
             near = d
@@ -711,70 +721,72 @@ def rotate(grid, people, start):
             (H - 1 - start[1], start[0]))
 
 
-def emit(path, args, palette, sides, colours, sprites, masks):
+def emit(path, args, palette, town, colours, sprites, masks):
     o = []
     w = o.append
     n = len(colours)
+    patches = town["patches"]
     w("; Generated by tools/mkiso.py from assets/iso.txt and the town")
     w("; %s of assets/towns.txt: do not edit." % args.town)
     w("")
-    w("        .export _iso_chars, _iso_ccols, _iso_pal")
-    w("        .export _iso_roofed, _iso_open, _iso_sq, _iso_spr")
-    w("        .export _iso_mr, _iso_mo, _iso_masks")
+    w("        .export _iso_chars, _iso_ccols, _iso_pal, _iso_spr, _iso_masks")
+    w("        .export _iso_map, _iso_sq, _iso_mr, _iso_mo")
     w("        .export _iso_mapw, _iso_maph, _iso_w, _iso_h, _iso_y0")
     w("        .export _iso_npc_n, _iso_npc_x, _iso_npc_y, _iso_npc_col")
     w("        .export _iso_start_x, _iso_start_y")
+    w("        .export _iso_pc, _iso_pr, _iso_pw, _iso_ph, _iso_patch")
     w("")
     w('        .segment "RODATA"')
     w("_iso_pal: .byte %d, %d, %d" % tuple(palette))
-    w("_iso_start_x: .byte %d" % sides[0]["start"][0])
-    w("_iso_start_y: .byte %d" % sides[0]["start"][1])
-    w("; Each side's sizes: its character map, its squares, and the")
-    w("; character row of its front row's ground")
+    w("_iso_start_x: .byte %d" % town["start"][0])
+    w("_iso_start_y: .byte %d" % town["start"][1])
+    w("; The character map's size, the squares', and the character row of")
+    w("; the front row's ground")
     for name in ("mapw", "maph", "w", "h", "y0"):
-        w("_iso_%s: .byte %s" % (name, ", ".join(
-            str(sd[name]) for sd in sides)))
+        w("_iso_%s: .byte %d" % (name, town[name]))
     w("_iso_npc_n: .byte %d" % n)
     w("_iso_npc_col: .byte %s" % (", ".join(str(c) for c in colours) or "0"))
-    w("; The people's squares, side by side")
     for name, k in (("x", 0), ("y", 1)):
-        w("_iso_npc_%s:" % name)
-        for sd in sides:
-            w("        .byte %s" % (", ".join(
-                str(p[k]) for p in sd["people"]) or "0"))
-    w("; Each side's maps and squares, packed (lz_pack())")
-    for name in ("roofed", "open", "sq", "mr", "mo", "chars", "ccols"):
-        w("_iso_%s: .addr %s" % (name, ", ".join(
-            "%s%d" % (name, k) for k in range(len(sides)))))
+        w("_iso_npc_%s: .byte %s" % (name, ", ".join(
+            str(p[k]) for p in town["people"]) or "0"))
+    w("; Each building's patch: where it goes on the map (column, row) and")
+    w("; how big it is, columns and rows; building n is entry n-1")
+    for name, k in (("pc", 0), ("pr", 1), ("pw", 2), ("ph", 3)):
+        w("_iso_%s: .byte %s" % (name, ", ".join(str(p[k]) for p in patches)
+                                 or "0"))
+    w("_iso_patch: .addr %s" % (", ".join(
+        "patch%d" % (i + 1) for i in range(len(patches))) or "0"))
     packed = 0
-    for k, sd in enumerate(sides):
-        sq = [f for row in sd["flags"] for f in row]
-        for name, data, what in (
-                ("roofed", sd["roofed"], "%d rows of %d" % (sd["maph"],
-                                                            sd["mapw"])),
-                ("open", sd["open"], "%d rows of %d" % (sd["maph"],
-                                                        sd["mapw"])),
-                ("sq", sq, "1 walkable, 2 inside a building, 4 the hero "
-                 "is hidden there roofed, 8 open"),
-                ("mr", [v for row in sd["mask"]["roofed"] for v in row],
-                 "each square's mask, roofed"),
-                ("mo", [v for row in sd["mask"]["open"] for v in row],
-                 "and open"),
-                ("chars", [b for bits, _ in sd["charset"] for b in bits]
-                 + [0] * (8 * (256 - len(sd["charset"]))),
-                 "its character set, %d characters (and blanks to 256)"
-                 % len(sd["charset"])),
-                ("ccols", [(c & 7) | 8 for _, c in sd["charset"]]
-                 + [8] * (256 - len(sd["charset"])),
-                 "each character's own colour, multicolour on")):
-            p = lz_pack(data)
-            packed += len(p)
-            w("; Side %d, %s: %s; %d bytes packed in %d"
-              % (k, name, what, len(data), len(p)))
-            w("%s%d:" % (name, k))
-            for i in range(0, len(p), 24):
-                w("        .byte " + ", ".join("$%02X" % b
-                                               for b in p[i:i + 24]))
+    charset = town["charset"]
+    blobs = [
+        ("map", town["map"], "the town roofed, %d rows of %d"
+         % (town["maph"], town["mapw"])),
+        ("sq", [f for row in town["flags"] for f in row],
+         "each square: 1 walkable, 2 inside a building, 4 the hero is hidden "
+         "there roofed, 8 with its building open, and its building's number "
+         "in the top four bits"),
+        ("mr", [v for row in town["mr"] for v in row],
+         "each square's mask, roofed"),
+        ("mo", [v for row in town["mo"] for v in row],
+         "and with its building open"),
+        ("chars", [b for bits, _ in charset for b in bits]
+         + [0] * (8 * (256 - len(charset))),
+         "the character set, %d characters (and blanks to 256)"
+         % len(charset)),
+        ("ccols", [(c & 7) | 8 for _, c in charset]
+         + [8] * (256 - len(charset)),
+         "each character's own colour, multicolour on")]
+    for i, p in enumerate(patches):
+        blobs.append(("patch%d" % (i + 1), p[4],
+                      "building %d open, %d rows of %d" % (i + 1, p[3], p[2])))
+    for name, data, what in blobs:
+        p = lz_pack(data)
+        packed += len(p)
+        w("; %s; %d bytes packed in %d" % (what[0].upper() + what[1:],
+                                         len(data), len(p)))
+        w("%s%s:" % ("_iso_" if not name.startswith("patch") else "", name))
+        for i in range(0, len(p), 24):
+            w("        .byte " + ", ".join("$%02X" % b for b in p[i:i + 24]))
     w("; The masks (mask_of()), 16 bytes each, the first none")
     w("_iso_masks:")
     for m in masks:
@@ -786,13 +798,10 @@ def emit(path, args, palette, sides, colours, sprites, masks):
         for i in range(0, 64, 16):
             w("        .byte " + ", ".join("$%02X" % b for b in s[i:i + 16]))
     open(path, "w").write("\n".join(o) + "\n")
-    mapbuf = max(sd["mapw"] * sd["maph"] for sd in sides)
-    sqbuf = max(sd["w"] * sd["h"] for sd in sides)
     h = os.path.splitext(path)[0] + ".h"
     open(h, "w").write("""/* Generated by tools/mkiso.py: do not edit. The town (%s) in the
-   oblique view at scale %d, from each of its four sides: %s.
-   Side k is the map turned k quarters clockwise; each array of four is
-   indexed by side. The maps and the squares are packed (isodraw.s's
+   oblique view at scale %d, from the south: %s. The map, the
+   squares, the character set and the patches are packed (isodraw.s's
    iso_unpack()), to be unpacked into buffers this big. */
 
 #ifndef ISO_DATA_H
@@ -800,37 +809,40 @@ def emit(path, args, palette, sides, colours, sprites, masks):
 
 #define ISO_S      %d   /* the scale: a square 2S characters wide, S deep,
                            a height S rows */
-#define ISO_MAPBUF %d   /* the largest side's map */
-#define ISO_SQBUF  %d   /* and its squares */
-#define ISO_SIDES  4
-#define ISO_WALK   1    /* iso_sq[side]'s bits */
+#define ISO_MAPBUF %d   /* the map */
+#define ISO_SQBUF  %d   /* the squares */
+#define ISO_PATCHBUF %d /* the largest patch */
+#define ISO_WALK   1    /* iso_sq[]'s bits */
 #define ISO_INSIDE 2
 #define ISO_HID_ROOFED 4  /* too little of the hero would show */
 #define ISO_HID_OPEN   8
+#define ISO_BLD(f) ((f) >> 4)   /* the square's building, 0 none */
 
 extern const unsigned char iso_pal[3], iso_spr[];
-/* each side's character set, 8 bytes a character, and their own colours,
-   256 of them (packed) */
-extern const unsigned char *const iso_chars[4], *const iso_ccols[4];
+/* the character set, 8 bytes a character, and their own colours, 256 of
+   them (packed) */
+extern const unsigned char iso_chars[], iso_ccols[];
 /* the character map, columns and rows; the squares, padded with the wood;
    the character row of the front row's ground */
-extern const unsigned char iso_mapw[4], iso_maph[4], iso_w[4], iso_h[4];
-extern const unsigned char iso_y0[4];
-extern const unsigned char *const iso_roofed[4], *const iso_open[4];
-extern const unsigned char *const iso_sq[4];        /* (packed) */
-/* each square's mask, roofed and open: which of a sprite's pixels what is
-   nearer hides there, iso_masks[16 * n], a row a byte, its left pixel the
-   top bit */
-extern const unsigned char *const iso_mr[4], *const iso_mo[4];  /* (packed) */
+extern const unsigned char iso_mapw, iso_maph, iso_w, iso_h, iso_y0;
+extern const unsigned char iso_map[], iso_sq[];         /* (packed) */
+/* each square's mask, roofed and with its building open: which of a
+   sprite's pixels what is nearer hides there, iso_masks[16 * n], a row a
+   byte, its left pixel the top bit */
+extern const unsigned char iso_mr[], iso_mo[];          /* (packed) */
 extern const unsigned char iso_masks[];
-/* the people: their squares side by side (iso_npc_x[side * n + i]) */
+/* building n open: a patch of iso_pw[n-1] by iso_ph[n-1] characters at
+   column iso_pc[n-1], row iso_pr[n-1] of the map (packed) */
+extern const unsigned char iso_pc[], iso_pr[], iso_pw[], iso_ph[];
+extern const unsigned char *const iso_patch[];
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
-extern const unsigned char iso_start_x, iso_start_y;    /* on side 0 */
+extern const unsigned char iso_start_x, iso_start_y;
 
 #endif
-""" % (args.town, SCALE, os.path.relpath(path, ROOT), SCALE, mapbuf, sqbuf))
+""" % (args.town, SCALE, os.path.relpath(path, ROOT), SCALE,
+       town["mapw"] * town["maph"], town["w"] * town["h"],
+       max([p[2] * p[3] for p in patches] or [1])))
     return packed
-
 
 def read_scene(path, want):
     """A scene of assets/iso_scenes.txt: its art file, the glyph under its
@@ -997,89 +1009,107 @@ def main():
             return True
         return tiles.get(g, "block") in ("pass", "enter")
 
-    sides, fights = [], {"roofed": 0, "open": 0}
-    for k in range(4):
-        charset, index = [], {}             # a set a side
-        H, W = len(grid), len(grid[0])
-        roofed, inside, rect = buildings(grid, W, H, start)
-        sd = {"start": start, "people": people, "w": W, "h": H}
-        pics = {}
-        for name, roofs in (("roofed", True), ("open", False)):
-            pic, y0 = draw(grid, W, H, columns, surfaces, roofs, roofed, rect,
-                           hmax,
-                           S)
-            sd[name], f = cut(pic, surfaces["offmap"], charset, index,
-                              palette[0])
-            fights[name] += f
-            pics[name] = pic
-        sd["mapw"], sd["maph"], sd["y0"] = pic.cols, pic.rows, y0
-        if pic.cols > 255:
-            fail("side %d is %d characters wide: isodraw.s takes 255"
-                 % (k, pic.cols))
-        flags = [[0] * W for _ in range(H)]
-        for y in range(H):
-            for x in range(W):
-                f = 0
-                if walkable(grid, people, x, y):
-                    f |= 1
-                if (x, y) in inside:
-                    f |= 2
-                flags[y][x] = f
-        sd["flags"] = flags
-        sd["mask"] = {}
-        for name, bit in (("roofed", 4), ("open", 8)):
-            ix = []
-            for y in range(H):
-                row = []
-                for x in range(W):
-                    m = mask_of(pics[name], x, y, H, y0)
-                    if m not in mindex:
-                        mindex[m] = len(masks)
-                        masks.append(m)
-                    row.append(mindex[m])
-                    if seen(hero_rows, m) < HIDDEN:
-                        flags[y][x] |= bit
-                ix.append(row)
-            sd["mask"][name] = ix
-        sd["charset"] = charset
-        sides.append(sd)
-        if k == args.side:
-            for name, path in (("roofed", args.png), ("open", args.png_open)):
-                if path:
-                    v = sd["mask"][name]
-                    bit = 4 if name == "roofed" else 8
-                    hid = flags[start[1]][start[0]] & bit
-                    hero = (start[0], start[1],
-                            (0,) * 16 if hid
-                            else masks[v[start[1]][start[0]]],
-                            MARKER if hid else hero_rows)
-                    ppl = [(x, y, c, masks[v[y][x]])
-                           for (x, y, _), c in zip(people, colours)]
-                    render(path, pics[name], ppl, hero, palette,
-                           [hero_rows, villager_rows], H, y0, None)
+    for _ in range(args.side % 4):      # (pictures only from another side)
         grid, people, start = rotate(grid, people, start)
-    most = max(len(sd["charset"]) for sd in sides)
-    if most > 256:
-        if args.png or args.png_open:
-            print("mkiso: %d characters on a side, too many: pictures only"
-                  % most)
-            return
-        fail("%d characters on a side: a character set has 256" % most)
+    H, W = len(grid), len(grid[0])
+    roofed, inside, rect, home = buildings(grid, W, H, start)
+    charset, index = [], {}
 
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    def mask(pic, x, y):
+        m = mask_of(pic, x, y, H, y0)
+        if m not in mindex:
+            mindex[m] = len(masks)
+            masks.append(m)
+        return mindex[m], seen(hero_rows, m) < HIDDEN
+
+    pic, y0 = draw(grid, W, H, columns, surfaces, True, roofed, rect, hmax, S)
+    tmap, fights = cut(pic, surfaces["offmap"], charset, index, palette[0])
+    mapw, maph = pic.cols, pic.rows
+    if mapw > 255:
+        fail("the map is %d characters wide: isodraw.s takes 255" % mapw)
+    flags = [[0] * W for _ in range(H)]
+    mr = [[0] * W for _ in range(H)]
+    for y in range(H):
+        for x in range(W):
+            f = 0
+            if walkable(grid, people, x, y):
+                f |= 1
+            if (x, y) in inside:
+                f |= 2
+            mr[y][x], hid = mask(pic, x, y)
+            if hid:
+                f |= 4
+            flags[y][x] = f
+    mo = [row[:] for row in mr]
+
+    # Each building open, the rest roofed: its roof off and its walls cut
+    # down, and what that changes on the map as a patch, the rectangle of
+    # characters that differ.
+    blds = sorted(set(home.values()), key=lambda b: (b[2], b[0]))
+    if len(blds) > 15:
+        fail("%d buildings: a square has four bits for its own" % len(blds))
+    patches, ofights = [], 0
+    for n, b in enumerate(blds, 1):
+        bset = {(x, y) for x in range(b[0], b[1] + 1)
+                for y in range(b[2], b[3] + 1)}
+        pb, _ = draw(grid, W, H, columns, surfaces, True, roofed - bset, rect,
+                     hmax, S, cap=1, capped=bset)
+        bmap, f = cut(pb, surfaces["offmap"], charset, index, palette[0])
+        ofights += f
+        diff = [i for i in range(len(tmap)) if bmap[i] != tmap[i]]
+        r0, r1 = min(i // mapw for i in diff), max(i // mapw for i in diff)
+        c0, c1 = min(i % mapw for i in diff), max(i % mapw for i in diff)
+        patches.append((c0, r0, c1 - c0 + 1, r1 - r0 + 1,
+                        [bmap[r * mapw + c] for r in range(r0, r1 + 1)
+                         for c in range(c0, c1 + 1)]))
+        for (x, y), hb in home.items():
+            if hb == b:
+                flags[y][x] |= n << 4
+                mo[y][x], hid = mask(pb, x, y)
+                if hid:
+                    flags[y][x] |= 8
+
+    for name, path in (("roofed", args.png), ("open", args.png_open)):
+        if not path:
+            continue
+        if name == "open":              # every building open at once
+            pic, _ = draw(grid, W, H, columns, surfaces, False, roofed, rect,
+                          hmax, S, cap=1)
+            cut(pic, surfaces["offmap"], [], {}, palette[0])
+            v, bit = [[mask(pic, x, y)[0] for x in range(W)]
+                      for y in range(H)], 8
+        else:
+            v, bit = mr, 4
+        hid = flags[start[1]][start[0]] & bit
+        hero = (start[0], start[1],
+                (0,) * 16 if hid else masks[v[start[1]][start[0]]],
+                MARKER if hid else hero_rows)
+        ppl = [(x, y, c, masks[v[y][x]])
+               for (x, y, _), c in zip(people, colours)]
+        render(path, pic, ppl, hero, palette, [hero_rows, villager_rows], H,
+               y0, None)
+    if len(charset) > 256:
+        if args.png or args.png_open:
+            print("mkiso: %d characters, too many: pictures only"
+                  % len(charset))
+            return
+        fail("%d characters: a character set has 256" % len(charset))
     if len(masks) > 256:
         fail("%d masks: a square has a byte for its mask" % len(masks))
-    packed = emit(args.out, args, palette, sides, colours, sprites, masks)
-    print("mkiso: %s at scale %d, from four sides: maps of %s characters "
-          "(%d bytes, roofed and open, the squares and the character sets: %d "
-          "packed), %s characters a side, own colours fought in %d (roofed) and %d (open)"
-          % (args.town, S, ", ".join("%dx%d" % (sd["mapw"], sd["maph"])
-                                     for sd in sides),
-             sum(2 * sd["mapw"] * sd["maph"] for sd in sides), packed,
-             "/".join(str(len(sd["charset"])) for sd in sides),
-             fights["roofed"], fights["open"]))
-    print("mkiso: %d masks (%d bytes)" % (len(masks), 16 * len(masks)))
 
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    town = {"start": start, "people": people, "w": W, "h": H, "y0": y0,
+            "mapw": mapw, "maph": maph, "map": tmap, "flags": flags,
+            "mr": mr, "mo": mo, "charset": charset, "patches": patches}
+    packed = emit(args.out, args, palette, town, colours, sprites, masks)
+    print("mkiso: %s at scale %d: a map of %dx%d characters, %d buildings' "
+          "patches of %d characters (all packed with the squares and the "
+          "character set: %d bytes), %d characters, own colours fought in %d "
+          "(roofed) and %d (the patches)"
+          % (args.town, S, mapw, maph, len(patches),
+             sum(p[2] * p[3] for p in patches), packed, len(charset), fights,
+             ofights))
+    print("mkiso: %d masks (%d bytes)" % (len(masks), 16 * len(masks)))
 
 if __name__ == "__main__":
     main()

@@ -59,7 +59,7 @@ in that tag's history.
 | RAM under the ROMs (the vault) | `src/lib/vault.s`, `vault_bank.s` |
 | Memory map, every program | `docs/memmap.html` (drawn by `tools/mkmemmap.py`; `blocks()` there names each block), `cfg/*.cfg`, `build/*.map` |
 | Test harness | `tools/screendump.py`, `tools/test.sh`, `tests/golden/` |
-| The oblique (2.5D) town experiment, two programs apart from the game | `docs/isotown.md`, `src/iso/isotown.inc`, `tools/mkiso.py`, `assets/iso.txt` |
+| The oblique (2.5D) town experiment, a program apart from the game | `docs/isotown.md`, `src/iso/isotown.inc`, `tools/mkiso.py`, `assets/iso.txt` |
 
 ## Conventions
 
