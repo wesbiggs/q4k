@@ -235,8 +235,11 @@ classic game's.
   by pixel (a head over a hedge, a body through a tree); where the hero
   would be all but hidden, a blinking white arrow points down at him. Its
   people talk, and its shop and inn trade, as before, and Garrett still
-  keeps an unarmed party in; for now `L`, `I`, `?` and saving do nothing
-  there, and the other towns are drawn as before. `tools/mkiso.py` draws it from
+  keeps an unarmed party in. The party screen, help, a draught, the music
+  and saving and loading work there as anywhere, and the party steps on
+  the diagonals too; for now its people stand still and `L` does nothing
+  there, and the other
+  towns are drawn as before. `tools/mkiso.py` draws it from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
 

@@ -93,7 +93,7 @@ YMAX      = SPLITLINE - 15      ; the lowest sprite (16 lines of picture)
 TEXTCH    = $02                 ; $D018's character set bits for $4800
 NFRAMES   = 9                   ; the script's frames, 0-8
 PARTY     = 4                   ; the party: people 0-3 (owiso.c's ISO_PARTY)
-SPRBLOCK  = 128                 ; sprite block 0, $6000
+SPRBLOCK  = 176                 ; sprite block 0, $6C00
 CAM_X     = 149                 ; owiso.c's: the hero's place in the
 CAM_Y     = 92                  ; window, less the camera's fine scroll
 

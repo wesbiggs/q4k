@@ -25,7 +25,8 @@
         .assert __ONCE_RUN__ + __ONCE_SIZE__ <= $4000 - __STACKSIZE__, lderror, "owiso: MAIN runs into the C stack"
 
         .segment "HIADDR"       ; owiso.hi's load address
-        .addr $5000
+        .import __HIGH_START__
+        .addr   __HIGH_START__
 
         .segment "BSS"
 _bl_src: .res 2                 ; the map's character at the window's top left

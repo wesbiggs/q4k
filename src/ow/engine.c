@@ -499,12 +499,12 @@ void play_for(unsigned char s)
 }
 
 /* F1: the game block (owgame.h) into OW-SAVE, and after it what the party
-   has seen of the land (OWG_WFOG: src/ow/wfog.s's wf_save(), since KERNAL
+   has seen of the land (OWG_WFOG: src/lib/wf_save.s's wf_save(), since KERNAL
    SAVE reads the ROM over it): into OW-TEMP first, which takes OW-SAVE's
    place only once it is written (src/lib/ow_save.s), so that a save that
    fails leaves the last one. The border is light blue while the drive
    works, and red for a second if it would not. */
-unsigned char __fastcall__ wf_save(unsigned char lfn);  /* (wfog.s) */
+unsigned char __fastcall__ wf_save(unsigned char lfn);  /* (src/lib/wf_save.s) */
 
 void save_game(void)
 {

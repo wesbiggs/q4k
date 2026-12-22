@@ -450,12 +450,11 @@ def blocks():
               "Screens A and B, flipped a step's frames"],
              [0x4800, 0x4D3F, "isotext", "video",
               "The text window's letters and the party's names"],
-             B(span(iso, 0x5000, 0x5FFF), "isohigh", "town",
+             B(span(iso, 0x4D40, 0x6BFF), "isohigh", "town",
                "owiso.hi: read-only data, the people's sprites packed, "
-               "the names' drawing (stname.s, run once)"),
-             [0x6000, 0x63FF, "isospr", "video", "Sprite blocks"],
-             B(span(iso, 0x6400, 0x6FFF), "isobss2", "tbss",
-               "BSS2: the names' buffer, the squares' scratch"),
+               "the code nothing times (the keys, talk, saving), the "
+               "names' drawing (stname.s, run once)"),
+             [0x6C00, 0x6FFF, "isospr", "video", "Sprite blocks"],
              [0x7000, 0x77FF, "isochars", "video",
               "The town's character set"],
              [0x8000, 0x9FFF, "isotown", "town",

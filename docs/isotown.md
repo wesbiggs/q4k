@@ -31,10 +31,12 @@ when you step into it, and goes back on when you step out, as in the
 game's towns. Under the map are the party's lines, as the engine's.
 
 Where it stands (the steps are in "Making it the game's", below): the
-other towns are still the engine's town overlay (`src/ow/town.c`), and
-in Millford `L`, `I`, `?` and saving do nothing yet. Bumping into
-someone talks, shops or rests at the inn (owtalk, owtown), and Garrett's
-gate is shut to an unarmed party, as in the engine.
+other towns are still the engine's town overlay (`src/ow/town.c`).
+Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
+Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
+`+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
+engine, and `Q`, `E`, `Z` and `X` step diagonally. Not yet: people
+walking, `L` and `1`/`2`.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -445,10 +447,11 @@ work that way everywhere:
    none, so going in loads the overlay first; coming back from another
    program in Millford goes the same way, to the engine, to the overlay,
    to `owiso` where the party stood.
-2. Talk, shops and inns, and Garrett's gate (**done**: `talk_to()`,
-   `gate_shut()` in `owiso.c`); the town's loot under `L`, the castle's
-   stair, people walking, `I`, `?` and saving: through owtalk, owtown and
-   owparty as the engine does, which come back to `owiso`.
+2. Talk, shops and inns, Garrett's gate, the engine's other keys
+   (**done**: `talk_to()`, `gate_shut()`, `command()` in `owiso.c`; the
+   town's loot is `+`, as in the engine, and `N` and `F3` load OW-DATA
+   back first, which the bootstrap expects to find; the diagonals);
+   people walking, `L` and the castle's stair still to do.
 3. The castle, Wardlow and Ashcombe drawn (an art pass in
    `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
    and throne room).

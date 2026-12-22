@@ -224,7 +224,8 @@ writes nothing and LOAD walks into the weeds, silently.
 
 **`cbm_save`'s last argument is a byte count**, not an end address (an end
 address saves a two-byte file and returns success). KERNAL SAVE reads the
-ROM over the vault; `wfog.s`'s `wf_save()` sends those bytes itself.
+ROM over the vault; `src/lib/wf_save.s`'s `wf_save()` sends those bytes
+itself.
 
 **RUN/STOP and loads.** `$7F` in `$91` means STOP is held; `$FF` is
 released. Every program `ow_run()` loads has the STOP vector pointed at

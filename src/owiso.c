@@ -74,29 +74,40 @@
  *
  * Memory (cfg/c64-owiso.cfg): the VIC in bank 1, as the engines'; two
  * screens at $4000 and $4400 (drawn into the hidden one, then flipped),
- * the text window's letters at $4800, the sprites' blocks at $6000, the
+ * the text window's letters at $4800, the sprites' blocks at $6C00, the
  * map's character set at $7000; the town's file at $8000; and nothing of
  * what the open world's programs keep (the game block, the RAM under the
  * ROMs). The town's tune plays on from the engine (src/lib/ow_play.s), a
  * frame at a time from isomux.s's interrupt.
  *
+ * The engine's other keys do what they do there (command(): I, ?, P, M,
+ * SHIFT+M, +, SPACE, F1, F3, N, RUN/STOP), in its words; I, ? and a talk
+ * go to their programs and come back here (OWB_BACK), N and F3 through
+ * the bootstrap, which finds OW-DATA where the engine would have left it.
+ * What nothing times is in owiso.hi (ISOHI, from go() to main()).
+ *
  * For tests (tools/screendump.py), as the engine: steps can be typed, and
  * stage 2 is published whenever the hero stands still with nothing typed
- * left (1 while a step is under way).
+ * left (1 while a step is under way), with his square, on the game's map,
+ * in scratch bytes 6 and 7.
  */
 
 #include <c64.h>
 #include <cbm.h>
+#include <stdlib.h>
 #include <string.h>
 #include <peekpoke.h>
 
 #include <q4k/actor.h>
 #include <q4k/game.h>
 #include <q4k/ow.h>
+#include <q4k/battle.h>
 #include <q4k/owgame.h>
+#include <q4k/owsave.h>
 #include <q4k/rle.h>
 #include <q4k/tiles.h>
 #include <q4k/town_data.h>
+#include <q4k/loot_data.h>
 #include "iso/iso_data.h"
 
 #if ISO_S != 1
@@ -106,7 +117,7 @@
 #define SCR_A    ((unsigned char *)0x4000)
 #define SCR_B    ((unsigned char *)0x4400)
 #define CHARS    ((unsigned char *)0x7000)
-#define SPRITES  ((unsigned char *)0x6000)  /* sixteen blocks */
+#define SPRITES  ((unsigned char *)0x6C00)  /* sixteen blocks */
 #define NV       16                     /* people: sprites, multiplexed */
 #define ISO_PARTY 4                     /* the party's: people 0-3 (isomux.s's
                                            PARTY), whoever of them there is */
@@ -140,6 +151,8 @@ void iso_unpack(void);
 void mx_start(void);
 void owt_music_on(void);                /* (src/lib/ow_play.s) */
 void owt_music_off(void);
+void owt_music_pause(void);
+void owt_music_resume(void);
 extern unsigned char owt_nowait;
 void st_names_init(void);               /* (src/ow/stname.s) */
 extern unsigned char st_namebuf[];   /* its columns, twelve lines each */
@@ -719,6 +732,18 @@ static void party_lines(void)
     msg_up = 0;
 }
 
+/* The party's lines, or nothing while SPACE has hidden them (OWG_HIDE, as
+   the engine has it). */
+static void status(void)
+{
+    if (G->quiet & OWG_HIDE) {
+        text_clear();
+        msg_up = 0;
+        return;
+    }
+    party_lines();
+}
+
 /* The hero steps from his square to (x, y), and the party follows: onto
    one of theirs, that one takes his place and is the nearest now, the
    others staying where they are; otherwise each takes the square of the
@@ -761,6 +786,10 @@ static unsigned char held(void)
     unsigned char k = PEEK(0xCB), shift = PEEK(0x28D) & 1;
     unsigned char j = ~PEEK(0xDC00) & 0x0F;
 
+    if (j == 5  || k == 62) return 'q';     /* the diagonals, as the */
+    if (j == 9  || k == 14) return 'e';     /* engine's: Q E Z X */
+    if (j == 6  || k == 12) return 'z';
+    if (j == 10 || k == 23) return 'x';
     if ((j & 1) || k == 9) return 'w';
     if ((j & 2) || k == 13) return 's';
     if ((j & 4) || k == 10) return 'a';
@@ -782,6 +811,10 @@ static const unsigned char robes[7] = {
    loaded back. */
 static unsigned int steps;
 
+/* From here to main(), the code nothing times: in owiso.hi (HIGH), as
+   MAIN has no room. */
+#pragma code-name (push, "ISOHI")
+
 /* To another program of the open world, `next` (0: the engine, through
    OW-DATA), the game block saying where the party is: the steps taken
    counted as turns, the raster's interrupts stopped and the KERNAL's
@@ -790,11 +823,13 @@ static unsigned int steps;
    is, for the next to carry on with (OWB->song is the engine's still).
    Never returns. */
 static const char ow_data[] = "ow-data";
+static const char s_boot[] = "openworld";
 
 static void go(const char *next)
 {
     finish();
     G->game_turn += steps;
+    steps = 0;
     owt_nowait = ow_cached(next ? next : ow_data);  /* (no drive: no wait) */
     asm("sei");
     VIC.imr = 0;
@@ -805,6 +840,10 @@ static void go(const char *next)
     VIC.spr_ena = 0;
     VIC.ctrl1 &= 0x6F;
     owt_music_off();
+    if (next == s_boot) {       /* N and F3: the bootstrap finds OW-DATA */
+        while (!ow_cload(ow_data, 0)) {     /* where the engine left it */
+        }                                   /* (src/openworld.c's again) */
+    }
     ow_back(next);
 }
 
@@ -814,6 +853,14 @@ static void leave(void)
     G->area = AREA_HOME;
     G->x = OWG_GATE;
     go(0);
+}
+
+/* Where the party stands, into the game block, for whatever comes next
+   (and comes back here: OWB_BACK). */
+static void where(void)
+{
+    G->x = wx[0] - ISO_PAD;
+    G->y = wy[0] - ISO_PAD;
 }
 
 /* A step into person n (of the town's: ISO_PARTY on): a conversation
@@ -840,8 +887,7 @@ static void talk_to(unsigned char n)
     OW_ICON_SRC = (unsigned int)(iso_spr + 64 * shape[n]);
     OW_ICON_COL = wcol[n];
     OW_ICON_MODE = OW_ICON_FLASH;
-    G->x = wx[0] - ISO_PAD;
-    G->y = wy[0] - ISO_PAD;
+    where();
     go(next);
 }
 
@@ -861,6 +907,262 @@ static unsigned char gate_shut(unsigned char x, unsigned char y)
     return tile_at(x, y) == T_EXIT;
 }
 
+/* The engine's other keys, as it has them (src/ow/engine.c's typed()):
+   I the party's screen (owparty), ? the keys (owtown), P a draught, M and
+   SHIFT+M the music and the effects, SPACE the party's lines hidden or
+   shown, F1 save, F3 the saved game and N the next world (through the
+   bootstrap), RUN/STOP quit to the title. Its words are the engine's. */
+static const char s_quit[] = "Quit to the title? Y or N";
+static const char s_onwith[] = "On with the quest, then.";
+static const char s_mon[] = "Music on.";
+static const char s_moff[] = "Music off.";
+static const char s_xon[] = "Sound effects on.";
+static const char s_xoff[] = "Sound effects off.";
+static const char s_save_q[] = "Overwrite save? (Y/N)";
+static const char s_load_q[] = "Load game? (Y/N)";
+static const char s_saved[] = "The game is saved.";
+static const char s_unsaved[] = "The save failed.";
+static const char s_nobody[] = "Nobody needs a draught.";
+static const char s_nodraughts[] = "No draughts left.";
+static const char s_drinks[] = " drinks a draught.";
+static const char s_nothing[] = "You dig, and find nothing.";
+static const char s_taken[] = "You've already taken everything.";
+static const char s_draught[] = "You find a draught.";
+static const char s_find[] = "You find ";
+static const char s_draughts[] = " draughts.";
+static const char s_gold[] = " gold.";
+static const char owparty[] = "owparty";
+static char said[40];
+
+/* A question, Y or N (RUN/STOP is no). */
+static unsigned char yes(const char *q)
+{
+    unsigned char k;
+
+    say(q, COLOR_YELLOW);
+    for (;;) {
+        k = cbm_k_getin();
+        if (k == 'y') {
+            return 1;
+        }
+        if (k == 'n') {
+            return 0;
+        }
+        if (k == 0x03) {
+            return 0;
+        }
+    }
+}
+
+/* P: a draught for whoever of the party is worst hurt (the engine's
+   quaff()). */
+static void quaff(void)
+{
+    unsigned char i, who = 0xFF, lack = 0, amount;
+    Actor *a;
+
+    for (i = 0; i < np; ++i) {
+        a = &G->party[i];
+        if (a->hp) {
+            if (a->hp_max - a->hp > lack) {
+                lack = a->hp_max - a->hp;
+                who = i;
+            }
+        }
+    }
+    if (who == 0xFF) {
+        say(s_nobody, COLOR_WHITE);
+        return;
+    }
+    if (!G->potions) {
+        say(s_nodraughts, COLOR_WHITE);
+        return;
+    }
+    --G->potions;
+    a = &G->party[who];
+    amount = (unsigned char)(((unsigned int)a->hp_max * POTION_SHARE) / 100);
+    if (amount < POTION_FLOOR) {
+        amount = POTION_FLOOR;
+    }
+    if (amount < lack) {
+        a->hp += amount;
+    } else {
+        a->hp = a->hp_max;
+    }
+    strcpy(said, a->name);
+    strcat(said, s_drinks);
+    say(said, COLOR_WHITE);
+}
+
+/* F1: the game block and the land fog into OW-SAVE, by way of OW-TEMP
+   (the engine's save_game(); src/lib/ow_save.s, wf_save.s): the border
+   light blue while the drive works, red for a second if it would not, the
+   music paused meanwhile. */
+unsigned char __fastcall__ wf_save(unsigned char lfn);
+
+static void save(void)
+{
+    unsigned char ok = 0, t;
+
+    where();
+    G->game_turn += steps;
+    steps = 0;
+    owt_music_pause();
+    VIC.bordercolor = COLOR_LIGHTBLUE;
+    ow_save_begin();
+    if (cbm_open(2, 8, 2, ow_temp_name) == 0) {
+        ok = wf_save(2) == 0;
+    }
+    cbm_close(2);
+    ok = ow_save_end(ok);
+    if (!ok) {
+        VIC.bordercolor = COLOR_RED;
+        t = JIFFY;
+        while ((unsigned char)(JIFFY - t) < 50) {
+        }
+    }
+    VIC.bordercolor = COLOR_BLACK;
+    owt_music_resume();
+    if (ok) {
+        say(s_saved, COLOR_WHITE);
+    } else {
+        say(s_unsaved, COLOR_RED);
+    }
+}
+
+/* Back through the bootstrap (the engine's rebuild()): the saved game's
+   world (OWB_LOAD) or the next seed's (OWB_NONE), the die rolling while it
+   is built, and no tune to carry on. */
+static void rebuild(unsigned char mode)
+{
+    OWB->mode = mode;
+    OWB->song = 0;
+    OW->seed = OW->seed + 1;
+    OW_ICON_MODE = OW_ICON_ROLL;
+    OW_ICON_SRC = OW_ICON_D20;
+    OW_ICON_COL = COLOR_WHITE;
+    where();
+    go(s_boot);
+}
+
+/* +: the town's hidden gold or draughts (assets/loot.txt) on the hero's
+   square, once (the engine's t_look(), src/ow/place.h's loot_found()):
+   otherwise nothing, and no dead rise in a town. */
+static void dig(void)
+{
+    const Loot *l = loot_table;
+    unsigned char i, b, mask, x = wx[0] - ISO_PAD, y = wy[0] - ISO_PAD;
+    unsigned int n;
+
+    for (i = 0; i < NUM_LOOT; ++i, ++l) {
+        if (l->map != town) {
+            continue;
+        }
+        if (l->x != x) {
+            continue;
+        }
+        if (l->y != y) {
+            continue;
+        }
+        b = DUN_LOOT + i;
+        mask = 1 << (b & 7);
+        b >>= 3;
+        if (G->looted[b] & mask) {
+            say(s_taken, COLOR_WHITE);
+            return;
+        }
+        G->looted[b] |= mask;
+        ++G->game_turn;
+        n = l->amount;
+        if (l->kind == LOOT_DRAUGHT) {
+            G->potions += (unsigned char)n;
+            if (G->potions > OWG_POTIONS_MAX) {
+                G->potions = OWG_POTIONS_MAX;
+            }
+            if (n == 1) {
+                say(s_draught, COLOR_WHITE);
+                return;
+            }
+            strcpy(said, s_find);
+            utoa(n, said + 9, 10);
+            strcat(said, s_draughts);
+        } else {
+            OWG_GOLD_ADD(n);
+            strcpy(said, s_find);
+            utoa(n, said + 9, 10);
+            strcat(said, s_gold);
+        }
+        say(said, COLOR_YELLOW);
+        return;
+    }
+    say(s_nothing, COLOR_WHITE);
+}
+
+static void command(unsigned char k)
+{
+    switch (k) {
+    case '+':
+        dig();
+        break;
+    case 'i':
+        OWB->mode = OWB_PARTY;
+        where();
+        go(owparty);
+    case '?':
+        OWB->mode = OWB_HELP;
+        where();
+        go(owtown);
+    case 'p':
+        quaff();
+        break;
+    case 'm':                   /* the music paused, or on again */
+        G->quiet ^= 1;
+        if (G->quiet & 1) {
+            owt_music_pause();
+            say(s_moff, COLOR_WHITE);
+        } else {
+            owt_music_resume();
+            say(s_mon, COLOR_WHITE);
+        }
+        break;
+    case 'M':                   /* the effects (none here: the setting) */
+        G->quiet ^= 2;
+        say(G->quiet & 2 ? s_xoff : s_xon, COLOR_WHITE);
+        break;
+    case ' ':
+        G->quiet ^= OWG_HIDE;
+        status();
+        break;
+    case 0x85:                  /* F1 */
+        if (yes(s_save_q)) {
+            save();
+        } else {
+            status();
+        }
+        break;
+    case 0x86:                  /* F3 */
+        if (yes(s_load_q)) {
+            rebuild(OWB_LOAD);
+        }
+        status();
+        break;
+    case 'n':
+        rebuild(OWB_NONE);
+    case 0x03:
+        if (!yes(s_quit)) {
+            say(s_onwith, COLOR_WHITE);
+            break;
+        }
+        OW->magic = 0;
+        OWB->mode = OWB_NONE;
+        OWB->song = 0;
+        where();
+        go(s_boot);
+    }
+}
+
+#pragma code-name (pop)
+
 /* The program's names on the disk: its read-only data's, which is not in
    that data (RODATA is in owiso.hi, not here until it is loaded). */
 static char hi_file[] = "owiso.hi";
@@ -870,7 +1172,7 @@ int main(void)
     unsigned char k, nx, ny, i, b, redraw, gate;
     const TownEnt *e;
 
-    while (!ow_cload(hi_file, 0)) {     /* RODATA, from $5000 */
+    while (!ow_cload(hi_file, 0)) {     /* RODATA, from $4D40 */
     }
     VIC.spr_ena = 0;
     VIC.ctrl1 &= 0x6F;                  /* the screen off while it is made
@@ -955,7 +1257,7 @@ int main(void)
     if (k) {                            /* (back in a building: open) */
         open_building(k);
     }
-    party_lines();
+    status();
     if (gate) {
         say(town_names[town], COLOR_YELLOW);    /* in at the gate */
     }
@@ -1008,6 +1310,8 @@ int main(void)
             if (!idle()) {
                 continue;
             }
+            PROBE[6] = wx[0] - ISO_PAD; /* (the hero's square, as the */
+            PROBE[7] = wy[0] - ISO_PAD; /* game's map has it) */
             PROBE[2] = 2;               /* (for tests: standing still, */
             if (!marked) {              /* nothing typed left, as the */
                 continue;               /* engine has it) */
@@ -1035,8 +1339,30 @@ int main(void)
             --nx;
         } else if (k == K_RIGHT || k == 'd') {
             ++nx;
+        } else if (k == 'q') {
+            --nx;
+            --ny;
+        } else if (k == 'e') {
+            ++nx;
+            --ny;
+        } else if (k == 'z') {
+            --nx;
+            ++ny;
+        } else if (k == 'x') {
+            ++nx;
+            ++ny;
         } else {
+            command(k);
             continue;
+        }
+        if (nx != wx[0]) {              /* a diagonal: not squeezed */
+            if (ny != wy[0]) {          /* between two corners */
+                if (!(sq[wy[0] * IT->w + nx] & ISO_WALK)) {
+                    if (!(sq[ny * IT->w + wx[0]] & ISO_WALK)) {
+                        continue;
+                    }
+                }
+            }
         }
         if (!(sq[ny * IT->w + nx] & ISO_WALK)) {
             for (i = ISO_PARTY; i < npeople; ++i) {
@@ -1082,7 +1408,7 @@ int main(void)
                 walk(0, 1);
             }
             if (msg_up) {
-                party_lines();
+                status();
             }
             ++PROBE[3];
         }
