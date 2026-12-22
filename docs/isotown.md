@@ -31,8 +31,8 @@ when you step into it, and goes back on when you step out, as in the
 game's towns. Under the map are the party's lines, as the engine's.
 
 Where it stands (the steps are in "Making it the game's", below):
-Millford and every town the game makes are owiso's; the castle, Wardlow
-and Ashcombe are still the engine's town overlay (`src/ow/town.c`).
+every town is owiso's; the engine's town overlay (`src/ow/town.c`) only
+hands over to it.
 Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
@@ -458,9 +458,19 @@ work that way everywhere:
    the slow walk (the step's script is eight frames; a slow one sixteen).
    The engine's townsfolk do not walk about, and `L` does nothing in its
    towns either.
-3. The castle, Wardlow and Ashcombe drawn (an art pass in
-   `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
-   and throne room).
+3. The castle, Wardlow and Ashcombe drawn (**done**): water, carpet,
+   chests, the stair, the throne, the locked door, the drawbridge,
+   shelves, books, the forest and the magic sign in `assets/iso.txt`, and
+   the castle's own slate roofs and two-level stone walls (`@castle`: a
+   surface, column or palette for one town alone). The drawing's pad has
+   two rows of open ground south of every map (`mkiso.py`'s `squares()`),
+   as the pool's own, so a wall on the map's last row shows. owiso opens
+   the castle's chests when stepped on (`arrived()`), says where its
+   stair is, and puts a party come up from below on it (`OWB_ISO` with
+   `arg` 1, from `t_enter()`). From the south, the stair room and the
+   alcoves of the throne room's chests are behind walls: the hero there
+   is the arrow. Still to do: a taken chest drawn open, and a second
+   frame of each figure, so that people shift their feet.
 4. The generated towns (**done**): sixteen layouts generated ahead into
    `assets/towns.txt` (**done**: `town made0` to `made15`, written once by
    `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;

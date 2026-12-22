@@ -11,9 +11,9 @@
                            a height S rows */
 #define ISO_PAD    3   /* squares of wood round a town (towns.txt's square
                            x, y is x + ISO_PAD, y + ISO_PAD) */
-#define ISO_MAPBUF 3500   /* the map */
-#define ISO_SQBUF  1008   /* the squares */
-#define ISO_PATCHBUF 216 /* the largest patch */
+#define ISO_MAPBUF 3589   /* the map */
+#define ISO_SQBUF  1023   /* the squares */
+#define ISO_PATCHBUF 406 /* the largest patch */
 #define ISO_MAXBLD 15   /* buildings a town, at most */
 #define ISO_WALK   1    /* a square's bits */
 #define ISO_INSIDE 2

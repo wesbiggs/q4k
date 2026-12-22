@@ -19,11 +19,15 @@
  *
  * The town is drawn once, offline, from the south, every house roofed,
  * and packed, with its squares (sq[]: walkable, inside, and whose
- * building) and their masks: a file of its own (i.N, N the town's number,
+ * building) and their masks: a file of its own (o.N, N the town's number,
  * TOWN_* in town_data.h), loaded at ISO_AT and unpacked at the start. The
  * file also holds what the game knows of the town (its tiles: the ways
  * out; its people, as town_data.c has them); a square of the game's map
  * is ISO_PAD squares in and down on the drawing's.
+ *
+ * The castle's chests are opened by stepping on them (arrived()), as in
+ * the engine; its stair goes down to the dungeon below (stair()), and a
+ * party come up it is put on it (OWB_ISO with arg 1).
  *
  * Every town the game makes (TOWN_PROC on: one to a land, the islands',
  * home's ports) is one of a pool of layouts, assets/towns.txt's madeN,
@@ -209,12 +213,12 @@ static void unpack(const unsigned char *src, unsigned char *dst,
     iso_unpack();
 }
 
-/* The town's file (at ISO_AT): a drawn town's i.N (TOWN_*), a made
+/* The town's file (at ISO_AT): a drawn town's o.N (TOWN_*), a made
    town's w.N, the layout of the pool (assets/towns.txt's madeN) it is
    dealt; and from it its character set and their colours, its map, its
    squares and their masks, the game's own map of it, for its tiles, and
    its people. */
-static char town_file[] = "i.00";
+static char town_file[] = "o.00";
 static unsigned char tiles[TOWN_MAX_W * TOWN_MAX_H];
 static unsigned char town, tw, th;      /* TOWN_*, and the game's map's size */
 static unsigned char made;              /* 1 + the layout, or 0: drawn */
@@ -1010,6 +1014,7 @@ static const char s_find[] = "You find ";
 static const char s_draughts[] = " draughts.";
 static const char s_gold[] = " gold.";
 static const char s_barred[] = "The king's guards bar the stair.";
+static const char s_stair[] = "Stairs down (+ to descend)";
 static const char owparty[] = "owparty";
 static char said[40];
 
@@ -1127,7 +1132,7 @@ static void rebuild(unsigned char mode)
 /* +: the town's hidden gold or draughts (assets/loot.txt) on the hero's
    square, once (the engine's t_look(), src/ow/place.h's loot_found()):
    otherwise nothing, and no dead rise in a town. */
-static void dig(void)
+static void dig(unsigned char stepped)
 {
     const Loot *l = loot_table;
     unsigned char i, b, mask, x = wx[0] - ISO_PAD, y = wy[0] - ISO_PAD;
@@ -1147,7 +1152,9 @@ static void dig(void)
         mask = 1 << (b & 7);
         b >>= 3;
         if (G->looted[b] & mask) {
-            say(s_taken, COLOR_WHITE);
+            if (!stepped) {             /* (a chest stepped on: nothing to */
+                say(s_taken, COLOR_WHITE);  /* say, as the engine's, which */
+            }                           /* draws it open) */
             return;
         }
         G->looted[b] |= mask;
@@ -1199,7 +1206,7 @@ static void command(unsigned char k)
         if (tile_at(wx[0], wy[0]) == T_STAIRDN) {
             stair();            /* (returns if barred) */
         } else {
-            dig();
+            dig(0);
         }
         break;
     case 'i':
@@ -1259,6 +1266,37 @@ static void command(unsigned char k)
     }
 }
 
+/* At the end of a step, on t: a chest of the castle's opened by stepping
+   on it, or the stair's sign. */
+static void arrived(unsigned char t)
+{
+    if (t == T_CHEST) {
+        dig(1);
+    }
+    if (t == T_STAIRDN) {
+        if (!(G->quiet & OWG_HIDE)) {
+            say(s_stair, COLOR_WHITE);
+        }
+    }
+}
+
+/* Where the castle's stair is (stx, sty), for a party come up it. */
+static unsigned char stx, sty;
+
+static void on_stair(void)
+{
+    unsigned char x, y;
+
+    for (y = ISO_PAD; y < th + ISO_PAD; ++y) {
+        for (x = ISO_PAD; x < tw + ISO_PAD; ++x) {
+            if (tile_at(x, y) == T_STAIRDN) {
+                stx = x;
+                sty = y;
+            }
+        }
+    }
+}
+
 #pragma code-name (pop)
 
 /* The program's names on the disk: its read-only data's, which is not in
@@ -1304,6 +1342,11 @@ int main(void)
     if (!gate) {
         nx = G->x + ISO_PAD;
         ny = G->y + ISO_PAD;
+    } else if (OWB->arg) {      /* up the castle's stair: on it */
+        gate = 0;
+        on_stair();
+        nx = stx;
+        ny = sty;
     }
     OWB->mode = OWB_NONE;
     for (i = 0; i < np; ++i) {
@@ -1492,7 +1535,8 @@ int main(void)
             step(nx, ny);
             ++steps;
             walk(STEPF, redraw);
-            if (tile_at(nx, ny) == T_EXIT) {
+            k = tile_at(nx, ny);
+            if (k == T_EXIT) {
                 leave();                /* (never returns) */
             }
             if (b != open_b) {          /* and on as he is out */
@@ -1508,6 +1552,7 @@ int main(void)
             if (msg_up) {
                 status();
             }
+            arrived(k);                 /* (what it says stays up) */
             ++PROBE[3];
         }
     }

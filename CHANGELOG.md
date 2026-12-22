@@ -242,7 +242,8 @@ classic game's.
   the same way: each is one of sixteen layouts in `assets/towns.txt`,
   dealt anew each game and for the editing, and keeps its own ground
   (grass, wood, swamp, shore or stones) rather than its land's. The
-  castle, Wardlow and Ashcombe are drawn as before. `tools/mkiso.py`
+  castle (slate roofs over stone, its moat, drawbridge and throne room),
+  Wardlow and Ashcombe are drawn so too: every town is. `tools/mkiso.py`
   draws them from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).

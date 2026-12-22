@@ -38,6 +38,11 @@
 #       down (the top's own row first; the last repeats), and the ground
 #       drawn under it first (for a column with gaps: - or a face of none).
 #
+#   surface <name>@<town> ..., column <glyph> @<town> <h> ...,
+#   palette @<town> <bg> <mc1> <mc2>
+#       The same, for that town alone (towns.txt's id), in place of the
+#       one everyone else has: the castle's slate roofs and stone walls.
+#
 # Sprites are always in front of the town and cut off below what is
 # nearer masked (tools/mkiso.py's mask_of()), so the pens do not matter
 # to them.
@@ -548,6 +553,191 @@ surface signbow yellow
 --bbbb--
 ----b---
 
+
+# --- The castle (Castle Matheson): slate roofs over stone, and its own
+# goods. Given for it alone (@castle) in place of the towns' --------------
+
+surface slope@castle blue
+aaca
+aaaa
+caaa
+aaaa
+aaac
+aaaa
+acaa
+aaaa
+surface slopeside@castle black
+ccac
+cccc
+accc
+cccc
+ccca
+cccc
+cacc
+cccc
+surface verge@castle black
+cccc
+cacc
+cccc
+ccca
+cccc
+cacc
+cccc
+ccca
+surface thatch@castle blue
+acaaaaca
+aacaaaac
+aaacaaaa
+caaaacaa
+acaaaaca
+aacaaaac
+aaacaaaa
+caaaacaa
+surface thatchside@castle black
+cacccacc
+ccacccac
+cccaccca
+acccaccc
+cacccacc
+ccacccac
+cccaccca
+acccaccc
+surface eave@castle blue
+aaaaaaaa
+acacacac
+cacacaca
+cccccccc
+cccccccc
+caaaaaac
+caaaaaac
+caaaaaac
+surface gable@castle black
+aaaa
+aaaa
+aaaa
+cccc
+aaaa
+aaaa
+aaaa
+cccc
+surface gableside@castle black
+cccc
+cccc
+cccc
+aaaa
+cccc
+cccc
+cccc
+aaaa
+surface water blue
+cccccccc
+ccaacccc
+caccaccc
+cccccccc
+cccccccc
+cccccaac
+ccccaccc
+cccccccc
+surface carpet red
+bbbbbbbb
+bccccccb
+bcbccbcb
+bccbbccb
+bccbbccb
+bcbccbcb
+bccccccb
+bbbbbbbb
+surface chesttop yellow
+bbbbbbbb
+bccccccb
+bccccccb
+bbbbbbbb
+bccccccb
+bccccccb
+bccccccb
+bbbbbbbb
+surface stairs white
+aaaaaaaa
+cccccccc
+bbaaaaaa
+bbcccccc
+bbbbaaaa
+bbbbcccc
+bbbbbbaa
+bbbbbbcc
+surface thronetop yellow
+bbbbbbbb
+bcbcbcbb
+bcccccbb
+bbbbbbbb
+baaaaaab
+baaaaaab
+baaaaaab
+bbbbbbbb
+surface thronefront yellow
+bccccccb
+bcbbbbcb
+bcbaabcb
+bcbaabcb
+bcbbbbcb
+bccccccb
+bcbbbbcb
+bcbbbbcb
+surface lockdoor yellow
+bbbbbbbb
+babbbbab
+bcccccca
+babbbbab
+babbcbab
+babbbbab
+bcccccca
+babbbbab
+surface bridge none
+bbbbbbbb
+aaaaaaaa
+bbbbbbbb
+bbbbbbbb
+aaaaaaaa
+bbbbbbbb
+bbbbbbbb
+aaaaaaaa
+surface shelftop none
+bbbbbbbb
+baaaaaab
+bbbbbbbb
+baaaaaab
+bbbbbbbb
+baaaaaab
+bbbbbbbb
+bbbbbbbb
+surface shelffront cyan
+bbbbbbbb
+bcacbcab
+bcacbcab
+bbbbbbbb
+bacbcacb
+bacbcacb
+bbbbbbbb
+bbbbbbbb
+surface booktop cyan
+bbbbbbbb
+b.cc.ccb
+bcccccc.
+b.cc.cc.
+bbbbbbbb
+bbbbbbbb
+bbbbbbbb
+bbbbbbbb
+surface signmagic purple
+--bbbb--
+-bc..cb-
+-b.cc.b-
+-b.cc.b-
+-bc..cb-
+-bccccb-
+--bbbb--
+----b---
+
 column . 0 top=grass
 column t 2 top=leaves front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
 column _ 0 top=cobble
@@ -571,6 +761,23 @@ column ) 1 top=shieldtop front=plank side=plank ground=cobble
 column } 1 top=bowtop front=plank side=plank ground=cobble
 column a 2 front=signarmour,post side=- ground=cobble
 column y 2 front=signbow,post side=- ground=cobble
+column ~ 0 top=water
+column & 0 top=carpet
+column * 0 top=chesttop
+column > 0 top=stairs
+column c 1 top=thronetop front=thronefront side=plank ground=carpet
+column k 1 top=walltop front=lockdoor side=wallside
+column | 0 top=bridge
+column H 1 top=shelftop front=shelffront side=plank ground=cobble
+column F 2 top=leaves front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
+column e 2 front=signmagic,post side=- ground=cobble
+column j 1 top=booktop front=plank side=plank ground=cobble
+column # @castle 2 top=stonetop front=stone side=stoneside
+column k @castle 2 top=stonetop front=lockdoor,lockdoor side=stoneside
+column house @castle 2 front=stone,stone side=stoneside
+column housedoor @castle 2 front=stone,door side=stoneside
+column housedoorside @castle 2 front=stone,stone side=stoneside,doorside
+column clearing 0 top=grass
 column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
 
 column house 2 front=window,plaster side=wallside

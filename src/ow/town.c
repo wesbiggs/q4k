@@ -418,9 +418,10 @@ void t_enter(void)
     area = index == TOWN_CASTLE ? AREA_CASTLE : AREA_TOWN;
     play_for(area == AREA_CASTLE ? MUSIC_CASTLE : MUSIC_TOWN);
     if (ISO_TOWN(index)) {
-        OWB->mode = OWB_ISO;    /* at the gate */
+        OWB->mode = OWB_ISO;    /* at the gate, or up the castle's */
+        OWB->arg = resuming == 2;   /* stair: on it */
         hx = hy = BIAS + OWG_GATE;
-        if (resuming) {
+        if (resuming == 1) {
             OWB->mode = OWB_BACK;   /* where they stood */
             hx = resume_x + BIAS;
             hy = resume_y + BIAS;

@@ -250,7 +250,8 @@ u_ow_save_full() {
 # portrait (cells 17 on: $4000 + 40 * row + 17), and the VIC is in bitmap
 # mode ($D011's bit 7, read, is the raster's line bit 8: where the beam
 # was when the harness looked, so it is masked off). Then RUN/STOP goes
-# back to the engine, where she stood.
+# back to the castle (owiso, src/owiso.c), below where she stood: its
+# probe's scratch has the hero's square ($CF06, $CF07) once he stands.
 PRINCESS='ddddddddddddssssdsssdsdddddddddddddddddddsssssddddddsd+wwwwwwwwssdddddwwdwwwwawwdddw'
 u_ow_portrait() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
@@ -267,12 +268,12 @@ u_ow_portrait() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke still=1 \
         --keys "${PRINCESS}jjjjjjjjjjj2jjjjjjjjjj\\x03jjjjjjjjjj" --stage 2 --settle 30 \
-        --until-peek '$D011=27' --peek hx --peek hy \
+        --until-peek '$CF07=6' --peek '$CF06' --peek '$CF07' \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "53 38 " ]; then
+    if [ "$got" = "21 6 " ]; then
         result PASS openworld-portrait
     else
-        result FAIL openworld-portrait "back in the engine at ${got:-?}; not 53 38"
+        result FAIL openworld-portrait "back in the castle at ${got:-?}; not 21 6"
     fi
 }
 

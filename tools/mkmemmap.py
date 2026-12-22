@@ -458,7 +458,7 @@ def blocks():
              [0x7000, 0x77FF, "isochars", "video",
               "The town's character set"],
              [0x8000, 0x9FFF, "isotown", "town",
-              "The town's file (i.N): its characters, map, squares, masks "
+              "The town's file (o.N, w.N): its characters, map, squares, masks "
               "and buildings' patches, packed"],
              B(seg(iso, "BSS"), "isobss", "tbss",
                "owiso BSS: the map, squares, masks and patches unpacked, "

@@ -134,8 +134,8 @@ GEN_OWFONT := src/ow/ow_font.s
 GEN_OWICONS := src/ow/ow_icons.inc
 GEN_OWPFONT := src/ow/ow_pfont.inc
 # The towns drawn in the oblique view (owiso), and each one's number
-# (TOWN_* in town_data.h), which names its file on the disk: i.N.
-ISOTOWNS  := millford
+# (TOWN_* in town_data.h), which names its file on the disk: o.N (oblique).
+ISOTOWNS  := millford castle wardlow ashcombe
 # The made towns' pool (towns.txt's madeN: tools/mktownpool.py) is drawn
 # too, every one, each into w.N.
 ISOMADE   := $(shell sed -n 's/^town \(made[0-9]*\) \*$$/\1/p' assets/towns.txt)
@@ -292,7 +292,7 @@ $(DIST)/%.prg: $(BUILD)/%.o $(LIB) $(wildcard cfg/*.cfg)
 # map of its own (cfg/c64-owiso.cfg), its read-only data a file apart
 # (owiso.hi), linked with the game's town tables (town_data.c from the
 # library: the drawn towns' names and people) and the engine's drawing of
-# the names (stname.s). Each town is a file of its own, i.N (a made town's
+# the names (stname.s). Each town is a file of its own, o.N (a made town's
 # w.N), linked at ISO_AT (cfg/iso-town.cfg), with its map and people.
 $(BUILD)/owiso.o: src/iso/iso_data.h
 
@@ -311,10 +311,10 @@ $(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
 	@mv $@.hi $(DIST)/owiso.hi
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
-ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/i.$(call ISO_NUM,$(t))) \
+ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/o.$(call ISO_NUM,$(t))) \
             $(patsubst made%,$(BUILD)/iso/w.%,$(ISOMADE))
 define ISO_TOWN
-$(BUILD)/iso/i.$(call ISO_NUM,$(1)): src/iso/t_$(1).s cfg/iso-town.cfg
+$(BUILD)/iso/o.$(call ISO_NUM,$(1)): src/iso/t_$(1).s cfg/iso-town.cfg
 	@mkdir -p $$(dir $$@)
 	ca65 -o $$(BUILD)/iso/t_$(1).o $$<
 	ld65 -C cfg/iso-town.cfg -o $$@ $$(BUILD)/iso/t_$(1).o
@@ -542,7 +542,7 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
     $(foreach e,cpu reu,$(foreach o,hi tl world town dungeon,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
-    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/[iw].*' \
+    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/[ow].*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
     --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
