@@ -38,6 +38,12 @@
 #       down (the top's own row first; the last repeats), and the ground
 #       drawn under it first (for a column with gaps: - or a face of none).
 #
+#   crowd <town> <x>,<y> ...
+#       Townsfolk for the experiment only, standing in the streets, on the
+#       town's squares as assets/towns.txt counts them: the town's own
+#       people are mostly in its shops, and the party and the crowd are
+#       there to try the sprites' multiplexing (src/iso/isomux.s).
+#
 # Sprites are always in front of the town and cut off below what is
 # nearer masked (tools/mkiso.py's mask_of()), so the pens do not matter
 # to them.
@@ -513,3 +519,7 @@ column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- 
 column house 2 front=window,plaster side=wallside
 column housedoor 2 front=window,door side=wallside
 column housedoorside 2 front=window,plaster side=wallside,doorside
+
+# --- People in the streets -------------------------------------------------
+
+crowd millford 6,6 14,6 3,11 17,10 5,17 15,17 3,8 16,7

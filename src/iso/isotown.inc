@@ -22,10 +22,13 @@
  * saved[] and copies it over map[]; stepping out copies saved[] back. The
  * probe's scratch byte 1 is how many jiffies the last of those took.
  *
- * The hero and the five people are hardware sprites, always in front of
- * the town. What is nearer the viewer hides them through a mask: each
- * square has the number of one, roofed (mr[]) and with its building open
- * (mo[]), of iso_masks[]'s, which says which of a sprite's pixels
+ * The people are the party's three (the hero, and two who follow him:
+ * step()), the town's own and the experiment's crowd (mkiso.py), up to
+ * sixteen, each a sprite with its own block, multiplexed onto the VIC's
+ * eight (src/iso/isomux.s; mx_plan() here makes its plan), always in
+ * front of the town. What is nearer the viewer hides them through a mask:
+ * each square has the number of one, roofed (mr[]) and with its building
+ * open (mo[]), of iso_masks[]'s, which says which of a sprite's pixels
  * something nearer covers there (mkiso.py's mask_of()). The sprite is
  * copied with those pixels cleared, and the town's own pixels show
  * through: a head over a hedge, a body through a tree, a shoulder out
@@ -33,8 +36,9 @@
  * in a building that is roofed are not shown, as in the game. Where too
  * little of the hero would show (ISO_HID_*), a marker is shown instead, a
  * white arrow pointing down at him, blinking so that it is not taken for
- * part of the town. Each screen has its own sprite blocks ($E000 and
- * $E180), so the masked sprites flip with the screen.
+ * part of the town. Each screen has its own sixteen sprite blocks ($E000
+ * and $E400), so the masked sprites flip with the screen: isomux.s's
+ * interrupt does the flip, with the plan made for it.
  *
  * Moving is a square at a time, the camera following in characters:
  * a step north is S characters up and S right, one east 2S right. Smooth
@@ -43,7 +47,7 @@
  * Memory: one load from $0801 (cfg/c64-iso.cfg), the buffers in BSS below
  * $C000; the VIC in bank 3, two screens at $C000 and $C400 (drawn into the
  * hidden one, then flipped), the character set at $F000 and the sprites
- * at $E000 and $E180, in the RAM under the KERNAL (256 characters,
+ * at $E000 and $E400, in the RAM under the KERNAL (256 characters,
  * unpacked with the ROMs banked out, as a copy reads what it wrote; not at
  * $D000, under the I/O, where VICE's VIC shows the character ROM).
  */
@@ -55,13 +59,11 @@
 #define SCR_A    ((unsigned char *)0xC000)
 #define SCR_B    ((unsigned char *)0xC400)
 #define CHARS    ((unsigned char *)0xF000)  /* RAM under the KERNAL */
-#define SPRITES  ((unsigned char *)0xE000)  /* six blocks a screen */
+#define SPRITES  ((unsigned char *)0xE000)  /* sixteen blocks a screen */
 #define SPRBLOCK 128                    /* ($E000 & $3FFF) / 64 */
+#define NV       16                     /* people: sprites, multiplexed */
 #define D018_A   0x0C                   /* screen +$0000, chars +$3000 */
 #define D018_B   0x1C                   /* screen +$0400 */
-#define SPR_X(i)   (*(unsigned char *)(0xD000 + 2 * (i)))
-#define SPR_Y(i)   (*(unsigned char *)(0xD001 + 2 * (i)))
-#define SPR_COL(i) (*(unsigned char *)(0xD027 + (i)))
 #define PROBE ((unsigned char *)0xCF00)
 #define JIFFY (*(unsigned char *)0xA2)
 
@@ -75,6 +77,11 @@ void iso_blit(void);
 void iso_colour(void);
 void iso_unpack(void);
 void iso_unpack_ram(void);
+void mx_start(void);
+extern unsigned char mx_pending, mx_cur;
+extern unsigned char p_x[32], p_y[32], p_bit[32], p_msb[32], p_num[32];
+extern unsigned char p_ptr[32], p_col[32], p_line[32];
+extern unsigned char p_n[32], p_ena[32], p_d018[32];
 
 unsigned char iso_ccol[256];            /* the characters' own colours */
 
@@ -86,13 +93,22 @@ static const unsigned char wide[16] = {     /* a mask's 4 pixels as 8 bits */
     0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
     0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
 };
-static unsigned char hx, hy;            /* the hero's square */
+/* The people: 0 the hero, 1 and 2 the party following him (1 the nearer
+   to him), then the town's; their squares, sprites (iso_spr[64 * n]) and
+   colours. */
+static unsigned char wx[NV], wy[NV], shape[NV], wcol[NV];
+static unsigned char npeople;
+/* Each person's sprite as isomux.s wants it: y 0 for none shown */
+static unsigned int vs_x[NV];
+static unsigned char vs_y[NV], vs_ptr[NV];
+static unsigned char order[NV];         /* by y, for the plan */
 static unsigned char marked;            /* the marker is up (it blinks) */
+static unsigned char hero_y;            /* the hero's sprite's y */
+static unsigned char shown;             /* the screen shown: its $D018 */
+unsigned char mx_drops;                 /* left out of the last plan */
 static unsigned char blink;             /* the jiffy it last blinked */
 static unsigned char front;             /* 0: screen A is shown */
 static int cam_c, cam_r;                /* the window's top left */
-static unsigned char sx[8], sy[8];      /* the sprites, as the VIC wants */
-static unsigned char hi, ena;
 
 static void unpack(const unsigned char *src, unsigned char *dst,
                    unsigned int n)
@@ -158,27 +174,27 @@ static void open_building(unsigned char b)
     PROBE[5] = JIFFY - t;
 }
 
-/* A sprite on square (x, y): where it is in the window (mkiso.py's
-   sprite_xy()), and its shape, masked as the square says (mr[], or mo[]
-   in the building open; the hero's marker where the square's hid bit
-   says), into its block for the back screen (blk). Nobody shows in a
-   roofed building. */
-static void place(unsigned char n, unsigned char x, unsigned char y,
-                  unsigned char *blk)
+/* Person i: where its sprite is in the window (mkiso.py's sprite_xy()),
+   and its shape, masked as its square says (mr[], or mo[] in the building
+   open; the hero's marker where the square's hid bit says), into its block
+   for the back screen (blk, block number ptr). Nobody shows in a roofed
+   building. */
+static void place(unsigned char i, unsigned char *blk, unsigned char ptr)
 {
+    unsigned char x = wx[i], y = wy[i];
     unsigned char d = iso_h - 1 - y;
     int c0 = ISO_S * (2 * x + d);
     int px = (c0 - cam_c) * 8 + 4 * ISO_S + 24;
     int py = (iso_y0 - ISO_S * d - cam_r) * 8 - 6 - 4 * ISO_S
              - 16 * (ISO_S - 1) + 50;
-    unsigned char bit = 1 << n;
     unsigned int at = y * iso_w + x;
     unsigned char f = sq[at];
     unsigned char b = ISO_BLD(f);
-    const unsigned char *src = iso_spr + (n ? 64 : 0);
+    const unsigned char *src = iso_spr + 64 * shape[i];
     const unsigned char *mask;
     unsigned char hid, r, k;
 
+    vs_y[i] = 0;
     if (px < 0 || px > 343 || py < 30 - 21 * ISO_S || py > 250) {
         return;
     }
@@ -191,12 +207,15 @@ static void place(unsigned char n, unsigned char x, unsigned char y,
     } else {
         return;                         /* under its roof */
     }
-    if (n == 0 && hid) {
-        src = iso_spr + 128;            /* the marker, unmasked */
-        mask = iso_masks;
-        marked = 1;
+    if (i == 0) {
+        hero_y = (unsigned char)py;
+        if (hid) {
+            src = iso_spr + 64 * ISO_MARKER;    /* unmasked */
+            mask = iso_masks;
+            marked = 1;
+        }
     }
-    blk += 64 * n;
+    blk += 64 * i;
     for (r = 0; r < 16; ++r) {
         k = mask[r];
         blk[0] = *src++ & ~wide[k >> 4];
@@ -205,21 +224,85 @@ static void place(unsigned char n, unsigned char x, unsigned char y,
         ++src;
         blk += 3;
     }
-    sx[n] = (unsigned char)px;
-    sy[n] = (unsigned char)py;
-    if (px > 255) {
-        hi |= bit;
+    vs_x[i] = px;
+    vs_y[i] = (unsigned char)py;
+    vs_ptr[i] = ptr + i;
+}
+
+/* The plan for isomux.s, into the one not on show, for the screen d018:
+   the people shown sorted by y (west first where level: the east one is
+   nearer, so it is drawn in front, with the lower sprite), each given real
+   sprite 7, 6 ... 0 and round again, the ninth on taking the eighth before
+   it's 22 lines after that one's y, if it stands 3 lines below that. */
+static void mx_plan(unsigned char d018)
+{
+    unsigned char n = 0, i, j, a, b, k, r, y, line, e, base;
+    static unsigned char last_y[8];
+
+    while (mx_pending) {
     }
-    ena |= bit;
+    for (i = 0; i < npeople; ++i) {
+        if (vs_y[i]) {
+            order[n++] = i;
+        }
+    }
+    for (i = 1; i < n; ++i) {
+        a = order[i];
+        j = i;
+        while (j) {
+            b = order[j - 1];
+            if (vs_y[b] < vs_y[a]) {
+                break;
+            }
+            if (vs_y[b] == vs_y[a] && vs_x[b] <= vs_x[a]) {
+                break;
+            }
+            order[j] = b;
+            --j;
+        }
+        order[j] = a;
+    }
+    base = mx_cur ^ 16;
+    k = 0;
+    mx_drops = 0;
+    for (i = 0; i < n; ++i) {
+        a = order[i];
+        y = vs_y[a];
+        r = 7 - (k & 7);
+        line = 0;
+        if (k >= 8) {
+            line = last_y[r] + 22;
+            if (line > 248 || y < line + 3) {
+                ++mx_drops;             /* no room for it this frame */
+                continue;
+            }
+        }
+        e = base + k;
+        p_x[e] = (unsigned char)vs_x[a];
+        p_y[e] = y;
+        p_num[e] = r;
+        p_bit[e] = 1 << r;
+        p_msb[e] = vs_x[a] > 255 ? p_bit[e] : 0;
+        p_ptr[e] = vs_ptr[a];
+        p_col[e] = wcol[a];
+        p_line[e] = line;
+        last_y[r] = y;
+        ++k;
+    }
+    p_n[base] = k;
+    p_ena[base] = k >= 8 ? 0xFF : (unsigned char)(0xFF00 >> k);
+    p_d018[base] = d018;
+    mx_pending = 1;
 }
 
 static void show(void)
 {
+    unsigned char hx = wx[0], hy = wy[0];
     unsigned char d = iso_h - 1 - hy;
     unsigned char mapw = iso_mapw;
     unsigned char maph = iso_maph;
-    unsigned char n = iso_npc_n;
     unsigned char *back;
+    unsigned char *blk;
     unsigned char i;
 
     /* the hero's middle, 1.5S characters into his square, mid-screen */
@@ -244,25 +327,47 @@ static void show(void)
     bl_dst = back;
     iso_blit();
 
-    hi = ena = marked = 0;
-    place(0, hx, hy, SPRITES + (front ? 0 : 0x180));
-    for (i = 0; i < n; ++i) {
-        place(i + 1, iso_npc_x[i], iso_npc_y[i],
-              SPRITES + (front ? 0 : 0x180));
+    marked = 0;
+    blk = SPRITES + (front ? 0 : 0x400);
+    for (i = 0; i < npeople; ++i) {
+        place(i, blk, SPRBLOCK + (front ? 0 : NV));
     }
 
-    while (VIC.rasterline != 251) {
-    }
-    VIC.addr = front ? D018_A : D018_B;
+    shown = front ? D018_A : D018_B;    /* flipped to at the frame's top */
+    mx_plan(shown);
     front ^= 1;
-    for (i = 0; i < 8; ++i) {
-        SPR_X(i) = sx[i];
-        SPR_Y(i) = sy[i];
+    while (mx_pending) {
     }
-    VIC.spr_hi_x = hi;
-    VIC.spr_ena = ena;
     blink = JIFFY;
     iso_colour();
+}
+
+/* The hero steps from his square to (x, y), and the party follows: onto
+   one of theirs, that one takes his place (they swap) and the other
+   stays; otherwise each takes the square of the one ahead of it, so they
+   come along in his footsteps, each beside the one ahead. */
+static void step(unsigned char x, unsigned char y)
+{
+    unsigned char t;
+
+    if (x == wx[1] && y == wy[1]) {
+        wx[1] = wx[0];
+        wy[1] = wy[0];
+    } else if (x == wx[2] && y == wy[2]) {
+        wx[2] = wx[0];                  /* and it is the nearer now */
+        wy[2] = wy[0];
+        t = wx[1]; wx[1] = wx[2]; wx[2] = t;
+        t = wy[1]; wy[1] = wy[2]; wy[2] = t;
+        t = shape[1]; shape[1] = shape[2]; shape[2] = t;
+        t = wcol[1]; wcol[1] = wcol[2]; wcol[2] = t;
+    } else {
+        wx[2] = wx[1];
+        wy[2] = wy[1];
+        wx[1] = wx[0];
+        wy[1] = wy[0];
+    }
+    wx[0] = x;
+    wy[0] = y;
 }
 
 int main(void)
@@ -275,12 +380,7 @@ int main(void)
     VIC.bgcolor1 = iso_pal[1];
     VIC.bgcolor2 = iso_pal[2];
     memset(SCR_A, 0, 0x800);
-    memset(SPRITES, 0, 0x300);          /* (rows 16-20 are never written) */
-    for (i = 0; i < 8; ++i) {
-        SCR_A[0x3F8 + i] = SPRBLOCK + i;        /* $E000 with screen A */
-        SCR_B[0x3F8 + i] = SPRBLOCK + 6 + i;    /* $E180 with B */
-        SPR_COL(i) = i ? iso_npc_col[i - 1] : COLOR_WHITE;
-    }
+    memset(SPRITES, 0, 0x800);          /* (rows 16-20 are never written) */
     VIC.spr_mcolor = 0xFF;
     VIC.spr_bg_prio = 0;
 #if ISO_S == 2
@@ -293,9 +393,21 @@ int main(void)
     CIA2.pra &= 0xFC;                   /* bank 3: $C000-$FFFF */
     front = 1;
 
-    hx = iso_start_x;
-    hy = iso_start_y;
+    for (i = 0; i < ISO_PARTY; ++i) {   /* the party all on his square */
+        wx[i] = iso_start_x;
+        wy[i] = iso_start_y;
+        shape[i] = i;
+        wcol[i] = iso_party_col[i];
+    }
+    for (i = 0; i < iso_npc_n; ++i) {
+        wx[ISO_PARTY + i] = iso_npc_x[i];
+        wy[ISO_PARTY + i] = iso_npc_y[i];
+        shape[ISO_PARTY + i] = ISO_VILLAGER;
+        wcol[ISO_PARTY + i] = iso_npc_col[i];
+    }
+    npeople = ISO_PARTY + iso_npc_n;
     load_town();
+    mx_start();
     show();
     PROBE[2] = 1;
     PROBE[1] = 0x34;
@@ -306,12 +418,13 @@ int main(void)
         if (!k) {
             if (marked && (unsigned char)(JIFFY - blink) >= 15) {
                 blink = JIFFY;          /* four times a second */
-                VIC.spr_ena ^= 1;
+                vs_y[0] = vs_y[0] ? 0 : hero_y;
+                mx_plan(shown);
             }
             continue;
         }
-        nx = hx;
-        ny = hy;
+        nx = wx[0];
+        ny = wy[0];
         if (k == K_UP || k == 'w') {
             --ny;
         } else if (k == K_DOWN || k == 's') {
@@ -324,8 +437,7 @@ int main(void)
             continue;
         }
         if (sq[ny * iso_w + nx] & ISO_WALK) {
-            hx = nx;
-            hy = ny;
+            step(nx, ny);
             ++PROBE[3];
             show();
         }

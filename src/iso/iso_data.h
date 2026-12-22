@@ -35,6 +35,11 @@ extern const unsigned char iso_masks[];
 extern const unsigned char iso_pc[], iso_pr[], iso_pw[], iso_ph[];
 extern const unsigned char *const iso_patch[];
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
+/* the sprites, 64 bytes each: the party's three, then these */
+#define ISO_PARTY    3
+#define ISO_VILLAGER 3
+#define ISO_MARKER   4
+extern const unsigned char iso_party_col[];
 extern const unsigned char iso_start_x, iso_start_y;
 
 #endif

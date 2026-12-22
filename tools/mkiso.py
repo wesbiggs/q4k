@@ -71,6 +71,7 @@ PAD = 3                  # squares of wood round the town (1 at scale 2,
                          # where they cost four times as much)
 SOLID = "#+"             # what closes a building (town.c's flood)
 ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
+PARTY = [("warrior", 1), ("archer", 14), ("wizard", 4)]  # figures, colours
 FULL, UL, LR = 0, 1, 2
 SCALE = 1                # --scale (main() sets it)
 WALL = 2                 # a house's walls, in levels, under its roof
@@ -142,6 +143,8 @@ def read_art(path, S):
                     own.add(name)
             elif name not in own:
                 surfaces[name] = cur
+        elif f[0] == "crowd":
+            pass                        # (read_crowd())
         elif f[0] == "column":
             col = {"h": int(f[2]), "top": None, "front": [], "side": [],
                    "ground": None}
@@ -156,6 +159,16 @@ def read_art(path, S):
         else:
             fail("%s:%d: what is %s?" % (path, n, f[0]))
     return palette, surfaces, columns
+
+
+def read_crowd(path, want):
+    """The crowd line for town want: its squares, as towns.txt counts them
+    (squares() pads them)."""
+    for raw in open(path):
+        f = raw.split("#")[0].split()
+        if len(f) > 2 and f[0] == "crowd" and f[1] == want:
+            return [tuple(int(v) for v in xy.split(",")) for xy in f[2:]]
+    return []
 
 
 def read_town(path, want):
@@ -733,6 +746,7 @@ def emit(path, args, palette, town, colours, sprites, masks):
     w("        .export _iso_map, _iso_sq, _iso_mr, _iso_mo")
     w("        .export _iso_mapw, _iso_maph, _iso_w, _iso_h, _iso_y0")
     w("        .export _iso_npc_n, _iso_npc_x, _iso_npc_y, _iso_npc_col")
+    w("        .export _iso_party_col")
     w("        .export _iso_start_x, _iso_start_y")
     w("        .export _iso_pc, _iso_pr, _iso_pw, _iso_ph, _iso_patch")
     w("")
@@ -746,6 +760,7 @@ def emit(path, args, palette, town, colours, sprites, masks):
         w("_iso_%s: .byte %d" % (name, town[name]))
     w("_iso_npc_n: .byte %d" % n)
     w("_iso_npc_col: .byte %s" % (", ".join(str(c) for c in colours) or "0"))
+    w("_iso_party_col: .byte %s" % ", ".join(str(c) for _, c in PARTY))
     for name, k in (("x", 0), ("y", 1)):
         w("_iso_npc_%s: .byte %s" % (name, ", ".join(
             str(p[k]) for p in town["people"]) or "0"))
@@ -791,8 +806,8 @@ def emit(path, args, palette, town, colours, sprites, masks):
     w("_iso_masks:")
     for m in masks:
         w("        .byte " + ", ".join("$%02X" % b for b in m))
-    w("; The hero (the warrior), the villager and the hero's marker, as "
-      "sprites")
+    w("; The party (%s), the villager and the hero's marker, as sprites"
+      % ", ".join(name for name, _ in PARTY))
     w("_iso_spr:")
     for s in sprites:
         for i in range(0, 64, 16):
@@ -836,12 +851,18 @@ extern const unsigned char iso_masks[];
 extern const unsigned char iso_pc[], iso_pr[], iso_pw[], iso_ph[];
 extern const unsigned char *const iso_patch[];
 extern const unsigned char iso_npc_n, iso_npc_x[], iso_npc_y[], iso_npc_col[];
+/* the sprites, 64 bytes each: the party's three, then these */
+#define ISO_PARTY    %d
+#define ISO_VILLAGER %d
+#define ISO_MARKER   %d
+extern const unsigned char iso_party_col[];
 extern const unsigned char iso_start_x, iso_start_y;
 
 #endif
 """ % (args.town, SCALE, os.path.relpath(path, ROOT), SCALE,
        town["mapw"] * town["maph"], town["w"] * town["h"],
-       max([p[2] * p[3] for p in patches] or [1])))
+       max([p[2] * p[3] for p in patches] or [1]),
+       len(PARTY), len(PARTY), len(PARTY) + 1))
     return packed
 
 def read_scene(path, want):
@@ -989,8 +1010,19 @@ def main():
     colours = [ROBES[i % len(ROBES)] for i in range(len(people))]
     hero_rows = read_sprite(MONSTERS, "warrior")
     villager_rows = read_sprite(OVERWORLD, "villager")
-    sprites = [sprite_bytes(hero_rows), sprite_bytes(villager_rows),
-               sprite_bytes(MARKER)]
+    for x, y in read_crowd(ART, args.town):
+        x, y = x + PAD, y + PAD
+        if grid[y][x] in SOLID or any(p[0] == x and p[1] == y
+                                      for p in people):
+            fail("crowd at %d,%d: not a free square" % (x - PAD, y - PAD))
+        people.append((x, y, None))
+    colours = [ROBES[i % len(ROBES)] for i in range(len(people))]
+    if len(people) > 16 - len(PARTY):
+        fail("%d people: the party and they share sixteen sprites "
+             "(isomux.s)" % len(people))
+    sprites = [sprite_bytes(read_sprite(MONSTERS, name))
+               for name, _ in PARTY]
+    sprites += [sprite_bytes(villager_rows), sprite_bytes(MARKER)]
     masks, mindex = [(0,) * 16], {(0,) * 16: 0}
 
     tiles = {}

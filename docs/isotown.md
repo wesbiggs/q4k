@@ -23,15 +23,16 @@ make dist/isotown.prg
 tools/run.sh dist/isotown.prg
 ```
 
-Keys: `WASD`, or cursor up and down, to walk. A building's roof comes off
-when you step into it, and goes back on when you step out, as in the
-game's towns.
+Keys: `WASD`, or cursor up and down, to walk. The hero has two of the
+party with him, an archer and a wizard, who follow in his footsteps. A
+building's roof comes off when you step into it, and goes back on when
+you step out, as in the game's towns.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
 | ![](isotown/roofed.png) | ![](isotown/open.png) |
 
-| In VICE: the gate | Up the street | Inside the inn |
+| In VICE: the gate (the party behind the arrow) | Up the street, the party following | Inside the inn |
 |---|---|---|
 | ![](isotown/vice-gate.png) | ![](isotown/vice-street.png) | ![](isotown/vice-inn.png) |
 
@@ -66,18 +67,19 @@ correct occlusion for this projection.
 | Squares on screen | about 20 across, 25 deep |
 | Squares, padded with wood all round | 36 × 28 (3 of wood) |
 | The character map, every house roofed | 100 × 35 = **3,500 bytes** (940 packed) |
-| Its squares: walkable, inside, whose building, the hero hidden | 1,008 bytes (391 packed) |
+| Its squares: walkable, inside, whose building, the hero hidden | 1,008 bytes (412 packed) |
 | Each square's mask, roofed and with its building open | 2 × 1,008 bytes (925 packed) |
 | The masks themselves (below, "Hidden people") | 49, 784 bytes |
 | The five buildings' patches (below, "Roofs") | 861 bytes (595 packed), the largest 19 × 11 |
 | Distinct characters | **181** (the engine has 160 below the text font) |
 | The character set and its own colours | 1,448 + 181 bytes (1,385 packed) |
-| All of it packed | **4,236 bytes**, and the masks |
+| All of it packed | **4,257 bytes**, and the masks |
 | Characters where two surfaces wanted different own colours | 122 roofed, 526 in the patches |
 | A building's roof off or on again | 1 jiffy (unpack a patch, swap it in) |
 | Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) |
 | Colour RAM from the screen | ~22,500 cycles (counted) |
-| The whole program | 8.7 KB: 2.7 KB of code, 5.2 KB of data |
+| People on screen | up to 16: the party's three, the town's five and the experiment's crowd of eight, multiplexed (below, "People") |
+| The whole program | 10.1 KB: 4.4 KB of code (cc65's library some of it), 5.3 KB of data |
 
 The largest a town can be (40 × 25) would be a map of 4.3 KB.
 
@@ -89,11 +91,11 @@ uses for the same job, for Millford:
 
 | | The engine | The oblique view | |
 |---|---|---|---|
-| The town as data | 278 bytes (30 × 22 squares, run-length packed) | 4,236 bytes packed, and 784 of masks | **about 18 times** |
+| The town as data | 278 bytes (30 × 22 squares, run-length packed) | 4,257 bytes packed, and 784 of masks | **about 18 times** |
 | Its characters | the town tile set, 159, shared by every town (2,382 bytes with its metatiles) | 181, Millford's own: another town would add its own | over the 160 the text font leaves |
 | In memory while there | `local[]` (2 KB) and `WORLD` (4 KB) | map 3,500, squares and masks 3,024, patch buffers 418, colours 256: 7.2 KB | about 1.2 times |
-| Code to show it and walk it | the overlay's 9,015 bytes, of which `town.c` 5,389, the roofs a part of it | 2.7 KB, but with nothing of the people's walking, talk or the generator | |
-| Generated towns (`tgen.s`, 890 bytes) | drawn from the same tiles | not possible: drawn offline | a C64-side painter would be new |
+| Code to show it and walk it | the overlay's 9,015 bytes, of which `town.c` 5,389, the roofs a part of it | 4.4 KB with the party following and the multiplexer, but with nothing of the people's walking, talk or the generator | |
+| Generated towns (`tgen.s`, 890 bytes) | drawn from the same tiles | drawn offline too: a set of them, generated and drawn ahead, on the disk | disk space, not code |
 | Per step | the window copy and colour chase | the same, and 16 bytes ANDed a sprite | about the same |
 
 So the view itself is cheap to show; what it costs is data, and the
@@ -102,11 +104,14 @@ shared set of tiles: every town brings its own map of characters, its own
 characters, masks for its squares and a patch for each building. The
 four hand-made places (Millford, the castle, Wardlow, Ashcombe) at
 Millford's 5 KB would be 20 KB, which is disk space, loaded a place at a
-time, not memory. In memory it is close to what the
-engine already spends on a place. The two things the engine would really
-have to find are **characters** (181 here against the 160 the text font
-leaves, and the count grows with the art) and **a way to draw generated
-towns**, which needs the C64-side painter below.
+time, not memory. The generated towns can be the same: rather than
+generated as the game is played, a set of them generated ahead
+(`tools/townref.py` is `tgen.s` draw for draw) and drawn by `mkiso.py`,
+the game choosing among them; thirty at 5 KB would be 150 KB of a 1581's
+800. In memory it is close to what the engine already spends on a place.
+The thing the engine would really have to find is **characters**: 181
+here against the 160 the text font leaves, and the count grows with the
+art.
 
 ## Problems found, and what the experiment does about them
 
@@ -199,15 +204,44 @@ Where a mask leaves less than 40% of the hero (`mkiso.py`'s `HIDDEN`),
 as in an alley with a house on its south side, the square says so, and
 the program shows a white arrow pointing down at where he stands instead
 of what is left of him. It blinks, a quarter of a second on and a quarter
-off, so that it is not taken for something in the town. The townsfolk
-are simply hidden.
+off, so that it is not taken for something in the town. The rest are
+simply hidden, the party's two too.
 
-![Outside the gate behind the trees, the arrow; inside the inn, the hero and the innkeeper behind the counter, the other houses roofed; in an alley behind a house, the arrow; behind the inn's gable, the arrow](isotown/vice-masks.png)
+![Outside the gate behind the trees, the arrow, the party under it; inside the inn, the party and the innkeeper behind the counter, the other houses roofed; in an alley behind a house, the arrow and the wizard; behind the inn's gable, the arrow](isotown/vice-masks.png)
 
-Each screen has its own six sprite blocks (`$E000` and `$E180`, RAM under
-the KERNAL, which the VIC reads in bank 3), so a masked sprite changes
-with the screen it belongs to. The character set is there too, at
-`$F000`: at `$D000`, under the I/O, VICE's VIC showed the character ROM.
+Each screen has its own sixteen sprite blocks (`$E000` and `$E400`, RAM
+under the KERNAL, which the VIC reads in bank 3), so a masked sprite
+changes with the screen it belongs to. The character set is there too,
+at `$F000`: at `$D000`, under the I/O, VICE's VIC showed the character
+ROM.
+
+## People
+
+**The party.** The hero walks with two of the party, an archer and a
+wizard (`mkiso.py`'s `PARTY`), who start on his square and follow him.
+When he steps, the one behind him takes the square he left and the other
+the square the first left, so they come along in his footsteps, each
+beside the one ahead, through doorways and round corners, and only ever
+onto squares he has walked. When he steps back onto one of theirs, he and
+that one swap places (the other stays), and whoever is now beside him is
+the first to follow. They are masked as anyone is, and a roof hides them
+as it hides the town's people.
+
+**Sprites.** The party's three, Millford's five (three of whom are in
+shops, so hidden under a roof until you go in) and eight more standing in
+the streets for the experiment (`assets/iso.txt`'s `crowd` line) are
+sixteen people: twice the VIC's eight. `src/iso/isomux.s` shows them as
+the fight does (`src/fight/mux.s`): once a step the program sorts
+everyone shown by how high they stand and gives each a real sprite in
+turn, 7 down to 0 and round again; the first eight are set at the top of
+the frame, and each one after takes the sprite of the one eight before
+it, from a raster interrupt on the line that one is done with. Handing
+them out from 7 down keeps the painter's order among people too: of two
+that overlap, the nearer one is lower on the screen and has the lower
+sprite, drawn in front. One with no room (nine standing on two
+neighbouring rows) is left out of that frame; in Millford none ever was.
+The interrupt also does the flip, so a new screen and the sprites drawn
+for it change in the same frame.
 
 ## Tried and dropped
 
@@ -265,8 +299,10 @@ masks would do it, a square at a time).
 The experiment draws each town **offline**, in Python. The game can't
 work that way everywhere:
 
-- **Generated towns** (`tgen.s`) need the drawing done on the C64. The
-  way to do that cheaply is the same edge trick the engine uses for
+- **Generated towns** (`tgen.s`) can be generated ahead, a set of them,
+  and drawn offline as Millford is (above, "Against the engine"). Drawing
+  them on the C64 instead, as they are generated, would need a painter
+  there. The way to do that cheaply is the same edge trick the engine uses for
   coasts. The tool would emit a table from (surface above the diagonal,
   surface below it) to a character for every pair that can occur. The
   6502 painter would then write surface numbers into a cell buffer,
@@ -291,6 +327,11 @@ work that way everywhere:
   and probably the REU or the vault. It is best left until the towns are
   settled.
 
+- **People who walk.** The party follows the hero; the town's people
+  stand. Walking them (the game's towns do, in `town.c`) needs their
+  squares in the squares' table to change, and a mask looked up for each
+  every step, which the program already does.
+
 ## Suggested next steps
 
 1. Do an art pass in `assets/iso.txt`: furniture and signs, the castle's
@@ -298,8 +339,9 @@ work that way everywhere:
    ridges turn with the houses (`--ridge long`).
 2. Add smooth scrolling to `isotown` by borrowing `smooth.s`'s
    double buffer and colour chase.
-3. Write the C64-side painter (surface pairs to characters), so that
-   `tgen.s`'s towns and the castle work.
+3. Draw the castle, and a set of `tgen.s`'s towns generated ahead
+   (`tools/townref.py`), with `mkiso.py`, to see what the characters come
+   to across them.
 4. Then decide whether the town overlay (`src/ow/town.c`) draws this way
    behind a switch.
 
@@ -309,6 +351,7 @@ work that way everywhere:
 |---|---|
 | The program, its keys and its memory | `src/iso/isotown.inc` (head), `cfg/c64-iso.cfg`, `src/isotown.c` |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
+| The people's sprites, multiplexed | `src/iso/isomux.s` (head), `mx_plan()` in `isotown.inc` |
 | The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
 | The drawing, the roofs and their patches, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |

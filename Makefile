@@ -289,7 +289,7 @@ $(BUILD)/iso/%.o: src/iso/%.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
-$(DIST)/isotown.prg: $(DIST)/%.prg: $(BUILD)/%.o $(BUILD)/iso/iso_data.o \
+$(DIST)/isotown.prg: $(DIST)/%.prg: $(BUILD)/%.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
                      $(BUILD)/iso/isodraw.o cfg/c64-iso.cfg
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C cfg/c64-iso.cfg -m $(BUILD)/$*.map \
