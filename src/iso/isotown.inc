@@ -5,8 +5,8 @@
  *
  * Millford seen from above and to the south-east at 45 degrees, its houses
  * standing up off the ground (assets/iso.txt has the geometry and the art,
- * tools/mkiso.py draws it). Walk about it with W A S D, or the cursor keys
- * up and down.
+ * tools/mkiso.py draws it). Walk about it with W A S D, the cursor keys or
+ * a joystick in port 2; held, they walk on, as in the game (held()).
  *
  * What it shows, as a feasibility test, is that such a view is still the
  * open world's kind of screen: a multicolour character map which a window
@@ -25,7 +25,7 @@
  * The people are the party's three (the hero, and two who follow him:
  * step()), the town's own and the experiment's crowd (mkiso.py), up to
  * sixteen, each a sprite with its own block, multiplexed onto the VIC's
- * eight (src/iso/isomux.s; mx_plan() here makes its plan), always in
+ * eight (src/iso/isomux.s, which makes the plan too), always in
  * front of the town. What is nearer the viewer hides them through a mask:
  * each square has the number of one, roofed (mr[]) and with its building
  * open (mo[]), of iso_masks[]'s, which says which of a sprite's pixels
@@ -36,9 +36,8 @@
  * in a building that is roofed are not shown, as in the game. Where too
  * little of the hero would show (ISO_HID_*), a marker is shown instead, a
  * white arrow pointing down at him, blinking so that it is not taken for
- * part of the town. Each screen has its own sixteen sprite blocks ($E000
- * and $E400), so the masked sprites flip with the screen: isomux.s's
- * interrupt does the flip, with the plan made for it.
+ * part of the town. The party's blocks are masked for the squares they
+ * step from until half way, then for those they step onto (service()).
  *
  * The map is rows 0-21; rows 22-24 are the text window, as the engine's
  * (src/ow/stlow.s): the party's lines, or what is said over them until
@@ -47,15 +46,26 @@
  * Puyallup by mkiso.py), which isomux.s's split shows it in, so the map
  * has all 256 characters and the names need no letters put back.
  *
- * Moving is a square at a time, the camera following in characters:
- * a step north is S characters up and S right, one east 2S right. Smooth
- * scrolling is the engine's (src/ow/smooth.s) and is not attempted here.
+ * Moving is a square at a time, scrolled smoothly over eight frames, as
+ * the engine's (src/ow/smooth.s): a step east is 16 pixels, two a frame,
+ * one north 8 up and 8 right, a pixel a frame each way. The camera is in
+ * pixels (cam_x, cam_y), the hero held at the window's middle (camera());
+ * the fine scroll does the pixels and a flip to the other screen, drawn
+ * whole, each character crossed. walk() writes a step as a script for
+ * isomux.s's interrupt to play a frame at a time (the scroll, the camera's
+ * move, the party's walks, the flips) with the plan for its first frame,
+ * and queues the flips' screens; the main loop (service()) draws them,
+ * each as soon as the one before is shown, half a screen at a time, and
+ * changes the party's masks half way. A held key's next step is made
+ * while this one plays, once its screens are drawn, so that it follows
+ * with no frame between. A building's roof comes off or goes on with the
+ * steps before it all shown, the screen redrawn whole at the step's start.
  *
  * Memory: one load from $0801 (cfg/c64-iso.cfg), the buffers in BSS below
  * $C000; the VIC in bank 3, two screens at $C000 and $C400 (drawn into the
  * hidden one, then flipped), the text window's letters at $C800, the
- * map's character set at $F000 and the sprites
- * at $E000 and $E400, in the RAM under the KERNAL (256 characters,
+ * map's character set at $F000 and the sprites' blocks at $E000, in the
+ * RAM under the KERNAL (256 characters,
  * unpacked with the ROMs banked out, as a copy reads what it wrote; not at
  * $D000, under the I/O, where VICE's VIC shows the character ROM).
  */
@@ -63,11 +73,16 @@
 #include <c64.h>
 #include <cbm.h>
 #include <string.h>
+#include <peekpoke.h>
+
+#if ISO_S != 1
+#error "isotown scrolls a step a character: scale 1 only"
+#endif
 
 #define SCR_A    ((unsigned char *)0xC000)
 #define SCR_B    ((unsigned char *)0xC400)
 #define CHARS    ((unsigned char *)0xF000)  /* RAM under the KERNAL */
-#define SPRITES  ((unsigned char *)0xE000)  /* sixteen blocks a screen */
+#define SPRITES  ((unsigned char *)0xE000)  /* sixteen blocks */
 #define SPRBLOCK 128                    /* ($E000 & $3FFF) / 64 */
 #define NV       16                     /* people: sprites, multiplexed */
 #define D018_A   0x0C                   /* screen +$0000, chars +$3000 */
@@ -77,25 +92,40 @@
 #define TEXT_A   (SCR_A + MAPROWS * 40)
 #define TEXT_B   (SCR_B + MAPROWS * 40)
 #define TEXT_C   ((unsigned char *)0xD800 + MAPROWS * 40)
-#define EVLAST   0xDC                   /* isomux.s's: no event after it */
+#define EVLAST   0xD5                   /* isomux.s's: no event after it */
+#define YMAX     0xCD                   /* and nobody below it */
+#define STEPF    8                      /* frames a step */
 #define PROBE ((unsigned char *)0xCF00)
 #define JIFFY (*(unsigned char *)0xA2)
 
 #define K_UP    0x91
 #define K_DOWN  0x11
+#define K_LEFT  0x9D
+#define K_RIGHT 0x1D
 
-extern unsigned char *bl_src, *bl_dst, bl_stride;
+extern unsigned char *bl_src, *bl_dst, *bl_cb, bl_stride, bl_rows;
+extern unsigned char mx_cbuf[];
 extern const unsigned char *lz_src;
 extern unsigned char *lz_dst, *lz_end;
-void iso_blit(void);
-void iso_colour(void);
+void iso_build(void);
+void iso_mask(void);
+extern const unsigned char *mk_src, *mk_mask;
+extern unsigned char *mk_dst;
 void iso_unpack(void);
 void iso_unpack_ram(void);
 void mx_start(void);
-extern unsigned char mx_pending, mx_cur, mx_bg;
-extern unsigned char p_x[32], p_y[32], p_bit[32], p_msb[32], p_num[32];
-extern unsigned char p_ptr[32], p_col[32], p_line[32];
-extern unsigned char p_n[32], p_ena[32], p_d018[32];
+extern volatile unsigned char mx_pending, mx_ready, sc_f;
+extern unsigned char mx_cur, mx_bg, mx_shown;
+extern unsigned char p_x[32], p_xh[32], p_y[32], p_bit[32], p_num[32];
+extern unsigned char p_ptr[32], p_col[32], p_mov[32], p_line[32];
+extern unsigned char p_n[32], p_ena[32];
+extern unsigned char sc_n[2], sc_d011[18], sc_d016[18], sc_dx[18];
+extern unsigned char sc_dxh[18], sc_flip[18];
+extern signed char sc_dy[18], mv_x[54], mv_y[54];
+/* The script written, beside the one the interrupt plays: its frames at
+   sb (0 or 9) of each table, the party's walks at mb (0 or 27), its
+   length at sc_n[sn]; the plan at mx_cur ^ 16 has it. */
+static unsigned char sb, mb, sn;
 
 unsigned char iso_ccol[256];            /* the characters' own colours */
 
@@ -103,26 +133,19 @@ static unsigned char map[ISO_MAPBUF], sq[ISO_SQBUF];
 static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
 static unsigned char patch[ISO_PATCHBUF], saved[ISO_PATCHBUF];
 static unsigned char open_b;            /* the building open, 0 none */
-static const unsigned char wide[16] = {     /* a mask's 4 pixels as 8 bits */
-    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
-    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
-};
 /* The people: 0 the hero, 1 and 2 the party following him (1 the nearer
    to him), then the town's; their squares, sprites (iso_spr[64 * n]) and
    colours. */
-static unsigned char wx[NV], wy[NV], shape[NV], wcol[NV];
-static unsigned char npeople;
-/* Each person's sprite as isomux.s wants it: y 0 for none shown */
-static unsigned int vs_x[NV];
-static unsigned char vs_y[NV], vs_ptr[NV];
-static unsigned char order[NV];         /* by y, for the plan */
+static unsigned char wx[NV], wy[NV], shape[NV];
+unsigned char wcol[NV], npeople;        /* (isomux.s's mx_plan() reads */
+void mx_plan(void);                     /* these, mp_x, mp_y and seen) */
 static unsigned char marked;            /* the marker is up (it blinks) */
-static unsigned char hero_y;            /* the hero's sprite's y */
-static unsigned char shown;             /* the screen shown: its $D018 */
+static unsigned char blank;             /* and blinked off */
 unsigned char mx_drops;                 /* left out of the last plan */
 static unsigned char blink;             /* the jiffy it last blinked */
-static unsigned char front;             /* 0: screen A is shown */
-static int cam_c, cam_r;                /* the window's top left */
+static unsigned char front;             /* the screen shown, 0 A, 1 B */
+int cam_x, cam_y;                /* the camera, in pixels */
+static unsigned char ox[ISO_PARTY], oy[ISO_PARTY];   /* where they were */
 
 static void unpack(const unsigned char *src, unsigned char *dst,
                    unsigned int n)
@@ -188,30 +211,72 @@ static void open_building(unsigned char b)
     PROBE[5] = JIFFY - t;
 }
 
-/* Person i: where its sprite is in the window (mkiso.py's sprite_xy()),
-   and its shape, masked as its square says (mr[], or mo[] in the building
-   open; the hero's marker where the square's hid bit says), into its block
-   for the back screen (blk, block number ptr). Nobody shows in a roofed
-   building. */
-static void place(unsigned char i, unsigned char *blk, unsigned char ptr)
+/* Where square (x, y) is, in the map's pixels: the left of its ground
+   (sx) and the character row of its ground (sy). */
+static int sx, sy;
+static void at_square(unsigned char x, unsigned char y)
 {
-    unsigned char x = wx[i], y = wy[i];
     unsigned char d = iso_h - 1 - y;
-    int c0 = ISO_S * (2 * x + d);
-    int px = (c0 - cam_c) * 8 + 4 * ISO_S + 24;
-    int py = (iso_y0 - ISO_S * d - cam_r) * 8 - 6 - 4 * ISO_S
-             - 16 * (ISO_S - 1) + 50;
+
+    sx = 8 * (2 * x + d);
+    sy = 8 * (iso_y0 - d);
+}
+
+/* The camera (the map's pixel at the window's top left) for the hero at
+   (hx, hy) in the map's pixels: him in the middle, the window kept on the
+   map (isomux.s's mx_script() the same, CAM_X and CAM_Y). At rest the
+   camera is 3 into a character across and 4 down: a step north or south
+   (a pixel a frame each way) crosses a character both ways on the same
+   frame, the fifth or fourth, so it flips once; east (two a frame) on the
+   third and seventh, west on the second and sixth. */
+#define CAM_X 149
+#define CAM_Y 92
+static unsigned int cx, cy;
+extern unsigned int cx_max, cy_max;     /* (isomux.s's, set by main()) */
+static void camera(unsigned int hx, unsigned int hy)
+{
+    cx = 0;
+    if (hx >= CAM_X) {
+        cx = hx - CAM_X;
+        if (cx > cx_max) {
+            cx = cx_max;
+        }
+    }
+    cy = 0;
+    if (hy >= CAM_Y) {
+        cy = hy - CAM_Y;
+        if (cy > cy_max) {
+            cy = cy_max;
+        }
+    }
+}
+
+/* The window at the camera (cx, cy)'s character to be drawn into screen
+   scr (0 A, 1 B), and its colours into mx_cbuf, for the next flip: by
+   iso_build(), half at a time (bl_left rows left). */
+static unsigned char bl_left;
+static void build(int x, int y, unsigned char scr)
+{
+    bl_src = map + (y >> 3) * iso_mapw + (x >> 3);
+    bl_stride = iso_mapw;
+    bl_dst = scr ? SCR_B : SCR_A;
+    bl_cb = mx_cbuf;
+    bl_left = MAPROWS;
+}
+
+/* Person i's block, as it stands on (x, y): its shape masked as the
+   square says (mr[], or mo[] in the building open; the hero's marker where
+   the square's hid bit says), or nothing in a roofed building. 0 then. */
+static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
+{
     unsigned int at = y * iso_w + x;
     unsigned char f = sq[at];
     unsigned char b = ISO_BLD(f);
     const unsigned char *src = iso_spr + 64 * shape[i];
     const unsigned char *mask;
-    unsigned char hid, r, k;
+    unsigned char *blk = SPRITES + 64 * i;
+    unsigned char hid;
 
-    vs_y[i] = 0;
-    if (px < 0 || px > 343 || py < 30 - 21 * ISO_S || py > EVLAST) {
-        return;
-    }
     if (b == 0) {
         mask = iso_masks + 16 * mr[at];
         hid = f & ISO_HID_ROOFED;
@@ -219,141 +284,213 @@ static void place(unsigned char i, unsigned char *blk, unsigned char ptr)
         mask = iso_masks + 16 * mo[at];
         hid = f & ISO_HID_OPEN;
     } else {
-        return;                         /* under its roof */
+        memset(blk, 0, 48);             /* under its roof */
+        return 0;
     }
     if (i == 0) {
-        hero_y = (unsigned char)py;
+        marked = 0;
         if (hid) {
             src = iso_spr + 64 * ISO_MARKER;    /* unmasked */
             mask = iso_masks;
             marked = 1;
+            blank = 0;
         }
     }
-    blk += 64 * i;
-    for (r = 0; r < 16; ++r) {
-        k = mask[r];
-        blk[0] = *src++ & ~wide[k >> 4];
-        blk[1] = *src++ & ~wide[k & 15];
-        blk[2] = 0;
-        ++src;
-        blk += 3;
-    }
-    vs_x[i] = px;
-    vs_y[i] = (unsigned char)py;
-    vs_ptr[i] = ptr + i;
+    mk_src = src;
+    mk_mask = mask;
+    mk_dst = blk;
+    iso_mask();
+    return 1;
 }
 
-/* The plan for isomux.s, into the one not on show, for the screen d018:
-   the people shown sorted by y (west first where level: the east one is
-   nearer, so it is drawn in front, with the lower sprite), each given real
-   sprite 7, 6 ... 0 and round again, the ninth on taking the eighth before
-   it's 22 lines after that one's y, if it stands 3 lines below that. */
-static void mx_plan(unsigned char d018)
+/* Person i, standing on (x, y): its sprite's place with the camera at 0
+   (mkiso.py's sprite_xy()), the town's people's once. */
+int mp_x[NV], mp_y[NV];
+unsigned char byy[NV];                  /* the town's people by y, x; the party */
+static void place(unsigned char i, unsigned char x, unsigned char y)
 {
-    unsigned char n = 0, i, j, a, b, k, r, y, line, e, base;
-    static unsigned char last_y[8];
-
-    while (mx_pending) {
-    }
-    for (i = 0; i < npeople; ++i) {
-        if (vs_y[i]) {
-            order[n++] = i;
-        }
-    }
-    for (i = 1; i < n; ++i) {
-        a = order[i];
-        j = i;
-        while (j) {
-            b = order[j - 1];
-            if (vs_y[b] < vs_y[a]) {
-                break;
-            }
-            if (vs_y[b] == vs_y[a] && vs_x[b] <= vs_x[a]) {
-                break;
-            }
-            order[j] = b;
-            --j;
-        }
-        order[j] = a;
-    }
-    base = mx_cur ^ 16;
-    k = 0;
-    mx_drops = 0;
-    for (i = 0; i < n; ++i) {
-        a = order[i];
-        y = vs_y[a];
-        r = 7 - (k & 7);
-        line = 0;
-        if (k >= 8) {
-            line = last_y[r] + 22;
-            if (line > EVLAST || y < line + 3) {
-                ++mx_drops;             /* no room for it this frame */
-                continue;
-            }
-        }
-        e = base + k;
-        p_x[e] = (unsigned char)vs_x[a];
-        p_y[e] = y;
-        p_num[e] = r;
-        p_bit[e] = 1 << r;
-        p_msb[e] = vs_x[a] > 255 ? p_bit[e] : 0;
-        p_ptr[e] = vs_ptr[a];
-        p_col[e] = wcol[a];
-        p_line[e] = line;
-        last_y[r] = y;
-        ++k;
-    }
-    p_n[base] = k;
-    p_ena[base] = k >= 8 ? 0xFF : (unsigned char)(0xFF00 >> k);
-    p_d018[base] = d018;
-    mx_pending = 1;
+    at_square(x, y);
+    mp_x[i] = sx + 35;
+    mp_y[i] = sy + 44;
 }
 
-static void show(void)
+/* The flips to draw, in order (a ring of eight): each one's camera and
+   the screen it goes to (0 A, 1 B). front is the screen in front once all
+   of them are shown. */
+static unsigned char fq_n, fq_i;
+static int fq_x[8], fq_y[8];
+static unsigned char fq_s[8];
+
+/* A flip at the script's frame f, to the camera (cx, cy)'s window, drawn
+   into the screen behind the last one queued. */
+static void add_flip(unsigned char f)
 {
-    unsigned char hx = wx[0], hy = wy[0];
-    unsigned char d = iso_h - 1 - hy;
-    unsigned char mapw = iso_mapw;
-    unsigned char maph = iso_maph;
-    unsigned char *back;
-    unsigned char *blk;
-    unsigned char i;
+    unsigned char k = fq_n & 7;
 
-    /* the hero's middle, 1.5S characters into his square, mid-screen */
-    cam_c = ISO_S * (2 * hx + d) + (3 * ISO_S) / 2 - 20;
-    if (cam_c < 0) {
-        cam_c = 0;
-    }
-    if (cam_c > mapw - 40) {
-        cam_c = mapw - 40;
-    }
-    cam_r = (int)(iso_y0 - ISO_S * d) - 12;
-    if (cam_r < 0) {
-        cam_r = 0;
-    }
-    if (cam_r > maph - MAPROWS) {
-        cam_r = maph - MAPROWS;
-    }
-    open_building(ISO_BLD(sq[hy * iso_w + hx]));
-    back = front ? SCR_A : SCR_B;
-    bl_src = map + cam_r * mapw + cam_c;
-    bl_stride = mapw;
-    bl_dst = back;
-    iso_blit();
-
-    marked = 0;
-    blk = SPRITES + (front ? 0 : 0x400);
-    for (i = 0; i < npeople; ++i) {
-        place(i, blk, SPRBLOCK + (front ? 0 : NV));
-    }
-
-    shown = front ? D018_A : D018_B;    /* flipped to at the frame's top */
-    mx_plan(shown);
     front ^= 1;
-    while (mx_pending) {
+    fq_x[k] = cx;
+    fq_y[k] = cy;
+    fq_s[k] = front;
+    ++fq_n;
+    sc_flip[sb + f] = front ? D018_B : D018_A;
+}
+
+/* The party's masks for where they now stand, due when the plan at
+   due_cur is on show and its script at frame STEPF / 2 (or its last);
+   party_ok while their blocks are for where they stand (wx, wy). */
+static unsigned char due, due_cur, party_ok;
+
+/* What the main loop does while a step plays: the next flip's screen
+   drawn as soon as the one before it is shown (mx_ready clear), and the
+   party's masks changed when due. */
+static void service(void)
+{
+    unsigned char k;
+
+    if (bl_left) {
+        bl_rows = MAPROWS / 2;
+        iso_build();
+        bl_left -= MAPROWS / 2;
+        if (!bl_left) {
+            mx_ready = 1;
+        }
+    } else if (fq_i != fq_n && !mx_ready) {
+        k = fq_i & 7;
+        build(fq_x[k], fq_y[k], fq_s[k]);
+        ++fq_i;
     }
+    if (!due || mx_pending) {
+        return;
+    }
+    if (mx_cur != due_cur) {
+        return;
+    }
+    k = sc_f;
+    if (k < STEPF / 2) {
+        if (k < sc_n[sn]) {
+            return;
+        }
+    }
+    for (k = 0; k < ISO_PARTY; ++k) {
+        dress(k, wx[k], wy[k]);
+    }
+    due = 0;
+    party_ok = 1;
+}
+
+/* Nothing left to draw, show or play */
+static unsigned char idle(void)
+{
+    if (fq_i != fq_n) {
+        return 0;
+    }
+    if (bl_left) {
+        return 0;
+    }
+    if (mx_ready) {
+        return 0;
+    }
+    if (mx_pending) {
+        return 0;
+    }
+    if (due) {
+        return 0;
+    }
+    return sc_f >= sc_n[sn];
+}
+
+static void finish(void)
+{
+    while (!idle()) {
+        service();
+    }
+}
+
+/* The party's walk (ox, oy to wx, wy) as a script of STEPF frames from
+   the camera at (cam_x, cam_y), or none (steps 0), and its plan, for the
+   interrupt to take up when the one playing is done: the screen redrawn
+   whole at frame 0 if redraw (a roof on or off: the last step finished
+   first). Its flips are queued for service() to draw. mp_x, mp_y have the
+   party where they were (ox, oy); then where they go. */
+static unsigned char shown_b = 0xFF;   /* the building open when the
+                                           town's people were dressed */
+unsigned char seen[NV];                 /* and which of them show */
+
+void mx_script(void);
+extern unsigned char ms_n, ms_sb, ms_mb, ms_flip[9];
+extern unsigned int ms_hx, ms_hy;
+extern signed char ms_pvx[ISO_PARTY], ms_pvy[ISO_PARTY];
+
+static void walk(unsigned char steps, unsigned char redraw)
+{
+    int gx[ISO_PARTY], gy[ISO_PARTY];
+    unsigned char f, i;
+
+    sn = (mx_cur ^ 16) ? 1 : 0;
+    sb = sn ? 9 : 0;
+    mb = sn ? 27 : 0;
+    memset(sc_flip + sb, 0, 9);
+    if (shown_b != open_b) {            /* the town's people in a building */
+        for (i = ISO_PARTY; i < npeople; ++i) {     /* whose roof has */
+            f = ISO_BLD(sq[wy[i] * iso_w + wx[i]]); /* come off or gone */
+            if (shown_b != 0xFF) {                  /* on (all, at first) */
+                if (!f) {
+                    continue;
+                }
+                if (f != open_b) {
+                    if (f != shown_b) {
+                        continue;
+                    }
+                }
+            }
+            seen[i] = dress(i, wx[i], wy[i]);
+        }
+        shown_b = open_b;
+    }
+    for (i = 0; i < ISO_PARTY; ++i) {
+        if (!party_ok) {
+            dress(i, ox[i], oy[i]);
+        }
+        at_square(wx[i], wy[i]);        /* a frame's walk: -2 to 2 */
+        gx[i] = sx + 35;
+        gy[i] = sy + 44;
+        ms_pvx[i] = (signed char)((gx[i] - mp_x[i]) >> 3);
+        ms_pvy[i] = (signed char)((gy[i] - mp_y[i]) >> 3);
+        seen[i] = 1;
+    }
+    party_ok = 0;
+    ms_hx = mp_x[0] - 35;               /* the hero, in the map's pixels */
+    ms_hy = mp_y[0] - 44;
+    ms_n = steps;
+    ms_sb = sb;
+    ms_mb = mb;
+    mx_script();
+    cx = cam_x;
+    cy = cam_y;
+    if (redraw) {
+        add_flip(0);
+    }
+    for (f = 1; f <= steps; ++f) {      /* the camera's at each flip */
+        if (ms_flip[f]) {
+            cx = cam_x + (sc_dx[sb + f] | (sc_dxh[sb + f] << 8));
+            cy = cam_y + sc_dy[sb + f];
+            add_flip(f);
+        }
+    }
+    cx = cam_x + (sc_dx[sb + steps] | (sc_dxh[sb + steps] << 8));
+    cy = cam_y + sc_dy[sb + steps];
+    sc_n[sn] = steps;
+    mx_plan();
+    for (i = 0; i < ISO_PARTY; ++i) {
+        mp_x[i] = gx[i];
+        mp_y[i] = gy[i];
+    }
+    due_cur = mx_cur ^ 16;
+    due = 1;
+    mx_pending = 1;
+    cam_x = cx;
+    cam_y = cy;
     blink = JIFFY;
-    iso_colour();
 }
 
 /* The text window, rows 22-24 of both screens (isomux.s's split shows them
@@ -529,9 +666,27 @@ static void step(unsigned char x, unsigned char y)
     wy[0] = y;
 }
 
+/* A way held down, as the engine's held() (src/ow/engine.c): the stick
+   in port 2, or a key still down in the keyboard's matrix (W 9, S 13,
+   A 10, D 18, the cursor keys 7 and 2 with or without shift), as the key
+   it would type; 0 for none. */
+static unsigned char held(void)
+{
+    unsigned char k = PEEK(0xCB), shift = PEEK(0x28D) & 1;
+    unsigned char j = ~PEEK(0xDC00) & 0x0F;
+
+    if ((j & 1) || k == 9) return 'w';
+    if ((j & 2) || k == 13) return 's';
+    if ((j & 4) || k == 10) return 'a';
+    if ((j & 8) || k == 18) return 'd';
+    if (k == 7) return shift ? 'w' : 's';
+    if (k == 2) return shift ? 'a' : 'd';
+    return 0;
+}
+
 int main(void)
 {
-    unsigned char k, nx, ny, i;
+    unsigned char k, nx, ny, i, b, redraw;
 
     VIC.spr_ena = 0;
     VIC.bordercolor = COLOR_BLACK;
@@ -539,18 +694,16 @@ int main(void)
     VIC.bgcolor1 = iso_pal[1];
     VIC.bgcolor2 = iso_pal[2];
     memset(SCR_A, 0, 0x800);
-    memset(SPRITES, 0, 0x800);          /* (rows 16-20 are never written) */
+    memset(SPRITES, 0, 0x400);          /* (rows 16-20 are never written) */
     VIC.spr_mcolor = 0xFF;
     VIC.spr_bg_prio = 0;
-#if ISO_S == 2
-    VIC.spr_exp_x = VIC.spr_exp_y = 0xFF;
-#endif
     VIC.spr_mcolor0 = COLOR_BLACK;
     VIC.spr_mcolor1 = COLOR_LIGHTRED;
     VIC.ctrl2 |= 0x10;                  /* multicolour characters */
     VIC.addr = D018_B;                  /* (a blank screen) */
     CIA2.pra &= 0xFC;                   /* bank 3: $C000-$FFFF */
     front = 1;
+    mx_shown = D018_B;
 
     for (i = 0; i < ISO_PARTY; ++i) {   /* the party all on his square */
         wx[i] = iso_start_x;
@@ -565,23 +718,85 @@ int main(void)
         wcol[ISO_PARTY + i] = iso_npc_col[i];
     }
     npeople = ISO_PARTY + iso_npc_n;
+    for (i = 0; i < npeople; ++i) {
+        place(i, wx[i], wy[i]);
+    }
+    for (i = ISO_PARTY; i < npeople; ++i) {     /* (once: they stand still) */
+        k = i;
+        for (b = i - ISO_PARTY; b; --b) {
+            nx = byy[b - 1];
+            if (mp_y[nx] < mp_y[k]) {
+                break;
+            }
+            if (mp_y[nx] == mp_y[k]) {
+                if (mp_x[nx] <= mp_x[k]) {
+                    break;
+                }
+            }
+            byy[b] = nx;
+        }
+        byy[b] = k;
+    }
+    for (i = 0; i < ISO_PARTY; ++i) {
+        byy[npeople - ISO_PARTY + i] = i;
+    }
+    cx_max = (iso_mapw - 40) * 8;
+    cy_max = (iso_maph - MAPROWS) * 8;
     load_town();
     unpack(iso_text, TEXTCH, ISO_TEXTLEN);
     mx_bg = iso_pal[0];
     say("Millford. WASD or the cursor keys to walk.", COLOR_YELLOW);
     mx_start();
-    show();
+    for (i = 0; i < ISO_PARTY; ++i) {
+        ox[i] = wx[i];
+        oy[i] = wy[i];
+    }
+    at_square(wx[0], wy[0]);
+    camera(sx, sy);
+    cam_x = cx;
+    cam_y = cy;
+    walk(0, 1);
+    finish();
     PROBE[2] = 1;
     PROBE[1] = 0x34;
     PROBE[0] = 0x51;
 
     for (;;) {
-        k = cbm_k_getin();
+        service();
+        if (due) {
+            continue;                   /* no next step yet, */
+        }
+        if (mx_pending) {
+            continue;
+        }
+        if (bl_left) {
+            continue;                   /* nor before this one's screens */
+        }
+        if (fq_i != fq_n) {
+            continue;
+        }
+        k = held();
+        if (k) {
+            POKE(0xC6, 0);              /* a tap is a step, not two */
+        } else {
+            k = cbm_k_getin();
+        }
         if (!k) {
-            if (marked && (unsigned char)(JIFFY - blink) >= 15) {
+            if (!marked) {
+                continue;
+            }
+            if (!idle()) {
+                continue;
+            }
+            if ((unsigned char)(JIFFY - blink) >= 15) {
                 blink = JIFFY;          /* four times a second */
-                vs_y[0] = vs_y[0] ? 0 : hero_y;
-                mx_plan(shown);
+                if (blank) {
+                    dress(0, wx[0], wy[0]);
+                } else {
+                    memset(SPRITES, 0, 48);
+                    blank = 1;
+                    party_ok = 0;
+                }
             }
             continue;
         }
@@ -591,20 +806,42 @@ int main(void)
             --ny;
         } else if (k == K_DOWN || k == 's') {
             ++ny;
-        } else if (k == 'a') {
+        } else if (k == K_LEFT || k == 'a') {
             --nx;
-        } else if (k == 'd') {
+        } else if (k == K_RIGHT || k == 'd') {
             ++nx;
         } else {
             continue;
         }
         if (sq[ny * iso_w + nx] & ISO_WALK) {
+            b = ISO_BLD(sq[ny * iso_w + nx]);
+            redraw = 0;
+            if (b && b != open_b) {     /* the roof off as he steps in, */
+                finish();               /* the steps before all shown */
+                open_building(b);
+                party_ok = 0;
+                redraw = 1;
+            }
+            for (i = 0; i < ISO_PARTY; ++i) {
+                ox[i] = wx[i];
+                oy[i] = wy[i];
+            }
             step(nx, ny);
+            walk(STEPF, redraw);
+            if (b != open_b) {          /* and on as he is out */
+                finish();
+                open_building(b);
+                party_ok = 0;
+                for (i = 0; i < ISO_PARTY; ++i) {
+                    ox[i] = wx[i];
+                    oy[i] = wy[i];
+                }
+                walk(0, 1);
+            }
             if (msg_up) {
                 party_lines();
             }
             ++PROBE[3];
-            show();
         }
     }
     return 0;

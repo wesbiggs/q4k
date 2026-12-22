@@ -23,10 +23,11 @@ make dist/isotown.prg
 tools/run.sh dist/isotown.prg
 ```
 
-Keys: `WASD`, or cursor up and down, to walk. The hero has two of the
-party with him, an archer and a wizard, who follow in his footsteps. A
-building's roof comes off when you step into it, and goes back on when
-you step out, as in the game's towns.
+Keys: `WASD`, the cursor keys or a joystick in port 2 to walk; hold one
+to keep walking. The view scrolls smoothly, a step over eight frames, as
+the game's does. The hero has two of the party with him, an archer and a
+wizard, who follow in his footsteps. A building's roof comes off when you
+step into it, and goes back on when you step out, as in the game's towns.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -77,11 +78,12 @@ correct occlusion for this projection.
 | The text window's character set: 96 letters and three names | 1,200 bytes (867 packed) |
 | Characters where two surfaces wanted different own colours | 122 roofed, 526 in the patches |
 | A building's roof off or on again | 1 jiffy (unpack a patch, swap it in) |
-| Copying a 40 × 22 window into the back screen | ~16,000 cycles (counted from the code) |
-| Colour RAM from the screen | ~20,000 cycles (counted) |
+| Drawing the back screen, 40 × 22, and its colours into a buffer | ~23,000 cycles (1,050 a row, counted), in two halves |
+| The flip's copy of that buffer into colour RAM | ~9,500 cycles, in the interrupt, ahead of the beam |
+| A step's script and the sprites' plan | ~1,500 + ~3,000 cycles |
 | The text window's split | about 190 cycles a frame, most of it a wait |
 | People on screen | up to 16: the party's three, the town's five and the experiment's crowd of eight, multiplexed (below, "People") |
-| The whole program | 12.2 KB: 5.5 KB of code (cc65's library some of it), 6.2 KB of data |
+| The whole program | 15.0 KB: 8.7 KB of code (cc65's library some of it), 6.2 KB of data; smooth scrolling is 3.1 KB of the code |
 
 The largest a town can be (40 × 25) would be a map of 4.3 KB.
 
@@ -96,9 +98,9 @@ uses for the same job, for Millford:
 | The town as data | 278 bytes (30 × 22 squares, run-length packed) | 4,257 bytes packed, and 784 of masks | **about 18 times** |
 | Its characters | the town tile set, 159, shared by every town (2,382 bytes with its metatiles) | 181, Millford's own: another town would add its own | over the 160 the text font leaves |
 | In memory while there | `local[]` (2 KB) and `WORLD` (4 KB) | map 3,500, squares and masks 3,024, patch buffers 418, colours 256: 7.2 KB | about 1.2 times |
-| Code to show it and walk it | the overlay's 9,015 bytes, of which `town.c` 5,389, the roofs a part of it | 4.4 KB with the party following and the multiplexer, but with nothing of the people's walking, talk or the generator | |
+| Code to show it and walk it | the overlay's 9,015 bytes, of which `town.c` 5,389, the roofs a part of it | 7.5 KB with smooth scrolling, the party following and the multiplexer, but with nothing of the people's walking, talk or the generator | |
 | Generated towns (`tgen.s`, 890 bytes) | drawn from the same tiles | drawn offline too: a set of them, generated and drawn ahead, on the disk | disk space, not code |
-| Per step | the window copy and colour chase | the same, and 16 bytes ANDed a sprite | about the same |
+| Per step | the screen shifted, a column or row added, and the colour chase | a screen drawn whole for each character crossed (two a step east or west, one north or south), and 16 bytes ANDed a sprite | about the same |
 
 So the view itself is cheap to show; what it costs is data, and the
 reason is that each town is drawn ahead, whole, rather than built from a
@@ -211,11 +213,11 @@ simply hidden, the party's two too.
 
 ![Outside the gate behind the trees, the arrow, the party under it; inside the inn, the party and the innkeeper behind the counter, the other houses roofed; in an alley behind a house, the arrow and the wizard; behind the inn's gable, the arrow](isotown/vice-masks.png)
 
-Each screen has its own sixteen sprite blocks (`$E000` and `$E400`, RAM
-under the KERNAL, which the VIC reads in bank 3), so a masked sprite
-changes with the screen it belongs to. The character set is there too,
-at `$F000`: at `$D000`, under the I/O, VICE's VIC showed the character
-ROM.
+The sixteen sprite blocks are at `$E000`, RAM under the KERNAL, which
+the VIC reads in bank 3. A step's party is masked for the squares they
+step from until half way, then for the squares they step onto. The
+character set is there too, at `$F000`: at `$D000`, under the I/O,
+VICE's VIC showed the character ROM.
 
 ## People
 
@@ -244,6 +246,54 @@ sprite, drawn in front. One with no room (nine standing on two
 neighbouring rows) is left out of that frame; in Millford none ever was.
 The interrupt also does the flip, so a new screen and the sprites drawn
 for it change in the same frame.
+
+## Smooth scrolling
+
+A step is eight frames, as the engine's: east or west 16 pixels, two a
+frame; north or south 8 up and 8 across, a pixel a frame each way. The
+camera is in pixels, the hero held in the middle of the window and the
+window kept on the map. The hardware's fine scroll does the pixels, and
+each time the camera crosses a character the screen flips to the other
+one, drawn whole from the town's character map (in the engine the back
+screen is the front one shifted, with a new row or column; here the town
+is one map of characters already, so a window copy is all it takes, and
+costs the same).
+
+`walk()` writes a step as a **script**, frame by frame: the fine scroll,
+how far the camera has moved, how far each of the party has walked, and
+which frames flip. `isomux.s`'s interrupt plays it a frame at a frame,
+moving every sprite back by the camera's move and the party on by their
+walk, so the step keeps time whatever the program is doing. The program
+meanwhile draws the next flip's screen into the hidden one (half at a
+time, `service()`), as soon as the one before is shown; a flip whose
+screen is not drawn yet waits, the frame before it shown again. Two
+scripts and two plans are kept, so the next step is made while this one
+plays and the interrupt takes it up the frame after this one's last: a
+held key walks on with no frame between steps, and a key at rest starts
+the step on the next frame.
+
+The time is tight in places, and three things make it fit:
+
+- **Where the camera rests.** At rest the camera is 3 pixels into a
+  character across and 4 down. A step north or south then crosses a
+  character both ways on the same frame (the fifth or fourth), so it
+  flips once, not twice; east flips on the third and seventh frames,
+  west on the second and sixth. From 2 and 2, a step north flipped on
+  the third and sixth, and the sixth's screen could not be drawn in time.
+- **What comes first.** The flips' screens of the step that is playing
+  are drawn before anything of the next step is made, and the party's
+  masks are changed between the halves of a screen.
+- **Assembly where C was slow.** The plan (sorting the people, handing
+  out the sprites) and the script are in `isomux.s`; in C they took four
+  frames between a key and the step. The town's people are handed to the
+  sort already in order, so it has only the party to move.
+
+What is left: a step west from rest shows its first frame twice (its
+first flip is on the second frame, and its screen takes nearly two to
+draw), and stepping into or out of a building pauses about six frames,
+the steps before it finished, the roof patched (a jiffy), the people
+inside dressed and the screen redrawn whole. Near the map's edges, where
+the camera stops, a step's flips can come sooner and wait.
 
 ## The text window
 
@@ -354,12 +404,13 @@ work that way everywhere:
   pictures drawn ahead, one per size of building. Surfaces with
   see-through pixels (the signs, the trees' trunks) need their
   combinations listed too, or have to go.
-- **Smooth scrolling**: `smooth.s` already builds the back screen by
-  copying the front shifted, plus a new row or column. Here the new
-  row or column would come from the town's character map instead of
-  being expanded from metatiles. A step east is two characters, as now; a
-  step north is one character up and one right, which is a diagonal shift
-  the engine already makes for its aslant moves.
+- **Smooth scrolling**: `isotown` does it (above, "Smooth scrolling"),
+  with a script per step played by the interrupt. In the engine,
+  `smooth.s` builds the back screen by copying the front shifted, plus a
+  new row or column; here the new row or column would come from the
+  town's character map instead of being expanded from metatiles. A step
+  north is a diagonal shift, which the engine already makes for its
+  aslant moves.
 - **Characters**: this view wants about 180 for a town, each town its
   own, and the engine's text window takes 96 of the 256. Giving the
   window a set of its own frees them (below, "The text window"), at the
@@ -381,8 +432,7 @@ work that way everywhere:
 1. Do an art pass in `assets/iso.txt`: furniture and signs, the castle's
    glyphs (water, drawbridge, throne room); and decide whether the roofs'
    ridges turn with the houses (`--ridge long`).
-2. Add smooth scrolling to `isotown` by borrowing `smooth.s`'s
-   double buffer and colour chase.
+2. Talking to people, as the game's towns do.
 3. Draw the castle, and a set of `tgen.s`'s towns generated ahead
    (`tools/townref.py`), with `mkiso.py`, to see what the characters come
    to across them.
@@ -394,8 +444,9 @@ work that way everywhere:
 | | |
 |---|---|
 | The program, its keys and its memory | `src/iso/isotown.inc` (head), `cfg/c64-iso.cfg`, `src/isotown.c` |
+| A step, smooth: its script, the flips' screens drawn | `walk()`, `service()` in `isotown.inc`; `mx_script()` and the interrupt in `src/iso/isomux.s` |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
-| The people's sprites, multiplexed, and the text window's split | `src/iso/isomux.s` (head), `mx_plan()` in `isotown.inc` |
+| The people's sprites, multiplexed, and the text window's split | `src/iso/isomux.s` (head), its `mx_plan()` |
 | The text window's lines | `say()` and `party_lines()` in `isotown.inc`; its letters and names, `text_set()` in `tools/mkiso.py` |
 | The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |

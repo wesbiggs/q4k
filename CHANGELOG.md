@@ -230,10 +230,11 @@ classic game's.
   `dist/isotown.prg`, Millford seen from above and to the south-east at 45
   degrees, its houses and walls standing up off the ground under thatch
   roofs, gabled to the front and standing out past the walls, to walk about
-  (`tools/run.sh dist/isotown.prg`; `WASD` or cursor up and down to walk)
-  with two of the party following, among more people than the C64 has
-  sprites for, and the party's lines under the map as in the game. A building's roof comes off when you step into it, as in the game's
-  towns. Whatever is nearer hides people pixel by pixel (a head over a
+  (`tools/run.sh dist/isotown.prg`; `WASD`, the cursor keys or a joystick,
+  held to keep walking), scrolling smoothly as the game does, with two of
+  the party following, among more people than the C64 has sprites for, and
+  the party's lines under the map as in the game. A building's roof comes
+  off when you step into it, as in the game's towns. Whatever is nearer hides people pixel by pixel (a head over a
   hedge, a body through a tree); where the hero would be all but hidden, a
   blinking white arrow points down at him.
   `tools/mkiso.py` draws it from `assets/iso.txt`, and with `--scene` a
