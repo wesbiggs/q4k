@@ -79,6 +79,10 @@
  * what the open world's programs keep (the game block, the RAM under the
  * ROMs). The town's tune plays on from the engine (src/lib/ow_play.s), a
  * frame at a time from isomux.s's interrupt.
+ *
+ * For tests (tools/screendump.py), as the engine: steps can be typed, and
+ * stage 2 is published whenever the hero stands still with nothing typed
+ * left (1 while a step is under way).
  */
 
 #include <c64.h>
@@ -799,7 +803,7 @@ static void go(const char *next)
     CIA1.icr = 0x81;
     asm("cli");
     VIC.spr_ena = 0;
-    VIC.ctrl1 &= 0xEF;
+    VIC.ctrl1 &= 0x6F;
     owt_music_off();
     ow_back(next);
 }
@@ -869,7 +873,8 @@ int main(void)
     while (!ow_cload(hi_file, 0)) {     /* RODATA, from $5000 */
     }
     VIC.spr_ena = 0;
-    VIC.ctrl1 &= 0xEF;                  /* the screen off while it is made */
+    VIC.ctrl1 &= 0x6F;                  /* the screen off while it is made
+                                           (bit 7 clear: below) */
     town = G->place;
     load_town();
     VIC.bordercolor = COLOR_BLACK;
@@ -966,7 +971,15 @@ int main(void)
     cam_y = cy;
     walk(0, 1);
     finish();
-    VIC.ctrl1 |= 0x10;
+    /* The screen on. Bit 7 of $D011 read is the raster's line now, bit 8,
+       and written is bit 8 of the line the interrupt comes at: kept as
+       read below the 256th line, the interrupt would wait for a line no
+       frame has, and never come again (the text window's split with it).
+       So it is written clear, with the interrupt held off, which writes
+       $D011 itself. */
+    asm("sei");
+    VIC.ctrl1 = (VIC.ctrl1 & 0x7F) | 0x10;
+    asm("cli");
     PROBE[2] = 1;
     PROBE[1] = 0x34;
     PROBE[0] = 0x51;
@@ -992,11 +1005,12 @@ int main(void)
             k = cbm_k_getin();
         }
         if (!k) {
-            if (!marked) {
-                continue;
-            }
             if (!idle()) {
                 continue;
+            }
+            PROBE[2] = 2;               /* (for tests: standing still, */
+            if (!marked) {              /* nothing typed left, as the */
+                continue;               /* engine has it) */
             }
             if ((unsigned char)(JIFFY - blink) >= 15) {
                 blink = JIFFY;          /* four times a second */
@@ -1010,6 +1024,7 @@ int main(void)
             }
             continue;
         }
+        PROBE[2] = 1;
         nx = wx[0];
         ny = wy[0];
         if (k == K_UP || k == 'w') {
