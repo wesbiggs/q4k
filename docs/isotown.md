@@ -32,7 +32,9 @@ game's towns. Under the map are the party's lines, as the engine's.
 
 Where it stands (the steps are in "Making it the game's", below): the
 other towns are still the engine's town overlay (`src/ow/town.c`), and
-in Millford nobody talks yet, nor does `L`, `I`, `?` or saving.
+in Millford `L`, `I`, `?` and saving do nothing yet. Bumping into
+someone talks, shops or rests at the inn (owtalk, owtown), and Garrett's
+gate is shut to an unarmed party, as in the engine.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -443,9 +445,10 @@ work that way everywhere:
    none, so going in loads the overlay first; coming back from another
    program in Millford goes the same way, to the engine, to the overlay,
    to `owiso` where the party stood.
-2. Talk, shops and inns, Garrett's gate, the town's loot under `L`, the
-   castle's stair, people walking, `I`, `?` and saving: through owtalk and
-   owtown as the engine does, which come back to `owiso`.
+2. Talk, shops and inns, and Garrett's gate (**done**: `talk_to()`,
+   `gate_shut()` in `owiso.c`); the town's loot under `L`, the castle's
+   stair, people walking, `I`, `?` and saving: through owtalk, owtown and
+   owparty as the engine does, which come back to `owiso`.
 3. The castle, Wardlow and Ashcombe drawn (an art pass in
    `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
    and throne room).

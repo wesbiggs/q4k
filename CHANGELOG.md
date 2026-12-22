@@ -233,9 +233,10 @@ classic game's.
   C64 has sprites for, with the party's lines under it. A building's roof
   comes off when you step into it. Whatever is nearer hides people pixel
   by pixel (a head over a hedge, a body through a tree); where the hero
-  would be all but hidden, a blinking white arrow points down at him. For
-  now nobody there talks, and `L`, `I`, `?` and saving do nothing in it;
-  the other towns are drawn as before. `tools/mkiso.py` draws it from
+  would be all but hidden, a blinking white arrow points down at him. Its
+  people talk, and its shop and inn trade, as before, and Garrett still
+  keeps an unarmed party in; for now `L`, `I`, `?` and saving do nothing
+  there, and the other towns are drawn as before. `tools/mkiso.py` draws it from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
 

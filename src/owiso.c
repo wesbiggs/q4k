@@ -778,23 +778,83 @@ static const unsigned char robes[7] = {
    loaded back. */
 static unsigned int steps;
 
-static void leave(void)
+/* To another program of the open world, `next` (0: the engine, through
+   OW-DATA), the game block saying where the party is: the steps taken
+   counted as turns, the raster's interrupts stopped and the KERNAL's
+   again, on the CIA's timer (the music's pause counts its jiffies), the
+   screen off (the load is over the town) and the music paused where it
+   is, for the next to carry on with (OWB->song is the engine's still).
+   Never returns. */
+static const char ow_data[] = "ow-data";
+
+static void go(const char *next)
 {
     finish();
-    G->area = AREA_HOME;
-    G->x = OWG_GATE;
     G->game_turn += steps;
-    owt_nowait = ow_cached("ow-data");  /* (no drive: no wait) */
-    asm("sei");                 /* the raster's interrupts stopped, and */
-    VIC.imr = 0;                /* the KERNAL's again, on the CIA's timer */
-    VIC.irr = 0xFF;             /* (the music's pause counts its jiffies) */
+    owt_nowait = ow_cached(next ? next : ow_data);  /* (no drive: no wait) */
+    asm("sei");
+    VIC.imr = 0;
+    VIC.irr = 0xFF;
     POKEW(0x0314, 0xEA31);
     CIA1.icr = 0x81;
     asm("cli");
     VIC.spr_ena = 0;
-    VIC.ctrl1 &= 0xEF;          /* (and the screen off: the load is over */
-    owt_music_off();            /* the town) paused, for the engine */
-    ow_back(0);
+    VIC.ctrl1 &= 0xEF;
+    owt_music_off();
+    ow_back(next);
+}
+
+/* Out by a way out: the overworld, where the party went in. */
+static void leave(void)
+{
+    G->area = AREA_HOME;
+    G->x = OWG_GATE;
+    go(0);
+}
+
+/* A step into person n (of the town's: ISO_PARTY on): a conversation
+   (owtalk), a shop or an inn (owtown), as the engine's town has it
+   (town.c's talk_to()); a villager is a wall. Back from it, ow_back()
+   brings the engine, whose town overlay brings this program again with
+   the party where it stood (OWB_BACK). While it loads, the loader's icon
+   is the person, doubled, flashing in their colour (q4k/ow.h). */
+static const char owtalk[] = "owtalk";
+static const char owtown[] = "owtown";
+
+static void talk_to(unsigned char n)
+{
+    const TownEnt *e = ents + who[n];
+    const char *next = owtown;
+
+    switch (e->kind) {
+    case ENT_NPC:  OWB->mode = OWB_TALK; next = owtalk; break;
+    case ENT_SHOP: OWB->mode = OWB_SHOP; break;
+    case ENT_INN:  OWB->mode = OWB_INN;  break;
+    default:       return;
+    }
+    OWB->npc = OWB->arg = e->param;
+    OW_ICON_SRC = (unsigned int)(iso_spr + 64 * shape[n]);
+    OW_ICON_COL = wcol[n];
+    OW_ICON_MODE = OW_ICON_FLASH;
+    G->x = wx[0] - ISO_PAD;
+    G->y = wy[0] - ISO_PAD;
+    go(next);
+}
+
+/* Whether a step onto (x, y) is out of Millford before Garrett has armed
+   the party (the game's rule: nobody leaves without a weapon; town.c's
+   gate_shut()). */
+static const char unarmed[] = "Garrett would see you armed first.";
+
+static unsigned char gate_shut(unsigned char x, unsigned char y)
+{
+    if (G->quest_stage != Q_START) {
+        return 0;
+    }
+    if (town != TOWN_MILLFORD) {
+        return 0;
+    }
+    return tile_at(x, y) == T_EXIT;
 }
 
 /* The program's names on the disk: its read-only data's, which is not in
@@ -963,7 +1023,21 @@ int main(void)
         } else {
             continue;
         }
-        if (sq[ny * IT->w + nx] & ISO_WALK) {
+        if (!(sq[ny * IT->w + nx] & ISO_WALK)) {
+            for (i = ISO_PARTY; i < npeople; ++i) {
+                if (wx[i] == nx) {
+                    if (wy[i] == ny) {
+                        talk_to(i);     /* (returns for a villager) */
+                    }
+                }
+            }
+            continue;
+        }
+        if (gate_shut(nx, ny)) {
+            say(unarmed, COLOR_CYAN);
+            continue;
+        }
+        {
             b = ISO_BLD(sq[ny * IT->w + nx]);
             redraw = 0;
             if (b && b != open_b) {     /* the roof off as he steps in, */
