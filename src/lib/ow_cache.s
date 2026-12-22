@@ -9,7 +9,8 @@
 ;
 ; Where things are in the REU is the build's decision (tools/mkowcache.py,
 ; and q4k/owcache.inc's OWC_*): bank 0 holds a directory of 256 entries of 8
-; bytes at OWC_DIR, at 8 times a hash of the name -- the REU address of the
+; bytes at OWC_DIR, at 8 times a hash of the name (or the next free entry
+; after, owc_look) -- the REU address of the
 ; file's room (3 bytes), its length (2), where it loads (2), and a check
 ; byte from the name whose bit 0 says the file is there -- then the magic
 ; and the build's stamp at OWC_HDR, and the files' rooms from OWC_DATA up,
@@ -106,23 +107,16 @@ miss:   jsr     kload           ; not yet: loaded, and stashed at once,
         lda     #STASH
         jsr     owc_xfer
         inc     owc_ent+7       ; and there from now on
-        lda     #<(owc_ent+7)
-        sta     owc_xr
-        lda     #>(owc_ent+7)
-        sta     owc_xr+1
         lda     owc_slot
         ora     #7
         sta     owc_xr+2
         lda     owc_slot+1
         sta     owc_xr+3
-        lda     #OWC_BANK
-        sta     owc_xr+4
+        ldx     #<(owc_ent+7)
+        ldy     #>(owc_ent+7)
         lda     #1
-        sta     owc_xr+5
-        lda     #0
-        sta     owc_xr+6
-        lda     #STASH
-        jsr     owc_xfer
+        clc                     ; (stashed)
+        jsr     small
         inc     _cache_misses
         bne     done
         inc     _cache_misses+1
@@ -177,7 +171,10 @@ _ow_cached:
 ; owc_look: the name at ptr1 hashed (nlen its length), the magic and its
 ; entry fetched, and the transfer that would fetch it set up in owc_xr. C
 ; set if the cache has a place for it; then bit 0 of owc_ent+7 says it is
-; there. (tools/mkowcache.py's hashes() is this.)
+; there. An entry whose check is another's sends it to the next, until an
+; empty one (0: the bootstrap clears the directory), so two names that hash
+; alike both have a place: the build puts the second where this finds it.
+; (tools/mkowcache.py's hashes() and place() are this.)
 owc_look:
         ldy     #0
         sty     h
@@ -200,7 +197,22 @@ owc_look:
 @end:   sty     nlen
         lda     #0
         sta     magic           ; (with no REU nothing comes)
-        lda     #(>OWC_DIR) >> 3        ; (rolled up to OWC_DIR's page)
+        ldx     #<magic
+        ldy     #>magic
+        lda     #<OWC_HDR
+        sta     owc_xr+2
+        lda     #>OWC_HDR
+        sta     owc_xr+3
+        lda     #2
+        sec                     ; (fetched)
+        jsr     small
+        lda     magic
+        cmp     #$51
+        bne     @no
+        lda     magic+1
+        cmp     #$43
+        bne     @no
+@slot:  lda     #(>OWC_DIR) >> 3        ; (rolled up to OWC_DIR's page)
         sta     owc_slot+1
         lda     h               ; the entry: 8 bytes each
         asl     a
@@ -210,14 +222,6 @@ owc_look:
         asl     a
         rol     owc_slot+1
         sta     owc_slot
-        ldx     #<magic
-        ldy     #>magic
-        lda     #<OWC_HDR
-        sta     owc_xr+2
-        lda     #>OWC_HDR
-        sta     owc_xr+3
-        lda     #2
-        jsr     small
         ldx     #<owc_ent
         ldy     #>owc_ent
         lda     owc_slot
@@ -225,6 +229,7 @@ owc_look:
         lda     owc_slot+1
         sta     owc_xr+3
         lda     #8
+        sec
         jsr     small
         ldx     #4              ; the file's: from its room, its length,
 :       lda     owc_ent,x
@@ -235,24 +240,23 @@ owc_look:
         sta     owc_xr
         lda     owc_ent+6
         sta     owc_xr+1
-        lda     magic
-        cmp     #$51
-        bne     @no
-        lda     magic+1
-        cmp     #$43
-        bne     @no
         lda     ck
         and     #$7E
         ora     #$80
         eor     owc_ent+7
         and     #$FE            ; the same but for bit 0
-        bne     @no
+        bne     :+
         sec
         rts
+:       lda     owc_ent+7       ; another's: the next entry, unless this
+        beq     @no             ; one is empty (the name is not cached)
+        inc     h
+        jmp     @slot
 @no:    clc
         rts
 
-; A bytes from OWC_BANK at owc_xr+2/3 to Y:X.
+; A bytes from OWC_BANK at owc_xr+2/3 to Y:X with C set, or from Y:X to
+; there with C clear.
 small:  stx     owc_xr
         sty     owc_xr+1
         sta     owc_xr+5
@@ -260,7 +264,9 @@ small:  stx     owc_xr
         sta     owc_xr+4
         lda     #0
         sta     owc_xr+6
-        lda     #FETCH
+        .assert FETCH = STASH + 1, error, "small: FETCH, STASH"
+        lda     #STASH
+        adc     #0              ; (C: FETCH)
         ; (on into owc_xfer)
 
 ; owc_xfer: the transfer owc_xr describes, A the command (FETCH, STASH).

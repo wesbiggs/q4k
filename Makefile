@@ -55,7 +55,7 @@ DEPFLAGS  = -Wc --create-full-dep,$(@:.o=.d) -Wc --dep-target,$@
 LDCFG     = cfg/c64-$(if $(filter isletest,$*),flat,$(if $(filter owtown owtalk,$*),$*,$(if $(filter openworld,$*),owboot,$(if $(filter owarena,$*),owarena,$(if $(filter owintro,$*),owintro,$(if $(filter owparty,$*),owparty,tool)))))).cfg
 
 MAINS    := $(wildcard src/*.c)
-PRGS     := $(patsubst src/%.c,$(DIST)/%.prg,$(MAINS))
+PRGS     := $(patsubst src/%.c,$(DIST)/%.prg,$(filter-out src/owiso.c,$(MAINS)))
 
 # Modules whose code and constants live in the HIGH segments, which each
 # program's cfg places (in owtown and owtalk, above the character set). Both
@@ -133,7 +133,11 @@ GEN_FIGHT := src/fight/fight_data.s src/ow/foe_art.s src/ow/roam_art.s
 GEN_OWFONT := src/ow/ow_font.s
 GEN_OWICONS := src/ow/ow_icons.inc
 GEN_OWPFONT := src/ow/ow_pfont.inc
-GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h
+# The towns drawn in the oblique view (owiso), and each one's number
+# (TOWN_* in town_data.h), which names its file on the disk: i.N.
+ISOTOWNS  := millford
+ISO_NUM    = $(shell sed -n "s/^.define TOWN_$$(echo $(1) | tr a-z A-Z)  *\([0-9]*\).*/\1/p" include/q4k/town_data.h)
+GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h include/q4k/isotowns.h $(patsubst %,src/iso/t_%.s,$(ISOTOWNS))
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
 # character set, or a path to a C64 charset binary. FONT_STYLE only applies
@@ -166,13 +170,12 @@ $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
              tools/mktiles.py
 	tools/mkloot.py
 
-# The oblique town experiment (src/isotown.c): Millford drawn by
-# tools/mkiso.py from assets/iso.txt.
+# The towns in the oblique view (owiso, src/owiso.c): drawn by
+# tools/mkiso.py from assets/iso.txt, each into a file of its own.
 $(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
              assets/monsters.txt assets/overworld.txt tools/mkiso.py \
-             src/lib/font_data.c assets/fonts/puyallup.cvt tools/mkowfont.py \
-             tools/mkgeosfont.py
-	tools/mkiso.py
+             src/lib/font_data.c tools/mkowfont.py
+	tools/mkiso.py $(ISOTOWNS)
 
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 	tools/mkmusic.py
@@ -282,21 +285,42 @@ $(DIST)/%.prg: $(BUILD)/%.o $(LIB) $(wildcard cfg/*.cfg)
 	    -Wl -Ln,$(BUILD)/$*.lbl -o $@ $< $(LIB)
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
-# The oblique town experiment: a program of its own, apart from the game
-# and its disks, with a map of its own (cfg/c64-iso.cfg). Run it with
-# tools/run.sh dist/isotown.prg.
-$(BUILD)/isotown.o: src/iso/iso_data.h src/iso/isotown.inc
+# owiso, the towns in the oblique view: a program of the open world with a
+# map of its own (cfg/c64-owiso.cfg), its read-only data a file apart
+# (owiso.hi), linked with the game's town tables (town_data.c from the
+# library, town_maps.c built here: the library leaves it out) and the
+# engine's drawing of the names (stname.s). Each town is a file of its own,
+# i.N, linked at ISO_AT (cfg/iso-town.cfg).
+$(BUILD)/owiso.o: src/iso/iso_data.h
 
 $(BUILD)/iso/%.o: src/iso/%.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
-$(DIST)/isotown.prg: $(DIST)/%.prg: $(BUILD)/%.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
-                     $(BUILD)/iso/isodraw.o cfg/c64-iso.cfg
+$(BUILD)/iso/town_maps.o: src/lib/town_maps.c
+	@mkdir -p $(dir $@)
+	cc65 $(CFLAGS) -o $(@:.o=.s) $<
+	ca65 -t c64 -o $@ $(@:.o=.s)
+
+OWISO_OBJ := $(BUILD)/owiso.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
+             $(BUILD)/iso/isodraw.o $(BUILD)/iso/town_maps.o $(BUILD)/ow/stname.o
+
+$(DIST)/owiso.hi: $(DIST)/owiso.prg ;
+$(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
 	@mkdir -p $(DIST)
-	$(CL65) $(LDFLAGS) -C cfg/c64-iso.cfg -m $(BUILD)/$*.map \
-	    -Wl -Ln,$(BUILD)/$*.lbl -o $@ $(filter %.o,$^)
+	$(CL65) $(LDFLAGS) -C cfg/c64-owiso.cfg -m $(BUILD)/owiso.map \
+	    -Wl -Ln,$(BUILD)/owiso.lbl -o $@ $(OWISO_OBJ) $(LIB)
+	@mv $@.hi $(DIST)/owiso.hi
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
+
+ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/i.$(call ISO_NUM,$(t)))
+define ISO_TOWN
+$(BUILD)/iso/i.$(call ISO_NUM,$(1)): src/iso/t_$(1).s cfg/iso-town.cfg
+	@mkdir -p $$(dir $$@)
+	ca65 -o $$(BUILD)/iso/t_$(1).o $$<
+	ld65 -C cfg/iso-town.cfg -o $$@ $$(BUILD)/iso/t_$(1).o
+endef
+$(foreach t,$(ISOTOWNS),$(eval $(call ISO_TOWN,$(t))))
 
 # The smooth-scrolling prototype: a bootstrap (openworld.prg, built as any
 # program here) and two engines from one source, with and without the REU
@@ -468,6 +492,7 @@ $(DIST)/ow-save.prg: tools/mkowsave.py tools/isleref.py tools/mktowns.py
 # First, the fight modules must stop short of owtown's game (mkmemmap.py's
 # fit()): a module that reaches it loses the pay without a word.
 $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
+	    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) \
 	    $(DIST)/owparty.prg $(DIST)/owseed.prg $(DIST)/owintro.prg \
 	    $(BUILD)/music/.stamp $(BUILD)/talk/.stamp $(DIST)/fight.prg $(DIST)/seafight.prg \
 	    $(BUILD)/fight/disk/.stamp $(OWSETS) tools/mkmemmap.py
@@ -480,6 +505,8 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 	    -write $(DIST)/ow-cpu.prg ow-cpu -write $(DIST)/ow-reu.prg ow-reu \
 	    $(foreach f,$(OWOVL),-write $(f) $(notdir $(f))) \
 	    -write $(DIST)/owtown.prg owtown -write $(DIST)/owtalk.prg owtalk \
+	    -write $(DIST)/owiso.prg owiso -write $(DIST)/owiso.hi owiso.hi \
+	    $(foreach f,$(ISOFILES),-write $(f) $(notdir $(f))) \
 	    $$(for p in $(PORTRAITS); do n=$(call NPC_NUM,$$p); \
 	        for s in n p; do printf ' -write %s v.%s%s' $(BUILD)/portraits/$$p-$$s $$n $$s; done; done) \
 	    -write $(DIST)/owparty.prg owparty -write $(DIST)/owseed.prg owseed \
@@ -512,12 +539,14 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
     $(foreach e,cpu reu,$(foreach o,hi tl world town dungeon,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
+    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/i.*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
     --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
     $(foreach t,12 13 14 15,--uncached $(t)) --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
 OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-roads.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
+    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) \
     $(DIST)/fight.prg $(DIST)/seafight.prg $(DIST)/owparty.prg $(OWSETS) $(BUILD)/music/.stamp \
     $(BUILD)/fight/disk/.stamp $(BUILD)/talk/.stamp tools/mkowcache.py include/q4k/owcache.inc
 
@@ -737,7 +766,7 @@ $(DIST)/owarena.d64: $(DIST)/owarena.prg $(DIST)/fight.prg $(DIST)/fightbot.prg 
 # leaves it as it was.
 ifneq ($(MEMMAP),)
 $(MEMMAP): tools/mkmemmap.py tools/memmap-template.html \
-	    $(DIST)/openworld.prg $(DIST)/owparty.prg $(OWENG) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
+	    $(DIST)/openworld.prg $(DIST)/owparty.prg $(OWENG) $(DIST)/owtown.prg $(DIST)/owtalk.prg $(DIST)/owiso.prg \
 	    $(DIST)/fight.prg $(DIST)/ow-data.prg $(DIST)/splash-p.prg \
 	    $(DIST)/splash-n.prg $(DIST)/theme.sid $(FIGHT_STAMP) \
 	    include/q4k/owgame.h src/lib/ow_data.s $(PORTRAIT_FILES)

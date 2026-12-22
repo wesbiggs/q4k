@@ -1,4 +1,4 @@
-# An oblique (2.5D) view: feasibility
+# An oblique (2.5D) view
 
 The question: can the game draw its places at 45 degrees, each square a
 parallelogram, rows shifted along like
@@ -12,22 +12,27 @@ parallelogram, rows shifted along like
 
 with a second and third layer standing up off the ground for height, on
 the C64, in the engine's way? The answer is **yes**, at least for the
-towns, the castle and the dungeons. The program `dist/isotown.prg` shows
-Millford that way, and you can walk around it:
+towns, the castle and the dungeons. It began as a program apart; it is
+now the game's: Millford is drawn this way in the open world, by `owiso`
+(`src/owiso.c`), a program loaded over the engine when the party goes in
+at the gate, as the talk is, and which loads the engine back when they
+walk out through it. A new game starts outside Millford; `+` on the town
+goes in:
 
 ```bash
-make dist/isotown.prg
-```
-
-```bash
-tools/run.sh dist/isotown.prg
+make run
 ```
 
 Keys: `WASD`, the cursor keys or a joystick in port 2 to walk; hold one
 to keep walking. The view scrolls smoothly, a step over eight frames, as
-the game's does. The hero has two of the party with him, an archer and a
-wizard, who follow in his footsteps. A building's roof comes off when you
-step into it, and goes back on when you step out, as in the game's towns.
+the game's does. The party, as the game block has it (up to four, their
+skins, tunics and names), follows the hero. A building's roof comes off
+when you step into it, and goes back on when you step out, as in the
+game's towns. Under the map are the party's lines, as the engine's.
+
+Where it stands (the steps are in "Making it the game's", below): the
+other towns are still the engine's town overlay (`src/ow/town.c`), and
+in Millford nobody talks yet, nor does `L`, `I`, `?` or saving.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -111,8 +116,11 @@ Millford's 5 KB would be 20 KB, which is disk space, loaded a place at a
 time, not memory. The generated towns can be the same: rather than
 generated as the game is played, a set of them generated ahead
 (`tools/townref.py` is `tgen.s` draw for draw) and drawn by `mkiso.py`,
-the game choosing among them; thirty at 5 KB would be 150 KB of a 1581's
-800. In memory it is close to what the engine already spends on a place.
+the game choosing among them. A game meets between nine and thirteen
+generated towns (home, one on each continent, the four ports and up to
+four of the islands: only four of the open sea's cells have an island,
+each a town or a dungeon), so sixteen layouts, dealt out at random each
+game, would be about 80 KB of a 1581's 800. In memory it is close to what the engine already spends on a place.
 The thing the engine would really have to find is **characters**: 181
 here against the 160 the text font leaves, and the count grows with the
 art.
@@ -427,28 +435,36 @@ work that way everywhere:
   squares in the squares' table to change, and a mask looked up for each
   every step, which the program already does.
 
-## Suggested next steps
+## Making it the game's
 
-1. Do an art pass in `assets/iso.txt`: furniture and signs, the castle's
-   glyphs (water, drawbridge, throne room); and decide whether the roofs'
-   ridges turn with the houses (`--ridge long`).
-2. Talking to people, as the game's towns do.
-3. Draw the castle, and a set of `tgen.s`'s towns generated ahead
-   (`tools/townref.py`), with `mkiso.py`, to see what the characters come
-   to across them.
-4. Then decide whether the town overlay (`src/ow/town.c`) draws this way
-   behind a switch.
+1. **Done**: `owiso` on the game's disk (and in the REU's cache), Millford
+   in and out from the open world. The engine's town overlay hands over
+   in `t_enter()` (`town.c`), whose slot has room where the world's has
+   none, so going in loads the overlay first; coming back from another
+   program in Millford goes the same way, to the engine, to the overlay,
+   to `owiso` where the party stood.
+2. Talk, shops and inns, Garrett's gate, the town's loot under `L`, the
+   castle's stair, people walking, `I`, `?` and saving: through owtalk and
+   owtown as the engine does, which come back to `owiso`.
+3. The castle, Wardlow and Ashcombe drawn (an art pass in
+   `assets/iso.txt`: furniture and signs, the castle's water, drawbridge
+   and throne room).
+4. The generated towns: about sixteen layouts generated ahead into
+   `assets/towns.txt` (from `tools/townref.py`), hand-editable, drawn by
+   `mkiso.py` and dealt out at random each game.
+5. Retire the town overlay, and send `ow_back()` straight to `owiso`.
 
 ## Where things are
 
 | | |
 |---|---|
-| The program, its keys and its memory | `src/iso/isotown.inc` (head), `cfg/c64-iso.cfg`, `src/isotown.c` |
-| A step, smooth: its script, the flips' screens drawn | `walk()`, `service()` in `isotown.inc`; `mx_script()` and the interrupt in `src/iso/isomux.s` |
+| The program, its keys and its memory | `src/owiso.c` (head), `cfg/c64-owiso.cfg`; a town's file, `cfg/iso-town.cfg` |
+| Which towns it draws, and the hand-over | `include/q4k/isotowns.h` (generated), `t_enter()` in `src/ow/town.c` |
+| A step, smooth: its script, the flips' screens drawn | `walk()`, `service()` in `owiso.c`; `mx_script()` and the interrupt in `src/iso/isomux.s` |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
 | The people's sprites, multiplexed, and the text window's split | `src/iso/isomux.s` (head), its `mx_plan()` |
-| The text window's lines | `say()` and `party_lines()` in `isotown.inc`; its letters and names, `text_set()` in `tools/mkiso.py` |
+| The text window's lines | `say()`, `names()` and `party_lines()` in `owiso.c`; its letters, `text_set()` in `tools/mkiso.py` |
 | The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
 | The drawing, the roofs and their patches, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |
-| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h` |
+| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h`; a town's `src/iso/t_NAME.s` |

@@ -146,6 +146,7 @@ def blocks():
     reu = read_map("ow-reu")
     town = read_map("owtown")
     talk = read_map("owtalk")
+    iso = read_map("owiso")
     fight = read_map("fight")
 
     B = lambda r, key, cat, label: [r[0], r[1], key, cat, label]
@@ -436,6 +437,33 @@ def blocks():
          ] + talk_top + [
              B(seg(talk, "PICCODE"), "piccode", "town",
                "The portrait's code: v2i.inc, v2t.inc, keys"),
+         ] + top},
+        {"id": "owiso", "name": "Oblique town",
+         "sub": "owiso: a town drawn at 45 degrees (src/owiso.c), Millford",
+         "blocks": low + loader + [
+             B(span(iso, 0x0801, 0x3FFF), "isomain", "town",
+               "owiso: main, the step's script and interrupt (isomux.s), "
+               "the window's copy (isodraw.s), the loader, the C library"),
+             [0x3C00, 0x3FFF, "cstack", "town",
+              "C stack (top of MAIN, grows down)"],
+             [0x4000, 0x47FF, "isoscr", "video",
+              "Screens A and B, flipped a step's frames"],
+             [0x4800, 0x4D3F, "isotext", "video",
+              "The text window's letters and the party's names"],
+             B(span(iso, 0x5000, 0x5FFF), "isohigh", "town",
+               "owiso.hi: read-only data, the people's sprites packed, "
+               "the names' drawing (stname.s, run once)"),
+             [0x6000, 0x63FF, "isospr", "video", "Sprite blocks"],
+             B(span(iso, 0x6400, 0x6FFF), "isobss2", "tbss",
+               "BSS2: the names' buffer, the squares' scratch"),
+             [0x7000, 0x77FF, "isochars", "video",
+              "The town's character set"],
+             [0x8000, 0x9FFF, "isotown", "town",
+              "The town's file (i.N): its characters, map, squares, masks "
+              "and buildings' patches, packed"],
+             B(seg(iso, "BSS"), "isobss", "tbss",
+               "owiso BSS: the map, squares, masks and patches unpacked, "
+               "the game's map of the town"),
          ] + top},
         {"id": "fight", "name": "Fight",
          "sub": "owtown + the fight module over its high half",

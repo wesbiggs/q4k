@@ -226,19 +226,18 @@ classic game's.
   of them at the same time. A test that cannot run because the build did
   not make what it needs fails the run instead of being skipped. CI and `tools/cloud-setup.sh` take cc65 and VICE
   from wesbiggs/c64-cloud-toolchain.
-- An experiment, apart from the game: `make` also builds
-  `dist/isotown.prg`, Millford seen from above and to the south-east at 45
-  degrees, its houses and walls standing up off the ground under thatch
-  roofs, gabled to the front and standing out past the walls, to walk about
-  (`tools/run.sh dist/isotown.prg`; `WASD`, the cursor keys or a joystick,
-  held to keep walking), scrolling smoothly as the game does, with two of
-  the party following, among more people than the C64 has sprites for, and
-  the party's lines under the map as in the game. A building's roof comes
-  off when you step into it, as in the game's towns. Whatever is nearer hides people pixel by pixel (a head over a
-  hedge, a body through a tree); where the hero would be all but hidden, a
-  blinking white arrow points down at him.
-  `tools/mkiso.py` draws it from `assets/iso.txt`, and with `--scene` a
-  dungeon and a fight the same way, as pictures.
+- Millford is drawn at 45 degrees, from above and to the south-east: its
+  houses and walls stand up off the ground under thatch roofs, gabled to
+  the front and standing out past the walls, and it scrolls smoothly as
+  the world does, the party following the hero, among more people than the
+  C64 has sprites for, with the party's lines under it. A building's roof
+  comes off when you step into it. Whatever is nearer hides people pixel
+  by pixel (a head over a hedge, a body through a tree); where the hero
+  would be all but hidden, a blinking white arrow points down at him. For
+  now nobody there talks, and `L`, `I`, `?` and saving do nothing in it;
+  the other towns are drawn as before. `tools/mkiso.py` draws it from
+  `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
+  way, as pictures; `docs/isotown.md`).
 
 ## 0.11.0 — 2026-11-06
 

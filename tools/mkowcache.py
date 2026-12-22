@@ -6,17 +6,18 @@ Every file the open world loads through the cache (the engines, their
 overlays and .hi files, OW-DATA, owtown, owparty, the tile sets, the fight
 module and its fields and sprites, the tunes) has a place in the REU decided
 here: a directory entry in bank 0, at OWC_DIR plus 8 times a hash of its
-name, and room for the file itself from OWC_DATA up, in the order given
+name (or the first free entry after it, where the loader goes on to when
+an entry's check is not the name's: place()), and room for the file itself from OWC_DATA up, in the order given
 (include/q4k/owcache.inc's OWC_*, which this reads, as the assembly does).
 The bootstrap (ow_cinit.s) lays that directory out when the REU's does not
 carry this build's stamp; the loader fills a file's room the first time it
 loads it, and fetches it from there every time after. dir also says the
 smallest REU that holds every file.
 
-    mkowcache.py salt NAME...           which salts give NAMEs no collision
+    mkowcache.py salt NAME...           which salts place every NAME
     mkowcache.py dir OUT.s FILE=NAME... [--glob PATTERN]...
         the bootstrap's table (owc_tab) and the stamp (owc_sig); fails if
-        two names share an entry
+        a name's way to its entry passes one with the same check
     mkowcache.py image OUT.reu KB FILE=NAME... [--glob PATTERN]...
         an REU image as the loader would leave it with every file in it,
         for VICE's -reuimage (tools/screendump.py --reucache)
@@ -76,6 +77,33 @@ def hashes(name, s):
     return h, (ck & 0x7E) | 0x80
 
 
+def walk(name, s, seen):
+    """The entries owc_look tries for a name, in seen ({entry: name}) as
+    the files before it have been placed: (entry, check) for each, until
+    an empty one; (entry, check, the name there) if its check is another
+    file's (ow_cache.s takes it for that file)."""
+    h, ck = hashes(name, s)
+    while h in seen:
+        other = seen[h]
+        if hashes(other, s)[1] == ck:
+            return h, ck, other
+        h = (h + 1) & 255
+    return h, ck, None
+
+
+def place(name, s, seen):
+    """A name's entry, the first empty one on owc_look's way from its hash,
+    and its check; (None, check) if that way passes an entry whose check
+    is the same, where the loader would stop."""
+    h, ck, other = walk(name, s, seen)
+    return (None if other else h), ck
+
+
+def found(name, s, seen):
+    """The entry an uncached name would be taken for (as walk())."""
+    return walk(name, s, seen)[0]
+
+
 UNCACHED = []           # --uncached NAMEs (files() fills it)
 
 
@@ -109,17 +137,19 @@ def entries(args):
         data = open(path, "rb").read()
         if len(data) < 3:
             sys.exit("mkowcache: %s: empty" % path)
-        h, ck = hashes(name, s)
-        if h in seen:
-            sys.exit("mkowcache: %s and %s share entry %d (salt %d): pick "
+        h, ck = place(name, s, seen)
+        if h is None:
+            sys.exit("mkowcache: %s: its check is that of a name before it "
+                     "on its way through the directory (salt %d): pick "
                      "another salt with 'mkowcache.py salt' and put it in %s"
-                     % (seen[h], name, h, s, os.path.relpath(INC, ROOT)))
+                     % (name, s, os.path.relpath(INC, ROOT)))
         seen[h] = name
         start = data[0] | data[1] << 8
         ents.append((name, h, ck, start, data[2:]))
     for name in UNCACHED:
-        h, ck = hashes(name, s)
-        if h in seen and hashes(seen[h], s)[1] == ck:
+        h, ck = place(name, s, seen)
+        if h is None:
+            h = found(name, s, seen)
             sys.exit("mkowcache: %s, which is not cached, would be taken for "
                      "%s (entry %d, salt %d): pick another salt with "
                      "'mkowcache.py salt' and put it in %s"
@@ -183,11 +213,20 @@ def write_image(out, kb, args):
 
 
 def find_salt(names):
+    """Salts that place every name (in the order given, as dir does), and
+    how far the farthest is from its hash."""
     good = []
     for s in range(256):
-        if len({hashes(n, s)[0] for n in names}) == len(names):
-            good.append(s)
-    print("salts with no collision:", " ".join(map(str, good)) or "none")
+        seen, far = {}, 0
+        for n in names:
+            h, ck = place(n, s, seen)
+            if h is None:
+                break
+            seen[h] = n
+            far = max(far, (h - hashes(n, s)[0]) & 255)
+        else:
+            good.append("%d(+%d)" % (s, far))
+    print("salts that place them all:", " ".join(good) or "none")
 
 
 def main():

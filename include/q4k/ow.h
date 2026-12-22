@@ -90,6 +90,9 @@ typedef struct {
                                    for which gear (src/lib/ow_tmap.c) */
 #define OWB_HOARD 12            /* a sea cave's chest, taken: arg the
                                    cave's level (shop.c's cave_hoard()) */
+#define OWB_ISO   13            /* (the engine to owiso) into a town drawn
+                                   in the oblique view, at its gate; from
+                                   ow_back() (OWB_BACK), where they stood */
 
 #define OWF_WANDER 0            /* what wanders out at you, on npc's ground */
 #define OWF_KEEPER 1            /* a dungeon's keeper: npc the dungeon */

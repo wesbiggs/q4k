@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; isotown's screen (src/isotown.c): a window of the town's character map
+; owiso's screen (src/owiso.c): a window of the town's character map
 ; copied into the hidden screen, with its colours, and the unpacking.
 ;
 ; The town is drawn once, offline, into a character map (tools/mkiso.py),
@@ -14,10 +14,18 @@
 ; iso_unpack() at the start, and a building's patch when it is opened.
 
         .export _iso_build, _bl_src, _bl_dst, _bl_stride, _bl_cb, _bl_rows
-        .export _iso_unpack, _iso_unpack_ram, _lz_src, _lz_dst, _lz_end
+        .export _iso_unpack, _lz_src, _lz_dst, _lz_end
         .export _iso_mask, _mk_src, _mk_dst, _mk_mask
         .import _iso_ccol
         .importzp ptr1, ptr2, ptr3, tmp1, tmp2, tmp3
+        .import __ONCE_RUN__, __ONCE_SIZE__, __STACKSIZE__
+
+; MAIN's end is the C stack's top ($4000, cfg/c64-owiso.cfg): what is in
+; MAIN must leave the stack its room.
+        .assert __ONCE_RUN__ + __ONCE_SIZE__ <= $4000 - __STACKSIZE__, lderror, "owiso: MAIN runs into the C stack"
+
+        .segment "HIADDR"       ; owiso.hi's load address
+        .addr $5000
 
         .segment "BSS"
 _bl_src: .res 2                 ; the map's character at the window's top left
@@ -159,27 +167,6 @@ bump:   clc                     ; ptr2 += a
         inc ptr2+1
         jmp next
 done:   rts
-.endproc
-
-; void iso_unpack_ram (void): iso_unpack() with nothing but RAM showing,
-; for the character set at $F000, under the KERNAL: a copy reads back what
-; was written, which with the ROM in would be the ROM. Interrupts are off
-; meanwhile. It also clears $FFFF, under the KERNAL, the byte the VIC
-; shows in the band above the text window (isomux.s).
-.proc _iso_unpack_ram
-        php
-        sei
-        lda $01
-        pha
-        lda #$34
-        sta $01
-        jsr _iso_unpack
-        lda #0                  ; what the VIC shows where it has no row
-        sta $FFFF               ; to show (isomux.s's band): nothing
-        pla
-        sta $01
-        plp
-        rts
 .endproc
 
 ; void iso_mask (void): a person's sprite (mk_src, 64 bytes, 16 rows used)

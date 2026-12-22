@@ -1,10 +1,10 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; Quest for the King -- the oblique town experiment's raster interrupt: the
+; Quest for the King -- the oblique towns' raster interrupt (owiso): the
 ; people's sprites, more of them than the VIC has (as the fight shows more,
 ; src/fight/mux.s), the smooth scroll of a step, and the text window's
 ; split (the engine's, src/ow/smooth.s's "The text window").
 ;
-; The people. isotown.inc's are up to sixteen sprites, each with its own
+; The people. owiso.c's are up to sixteen sprites, each with its own
 ; block (masked for where it stands). mx_plan() (below, once a step) sorts
 ; them by how high they stand on the screen and gives each a real sprite
 ; in turn, 7 down to 0 and round again: so of two that
@@ -20,20 +20,20 @@
 ; script are made while the step before it plays, and steps follow one
 ; another with no frame between them.
 ;
-; The script. A step is eight frames (isotown.inc's walk(), with
+; The script. A step is eight frames (owiso.c's walk(), with
 ; mx_script() below), and its plan is made for its frame 0, the camera
 ; where the step starts: the step before's last, so frame 0 is not shown
 ; again unless it flips (a roof off or on). For each frame f (0-8) the
 ; script has the map's fine scroll (sc_d011, sc_d016), how far the camera
 ; has moved from frame 0 (sc_dx, sc_dy: every sprite is moved back by
-; it), how far each of the party's three has walked (mv_x, mv_y: the
+; it), how far each of the party (up to four) has walked (mv_x, mv_y: the
 ; plan's entries that are theirs, p_mov, move by that too), and whether
 ; the screen flips (sc_flip: the $D018 to show), when the camera has
 ; crossed a character. The top of each frame takes the script's next
 ; frame, so the step runs at a frame a frame whatever the main program is
 ; doing; which meanwhile draws the next flip's screen into the hidden one,
 ; its colours into mx_cbuf, and sets mx_ready. A flip whose screen is not
-; ready waits, the frame before it shown again (a hitch: isotown.inc's
+; ready waits, the frame before it shown again (a hitch: owiso.c's
 ; camera and service() see to it that there is time). The flip copies
 ; mx_cbuf into colour RAM, interrupts on, top down and ahead of the beam
 ; (some 9,500 cycles from line 252; the beam reaches the map at $37,
@@ -61,10 +61,14 @@
 ; The top: line 252 (no sooner: the VIC decides on $FB that the border
 ; starts there, as 25 rows want, and 24 rows written before then would keep
 ; it open), the map's scroll and 24 rows, the screen, the first eight
-; sprites, the colours if it flipped, then the KERNAL's own work (keyboard,
-; jiffy clock) through $EA31. The others go through $EA81. It is the
-; KERNAL's IRQ vector ($0314), the CIA's timer interrupt off. It uses no
-; zero page: the C program's may be in use.
+; sprites; then, with interrupts on (the events and the split come in over
+; it), the colours if it flipped, the town's tune (ow_play.s's
+; owt_music_frame, which the program has started, or nothing), and the
+; KERNAL's own work (keyboard, jiffy clock) through $EA31. The others go
+; through $EA81. It is the KERNAL's IRQ vector ($0314), the CIA's timer
+; interrupt off. The tune plays with the KERNAL out, so an event then comes
+; in by the vector in the RAM under it (irqram), which banks it in and back.
+; It uses no zero page: the C program's may be in use.
 
         .export _mx_start, _mx_pending, _mx_cur, _mx_ready, _mx_bg
         .export _p_x, _p_xh, _p_y, _p_bit, _p_num, _p_ptr, _p_col, _p_mov
@@ -74,7 +78,7 @@
         .export _mx_script, _ms_n, _ms_sb, _ms_mb, _ms_hx, _ms_hy, _ms_pvx
         .export _ms_pvy, _ms_flip, _cx_max, _cy_max
         .import _mp_x, _mp_y, _seen, _wcol, _npeople, _cam_x, _cam_y, _byy
-        .import _mx_drops
+        .import _mx_drops, _owt_music_frame
 
 TOP       = 252
 SPLITLINE = $DC                 ; the engine's (smooth.s)
@@ -86,11 +90,11 @@ SPLIT_DBAD = 1                  ; with that bad line's cycles taken
 TEXTWAIT  = $E5                 ; the text's write: once this is past
 EVLAST    = SPLIT - 4           ; the last line an event may be on
 YMAX      = SPLITLINE - 15      ; the lowest sprite (16 lines of picture)
-TEXTCH    = $02                 ; $D018's character set bits for $C800
+TEXTCH    = $02                 ; $D018's character set bits for $4800
 NFRAMES   = 9                   ; the script's frames, 0-8
-PARTY     = 3                   ; the party: people 0-2
-SPRBLOCK  = 128                 ; sprite block 0, $E000
-CAM_X     = 149                 ; isotown.inc's: the hero's place in the
+PARTY     = 4                   ; the party: people 0-3 (owiso.c's ISO_PARTY)
+SPRBLOCK  = 128                 ; sprite block 0, $6000
+CAM_X     = 149                 ; owiso.c's: the hero's place in the
 CAM_Y     = 92                  ; window, less the camera's fine scroll
 
         .segment "BSS"
@@ -98,7 +102,7 @@ CAM_Y     = 92                  ; window, less the camera's fine scroll
 ; Two plans, sixteen entries each (the second's at +16). Entry j uses real
 ; sprite p_num[j], whose bit is p_bit[j]; its place, for the script's
 ; frame 0, is p_x + 256 p_xh, p_y; p_mov is which of the party it is
-; (0-2), 3 for none; p_line the line its event is on (from the ninth).
+; (0 to PARTY - 1), PARTY for none; p_line the line its event is on (from the ninth).
 _p_x:    .res 32
 _p_xh:   .res 32
 _p_y:    .res 32
@@ -116,7 +120,7 @@ _mx_ready: .res 1               ; the hidden screen is drawn for the next flip
 _mx_shown: .res 1               ; the $D018 shown
 _mx_bg:  .res 1                 ; the map's background
 ; Two scripts, as two plans: the first's at +0 of each table, the
-; second's at +NFRAMES (the party's walk at +3 NFRAMES); the plan at +0
+; second's at +NFRAMES (the party's walk at +PARTY NFRAMES); the plan at +0
 ; has the first.
 _sc_n:    .res 2                ; the script: its last frame
 _sc_f:    .res 1                ; and the frame shown
@@ -126,19 +130,19 @@ _sc_dx:   .res 2 * NFRAMES      ; the camera's move, x (16 bits) and y
 _sc_dxh:  .res 2 * NFRAMES
 _sc_dy:   .res 2 * NFRAMES      ; (signed)
 _sc_flip: .res 2 * NFRAMES      ; 0, or the $D018 to flip to
-_mv_x:    .res 6 * NFRAMES      ; each of the party's walk, x and y, frame
-_mv_y:    .res 6 * NFRAMES      ; by frame, a member's after another's
+_mv_x:    .res 2 * PARTY * NFRAMES      ; each of the party's walk, x and y, frame
+_mv_y:    .res 2 * PARTY * NFRAMES      ; by frame, a member's after another's
 sbase:    .res 1                ; the script shown: 0 or NFRAMES
-mbase:    .res 1                ; and its walk: 0 or 3 NFRAMES
+mbase:    .res 1                ; and its walk: 0 or PARTY NFRAMES
 snum:     .res 1                ; and its last frame
 _mx_cbuf: .res 22 * 40          ; the next flip's colour RAM
 ; This frame's
 cdx:     .res 2
 cdy:     .res 2
-mox:     .res 4                 ; (the fourth: nobody's, 0)
-moxh:    .res 4
-moy:     .res 4
-moyh:    .res 4
+mox:     .res PARTY + 1         ; (the last: nobody's, 0)
+moxh:    .res PARTY + 1
+moy:     .res PARTY + 1
+moyh:    .res PARTY + 1
 flipped: .res 1
 split11: .res 1
 splitdly: .res 1
@@ -169,7 +173,7 @@ pbase:   .res 1
 ; mx_script()'s: what it is given, and what it gives back (ms_flip)
 _ms_n:   .res 1                 ; the script's last frame
 _ms_sb:  .res 1                 ; where it goes: 0 or NFRAMES
-_ms_mb:  .res 1                 ; and the party's walks: 0 or 3 NFRAMES
+_ms_mb:  .res 1                 ; and the party's walks: 0 or PARTY NFRAMES
 _ms_hx:  .res 2                 ; the hero at frame 0, in the map's pixels
 _ms_hy:  .res 2
 _ms_pvx: .res PARTY             ; each of the party's walk a frame, x and y
@@ -343,7 +347,7 @@ _mx_plan:
         tya
         cmp #PARTY
         bcc :+
-        lda #3
+        lda #PARTY
 :       sta _p_mov,x
         inc pk
         bne @next               ; (always)
@@ -543,6 +547,10 @@ _mx_script:
         sta $0314
         lda #>irq
         sta $0315
+        lda #<irqram            ; (with the KERNAL in, these reach the RAM
+        sta $FFFE               ; under it)
+        lda #>irqram
+        sta $FFFF
         lda #0
         sta phase
         lda $D011
@@ -620,7 +628,7 @@ put:    lda _p_y,x
         lda _p_col,x
         sta $D027,y
         lda _p_ptr,x
-ptrs:   sta $C3F8,y             ; (the high byte set at the top)
+ptrs:   sta $43F8,y             ; (the high byte set at the top)
         lda _p_bit,x
         eor #$FF
         and $D010
@@ -672,7 +680,7 @@ top:    lda #0
         sta _mx_cur
         beq @s0                 ; the plan at +16 has the second script
         ldx #NFRAMES
-        ldy #3 * NFRAMES
+        ldy #PARTY * NFRAMES
         lda #1
         bne @s1                 ; (always)
 @s0:    ldx #0
@@ -716,11 +724,11 @@ top:    lda #0
         sta $D021
         lda _mx_shown
         sta $D018
-        and #$10                ; screen B ($C400) or A
+        and #$10                ; screen B ($4400) or A
         beq :+
-        lda #$C7
+        lda #$47
         bne :++                 ; (always)
-:       lda #$C3
+:       lda #$43
 :       sta ptrs + 2
         lda _sc_d011,x          ; the split's first write, and its wait
         and #7
@@ -764,11 +772,44 @@ top:    lda #0
         sta $D012
         lda #2
         sta phase
-@copy:  lda flipped
+@copy:  cli                     ; the colours, while the events and the
+        lda flipped             ; split come in over them
         beq :+
-        cli                     ; the colours, while the events and the
-        jsr colour              ; split come in over them
-:       jmp $EA31
+        jsr colour
+:       lda $01                 ; and the town's tune, with the KERNAL out
+        pha                     ; (it is under it); an event that comes in
+        and #$F8                ; meanwhile goes by irqram
+        ora #$05
+        sta $01
+        jsr _owt_music_frame
+        pla
+        sta $01
+        jmp $EA31
+
+; An interrupt while the KERNAL is out, from its vector in the RAM under
+; it: the KERNAL's own way in ($FF48, but for its test for BRK), with the
+; KERNAL in, and a way back that puts $01 as it was (ow_play.s's owt_nmi,
+; the same for the NMI).
+irqram: pha
+        lda $01
+        pha
+        ora #$02
+        sta $01
+        lda #>@back
+        pha
+        lda #<@back
+        pha
+        php
+        pha
+        txa
+        pha
+        tya
+        pha
+        jmp ($0314)
+@back:  pla
+        sta $01
+        pla
+        rti
 
 ; The script's frame sc_f taken up: the flip, the camera's move and the
 ; party's walks.
@@ -808,7 +849,7 @@ frame:  lda _sc_f
         adc #NFRAMES
         tax
         iny
-        cpy #3
+        cpy #PARTY
         bne :-
         lda #0
         sta mox,y

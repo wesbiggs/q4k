@@ -19,6 +19,7 @@
 
 #include <q4k/actor.h>
 #include <q4k/isle.h>
+#include <q4k/isotowns.h>
 #include <q4k/loot_data.h>
 #include <q4k/music.h>
 #include <q4k/music_map.h>
@@ -399,7 +400,15 @@ static void roof_check(void)
 /* --- In and out ----------------------------------------------------------- */
 
 /* Just loaded into the slot: town_index, with the hero at its gate, or, back
-   from a talk, where they stood (resuming). The screen is off. */
+   from a talk, where they stood (resuming). The screen is off. A town drawn
+   in the oblique view (q4k/isotowns.h) is owiso's instead (src/owiso.c),
+   loaded over the engine with the town's tune going, at the gate or where
+   they stood (a saved game's), as the game block says: it loads the
+   engine back on the way out. (From here and not world.c's to_town(),
+   whose overlay is full: one load more on the way in, until this overlay
+   is no more.) */
+static const char owiso[] = "owiso";
+
 void t_enter(void)
 {
     unsigned char *src;
@@ -408,6 +417,16 @@ void t_enter(void)
 
     area = index == TOWN_CASTLE ? AREA_CASTLE : AREA_TOWN;
     play_for(area == AREA_CASTLE ? MUSIC_CASTLE : MUSIC_TOWN);
+    if (ISO_TOWN(index)) {
+        OWB->mode = OWB_ISO;    /* at the gate */
+        hx = hy = BIAS + OWG_GATE;
+        if (resuming) {
+            OWB->mode = OWB_BACK;   /* where they stood */
+            hx = resume_x + BIAS;
+            hy = resume_y + BIAS;
+        }
+        ow_leave(owiso);        /* (never returns) */
+    }
     if (index < NUM_TOWNS) {
         /* Unpacked into the end of local[] and moved up into its rows,
            which never overtake what is still to move: 64 * h + w <= 2112,

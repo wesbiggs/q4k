@@ -1,50 +1,61 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * isotown: the oblique (2.5D) town experiment, a program of its own
- * (src/isotown.c includes this with the town's data).
+ * Quest for the King -- the towns in the oblique view (owiso).
  *
- * Millford seen from above and to the south-east at 45 degrees, its houses
- * standing up off the ground (assets/iso.txt has the geometry and the art,
- * tools/mkiso.py draws it). Walk about it with W A S D, the cursor keys or
- * a joystick in port 2; held, they walk on, as in the game (held()).
+ * A program of the open world, loaded over the engine (q4k/ow.h) when the
+ * party goes into a town that has been drawn this way (q4k/isotowns.h):
+ * the engine's town overlay hands over as it starts (src/ow/town.c's
+ * t_enter()), at the gate (OWB_ISO) or, back from a talk, a shop or an inn
+ * or a saved game, where they stood (OWB_BACK, the game block's x and y).
+ * It carries on from the game block (owgame.h) and leaves through it: out
+ * by a way out, the block says the overworld, where the party went in,
+ * and the engine is loaded back (leave()).
  *
- * What it shows, as a feasibility test, is that such a view is still the
- * open world's kind of screen: a multicolour character map which a window
- * is copied out of. The town is drawn once, offline, from the south, every
- * house roofed, and packed, with its squares (sq[]: walkable, inside, and
- * whose building) and their masks. Unpacked into map[] at the start.
+ * The town is seen from above and to the south-east at 45 degrees, its
+ * houses standing up off the ground (assets/iso.txt has the geometry and
+ * the art, tools/mkiso.py draws it, docs/isotown.md says how). Walk about
+ * it with W A S D, the cursor keys or a joystick in port 2; held, they
+ * walk on, as in the engine (held()).
  *
- * Roofs come off as in the game's towns (src/ow/town.c): only the building
- * you step into. For each building mkiso.py draws the town again with that
- * one open (its roof off, its walls cut down to a level, so its floor
- * shows), and keeps the rectangle of characters that changed, a patch.
- * Stepping in unpacks its patch into patch[], keeps what it covers in
- * saved[] and copies it over map[]; stepping out copies saved[] back. The
- * probe's scratch byte 1 is how many jiffies the last of those took.
+ * The town is drawn once, offline, from the south, every house roofed,
+ * and packed, with its squares (sq[]: walkable, inside, and whose
+ * building) and their masks: a file of its own (i.N, N the town's number,
+ * TOWN_* in town_data.h), loaded at ISO_AT and unpacked at the start. What
+ * the game knows of the town (its tiles: the ways out; its people) is the
+ * game's own (town_data.c, town_maps.c), as the engine's town overlay has
+ * it (src/ow/town.c); a square of the game's map is ISO_PAD squares in
+ * and down on the drawing's.
  *
- * The people are the party's three (the hero, and two who follow him:
- * step()), the town's own and the experiment's crowd (mkiso.py), up to
- * sixteen, each a sprite with its own block, multiplexed onto the VIC's
- * eight (src/iso/isomux.s, which makes the plan too), always in
- * front of the town. What is nearer the viewer hides them through a mask:
- * each square has the number of one, roofed (mr[]) and with its building
- * open (mo[]), of iso_masks[]'s, which says which of a sprite's pixels
- * something nearer covers there (mkiso.py's mask_of()). The sprite is
- * copied with those pixels cleared, and the town's own pixels show
- * through: a head over a hedge, a body through a tree, a shoulder out
- * from behind a wall, and what is behind someone stays behind him. People
- * in a building that is roofed are not shown, as in the game. Where too
- * little of the hero would show (ISO_HID_*), a marker is shown instead, a
- * white arrow pointing down at him, blinking so that it is not taken for
- * part of the town. The party's blocks are masked for the squares they
- * step from until half way, then for those they step onto (service()).
+ * Roofs come off as in the engine's towns: only the building you step
+ * into. For each building mkiso.py draws the town again with that one open
+ * (its roof off, its walls cut down to a level, so its floor shows), and
+ * keeps the rectangle of characters that changed, a patch. Stepping in
+ * unpacks its patch into patch[], keeps what it covers in saved[] and
+ * copies it over map[]; stepping out copies saved[] back. The probe's
+ * scratch byte 5 is how many jiffies the last of those took.
+ *
+ * The people are the party (the hero, and up to three who follow him:
+ * step()) and the town's, up to sixteen, each a sprite with its own block,
+ * multiplexed onto the VIC's eight (src/iso/isomux.s, which makes the plan
+ * too), always in front of the town. What is nearer the viewer hides them
+ * through a mask: each square has the number of one, roofed (mr[]) and
+ * with its building open (mo[]), of the town's masks, which says which of
+ * a sprite's pixels something nearer covers there (mkiso.py's mask_of()).
+ * The sprite is copied with those pixels cleared, and the town's own
+ * pixels show through: a head over a hedge, a body through a tree, a
+ * shoulder out from behind a wall. People in a building that is roofed
+ * are not shown, as in the engine. Where too little of the hero would
+ * show (ISO_HID_*), a marker is shown instead, a white arrow pointing down
+ * at him, blinking so that it is not taken for part of the town. The
+ * party's blocks are masked for the squares they step from until half
+ * way, then for those they step onto (service()).
  *
  * The map is rows 0-21; rows 22-24 are the text window, as the engine's
  * (src/ow/stlow.s): the party's lines, or what is said over them until
  * the next step (say(), party_lines()). It has a character set of its own
- * at $C800 (TEXTCH: the engine's 96 letters, then the names, drawn in
- * Puyallup by mkiso.py), which isomux.s's split shows it in, so the map
- * has all 256 characters and the names need no letters put back.
+ * (TEXTCH: the engine's 96 letters, then the names, drawn in Puyallup by
+ * the engine's own stname.s), which isomux.s's split shows it in, so the
+ * map has all 256 characters and the names need no letters put back.
  *
  * Moving is a square at a time, scrolled smoothly over eight frames, as
  * the engine's (src/ow/smooth.s): a step east is 16 pixels, two a frame,
@@ -61,13 +72,13 @@
  * with no frame between. A building's roof comes off or goes on with the
  * steps before it all shown, the screen redrawn whole at the step's start.
  *
- * Memory: one load from $0801 (cfg/c64-iso.cfg), the buffers in BSS below
- * $C000; the VIC in bank 3, two screens at $C000 and $C400 (drawn into the
- * hidden one, then flipped), the text window's letters at $C800, the
- * map's character set at $F000 and the sprites' blocks at $E000, in the
- * RAM under the KERNAL (256 characters,
- * unpacked with the ROMs banked out, as a copy reads what it wrote; not at
- * $D000, under the I/O, where VICE's VIC shows the character ROM).
+ * Memory (cfg/c64-owiso.cfg): the VIC in bank 1, as the engines'; two
+ * screens at $4000 and $4400 (drawn into the hidden one, then flipped),
+ * the text window's letters at $4800, the sprites' blocks at $6000, the
+ * map's character set at $7000; the town's file at $8000; and nothing of
+ * what the open world's programs keep (the game block, the RAM under the
+ * ROMs). The town's tune plays on from the engine (src/lib/ow_play.s), a
+ * frame at a time from isomux.s's interrupt.
  */
 
 #include <c64.h>
@@ -75,19 +86,29 @@
 #include <string.h>
 #include <peekpoke.h>
 
+#include <q4k/actor.h>
+#include <q4k/game.h>
+#include <q4k/ow.h>
+#include <q4k/owgame.h>
+#include <q4k/rle.h>
+#include <q4k/tiles.h>
+#include <q4k/town_data.h>
+#include "iso/iso_data.h"
+
 #if ISO_S != 1
 #error "isotown scrolls a step a character: scale 1 only"
 #endif
 
-#define SCR_A    ((unsigned char *)0xC000)
-#define SCR_B    ((unsigned char *)0xC400)
-#define CHARS    ((unsigned char *)0xF000)  /* RAM under the KERNAL */
-#define SPRITES  ((unsigned char *)0xE000)  /* sixteen blocks */
-#define SPRBLOCK 128                    /* ($E000 & $3FFF) / 64 */
+#define SCR_A    ((unsigned char *)0x4000)
+#define SCR_B    ((unsigned char *)0x4400)
+#define CHARS    ((unsigned char *)0x7000)
+#define SPRITES  ((unsigned char *)0x6000)  /* sixteen blocks */
 #define NV       16                     /* people: sprites, multiplexed */
+#define ISO_PARTY 4                     /* the party's: people 0-3 (isomux.s's
+                                           PARTY), whoever of them there is */
 #define D018_A   0x0C                   /* screen +$0000, chars +$3000 */
 #define D018_B   0x1C                   /* screen +$0400 */
-#define TEXTCH   ((unsigned char *)0xC800)  /* the text window's letters */
+#define TEXTCH   ((unsigned char *)0x4800)  /* the text window's letters */
 #define MAPROWS  22                     /* the map's rows; then the window */
 #define TEXT_A   (SCR_A + MAPROWS * 40)
 #define TEXT_B   (SCR_B + MAPROWS * 40)
@@ -112,8 +133,12 @@ void iso_mask(void);
 extern const unsigned char *mk_src, *mk_mask;
 extern unsigned char *mk_dst;
 void iso_unpack(void);
-void iso_unpack_ram(void);
 void mx_start(void);
+void owt_music_on(void);                /* (src/lib/ow_play.s) */
+void owt_music_off(void);
+extern unsigned char owt_nowait;
+void st_names_init(void);               /* (src/ow/stname.s) */
+extern unsigned char st_namebuf[];   /* its columns, twelve lines each */
 extern volatile unsigned char mx_pending, mx_ready, sc_f;
 extern unsigned char mx_cur, mx_bg, mx_shown;
 extern unsigned char p_x[32], p_xh[32], p_y[32], p_bit[32], p_num[32];
@@ -121,9 +146,9 @@ extern unsigned char p_ptr[32], p_col[32], p_mov[32], p_line[32];
 extern unsigned char p_n[32], p_ena[32];
 extern unsigned char sc_n[2], sc_d011[18], sc_d016[18], sc_dx[18];
 extern unsigned char sc_dxh[18], sc_flip[18];
-extern signed char sc_dy[18], mv_x[54], mv_y[54];
+extern signed char sc_dy[18], mv_x[72], mv_y[72];
 /* The script written, beside the one the interrupt plays: its frames at
-   sb (0 or 9) of each table, the party's walks at mb (0 or 27), its
+   sb (0 or 9) of each table, the party's walks at mb (0 or 36), its
    length at sc_n[sn]; the plan at mx_cur ^ 16 has it. */
 static unsigned char sb, mb, sn;
 
@@ -133,10 +158,12 @@ static unsigned char map[ISO_MAPBUF], sq[ISO_SQBUF];
 static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
 static unsigned char patch[ISO_PATCHBUF], saved[ISO_PATCHBUF];
 static unsigned char open_b;            /* the building open, 0 none */
-/* The people: 0 the hero, 1 and 2 the party following him (1 the nearer
-   to him), then the town's; their squares, sprites (iso_spr[64 * n]) and
-   colours. */
-static unsigned char wx[NV], wy[NV], shape[NV];
+/* The people: 0 the hero, 1 to np - 1 the party following him (1 the
+   nearest), then the town's from ISO_PARTY; their squares, sprites
+   (iso_spr[64 * n]) and colours; and which of here_ents each of the
+   town's is. */
+static unsigned char wx[NV], wy[NV], shape[NV], who[NV];
+static unsigned char np;                /* the party's count */
 unsigned char wcol[NV], npeople;        /* (isomux.s's mx_plan() reads */
 void mx_plan(void);                     /* these, mp_x, mp_y and seen) */
 static unsigned char marked;            /* the marker is up (it blinks) */
@@ -156,27 +183,53 @@ static void unpack(const unsigned char *src, unsigned char *dst,
     iso_unpack();
 }
 
-/* The town: its character set and their colours, its map, its squares
-   and their masks. */
+/* The town's file (i.N at ISO_AT), and from it its character set and
+   their colours, its map, its squares and their masks; and the game's own
+   map of it, for its tiles. */
+static char town_file[] = "i.0";
+static unsigned char tiles[TOWN_MAX_W * TOWN_MAX_H];
+static unsigned char town, tw, th;      /* TOWN_*, and the game's map's size */
+static const TownEnt *ents;
+static unsigned char nents;
+
 static void load_town(void)
 {
-    lz_src = iso_chars;
-    lz_dst = CHARS;
-    lz_end = CHARS + 0x800;
-    iso_unpack_ram();
-    unpack(iso_ccols, iso_ccol, 256);
-    unpack(iso_map, map, ISO_MAPBUF);
-    unpack(iso_sq, sq, ISO_SQBUF);
-    unpack(iso_mr, mr, ISO_SQBUF);
-    unpack(iso_mo, mo, ISO_SQBUF);
+    town_file[2] = '0' + town;
+    while (!ow_cload(town_file, 0)) {
+    }
+    unpack(IT->chars, CHARS, 0x800);
+    unpack(IT->ccols, iso_ccol, 256);
+    unpack(IT->map, map, ISO_MAPBUF);
+    unpack(IT->sq, sq, ISO_SQBUF);
+    unpack(IT->mr, mr, ISO_SQBUF);
+    unpack(IT->mo, mo, ISO_SQBUF);
+    tw = town_w[town];
+    th = town_h[town];
+    rle_unpack(tiles, town_map[town], tw * th);
+    ents = town_ents + town_ent_first[town];
+    nents = town_ent_first[town + 1] - town_ent_first[town];
+}
+
+/* The game's tile at a square of the drawing's (0 off the game's map). */
+static unsigned char tile_at(unsigned char x, unsigned char y)
+{
+    x -= ISO_PAD;
+    y -= ISO_PAD;
+    if (x >= tw) {
+        return 0;
+    }
+    if (y >= th) {
+        return 0;
+    }
+    return tiles[y * tw + x];
 }
 
 /* Building b's patch over the map (swap 1: saved[] keeps what it covers),
    or what it covered back (0). */
 static void patch_rows(unsigned char b, unsigned char swap)
 {
-    unsigned char w = iso_pw[b - 1], h = iso_ph[b - 1], r;
-    unsigned char *m = map + iso_pr[b - 1] * iso_mapw + iso_pc[b - 1];
+    unsigned char w = IT->pw[b - 1], h = IT->ph[b - 1], r;
+    unsigned char *m = map + IT->pr[b - 1] * IT->mapw + IT->pc[b - 1];
     unsigned char *p = patch, *k = saved;
 
     for (r = 0; r < h; ++r) {
@@ -186,7 +239,7 @@ static void patch_rows(unsigned char b, unsigned char swap)
         } else {
             memcpy(m, k, w);
         }
-        m += iso_mapw;
+        m += IT->mapw;
         p += w;
         k += w;
     }
@@ -204,7 +257,7 @@ static void open_building(unsigned char b)
         patch_rows(open_b, 0);
     }
     if (b) {
-        unpack(iso_patch[b - 1], patch, iso_pw[b - 1] * iso_ph[b - 1]);
+        unpack(IT->patch[b - 1], patch, IT->pw[b - 1] * IT->ph[b - 1]);
         patch_rows(b, 1);
     }
     open_b = b;
@@ -216,10 +269,10 @@ static void open_building(unsigned char b)
 static int sx, sy;
 static void at_square(unsigned char x, unsigned char y)
 {
-    unsigned char d = iso_h - 1 - y;
+    unsigned char d = IT->h - 1 - y;
 
     sx = 8 * (2 * x + d);
-    sy = 8 * (iso_y0 - d);
+    sy = 8 * (IT->y0 - d);
 }
 
 /* The camera (the map's pixel at the window's top left) for the hero at
@@ -257,8 +310,8 @@ static void camera(unsigned int hx, unsigned int hy)
 static unsigned char bl_left;
 static void build(int x, int y, unsigned char scr)
 {
-    bl_src = map + (y >> 3) * iso_mapw + (x >> 3);
-    bl_stride = iso_mapw;
+    bl_src = map + (y >> 3) * IT->mapw + (x >> 3);
+    bl_stride = IT->mapw;
     bl_dst = scr ? SCR_B : SCR_A;
     bl_cb = mx_cbuf;
     bl_left = MAPROWS;
@@ -269,7 +322,7 @@ static void build(int x, int y, unsigned char scr)
    the square's hid bit says), or nothing in a roofed building. 0 then. */
 static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
 {
-    unsigned int at = y * iso_w + x;
+    unsigned int at = y * IT->w + x;
     unsigned char f = sq[at];
     unsigned char b = ISO_BLD(f);
     const unsigned char *src = iso_spr + 64 * shape[i];
@@ -278,10 +331,10 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
     unsigned char hid;
 
     if (b == 0) {
-        mask = iso_masks + 16 * mr[at];
+        mask = IT->masks + 16 * mr[at];
         hid = f & ISO_HID_ROOFED;
     } else if (b == open_b) {
-        mask = iso_masks + 16 * mo[at];
+        mask = IT->masks + 16 * mo[at];
         hid = f & ISO_HID_OPEN;
     } else {
         memset(blk, 0, 48);             /* under its roof */
@@ -291,7 +344,7 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
         marked = 0;
         if (hid) {
             src = iso_spr + 64 * ISO_MARKER;    /* unmasked */
-            mask = iso_masks;
+            mask = IT->masks;
             marked = 1;
             blank = 0;
         }
@@ -371,7 +424,7 @@ static void service(void)
             return;
         }
     }
-    for (k = 0; k < ISO_PARTY; ++k) {
+    for (k = 0; k < np; ++k) {
         dress(k, wx[k], wy[k]);
     }
     due = 0;
@@ -432,7 +485,7 @@ static void walk(unsigned char steps, unsigned char redraw)
     memset(sc_flip + sb, 0, 9);
     if (shown_b != open_b) {            /* the town's people in a building */
         for (i = ISO_PARTY; i < npeople; ++i) {     /* whose roof has */
-            f = ISO_BLD(sq[wy[i] * iso_w + wx[i]]); /* come off or gone */
+            f = ISO_BLD(sq[wy[i] * IT->w + wx[i]]); /* come off or gone */
             if (shown_b != 0xFF) {                  /* on (all, at first) */
                 if (!f) {
                     continue;
@@ -447,7 +500,7 @@ static void walk(unsigned char steps, unsigned char redraw)
         }
         shown_b = open_b;
     }
-    for (i = 0; i < ISO_PARTY; ++i) {
+    for (i = 0; i < np; ++i) {
         if (!party_ok) {
             dress(i, ox[i], oy[i]);
         }
@@ -481,7 +534,7 @@ static void walk(unsigned char steps, unsigned char redraw)
     cy = cam_y + sc_dy[sb + steps];
     sc_n[sn] = steps;
     mx_plan();
-    for (i = 0; i < ISO_PARTY; ++i) {
+    for (i = 0; i < np; ++i) {
         mp_x[i] = gx[i];
         mp_y[i] = gy[i];
     }
@@ -498,11 +551,6 @@ static void walk(unsigned char steps, unsigned char redraw)
    lines, laid out as the engine's (src/ow/stlow.s's st_draw). tpos is
    where out() writes, 0-39 row 22 and 40-79 row 23, in tink. */
 static unsigned char tpos, tink, msg_up;
-/* The party's numbers, the experiment's own (the game's are its block's) */
-static const unsigned char hp[ISO_PARTY] = { 24, 18, 12 };
-static const unsigned char mp[ISO_PARTY] = { 0, 0, 9 };
-static const unsigned char food = 20, potions = 1, arrows = 12;
-static const unsigned int gold = 9;
 
 static void put(unsigned char c)        /* a screen code */
 {
@@ -590,24 +638,51 @@ static void say(const char *s, unsigned char ink)
     msg_up = 1;
 }
 
-/* The party's lines: each member's health (green over half, as all are
-   here) and a wizard's magic (cyan) on row 22, the name under it, drawn in
-   its characters (the even one on row 23, the odd under it); and the
-   draughts, arrows, food and gold in the last columns. */
+/* The party's names, drawn in Puyallup by the engine's own stname.s into
+   its buffer, a column's twelve lines after another's, nine columns a
+   member; here each column is two characters of TEXTCH from ISO_NAME_CH,
+   the even one row 23 and the odd one the four lines of row 24 that show,
+   so a column's twelve lines are twelve bytes in a row there too. */
+static void names(void)
+{
+    unsigned char c;
+    unsigned char *d = TEXTCH + 8 * ISO_NAME_CH;
+
+    st_names_init();
+    for (c = 0; c < 4 * ISO_NAME_SLOT; ++c, d += 16) {
+        memcpy(d, st_namebuf + 12 * c, 12);
+        memset(d + 12, 0, 4);
+    }
+}
+
+/* The party's lines, as the engine's: each member's health (green over
+   half, yellow down to a quarter, red under it) and a wizard's magic
+   (cyan) on row 22, the name under it in its characters; and, with room
+   (fewer than four), the draughts, arrows, food and gold in the last
+   columns. */
 static void party_lines(void)
 {
-    unsigned char m, c, col, ch;
+    unsigned char m, c, col, ch, ink;
+    const Actor *a;
 
     text_clear();
-    for (m = 0; m < ISO_PARTY; ++m) {
+    for (m = 0; m < np; ++m) {
+        a = &G->party[m];
         col = 9 * m;
-        at(col + 1, COLOR_GREEN);
-        num(hp[m]);
+        ink = COLOR_GREEN;
+        if (a->hp <= a->hp_max / 2) {
+            ink = COLOR_YELLOW;
+            if (a->hp < (unsigned char)((a->hp_max + 3) >> 2)) {
+                ink = COLOR_RED;
+            }
+        }
+        at(col + 1, ink);
+        num(a->hp);
         out('/');
-        num(hp[m]);
-        if (mp[m]) {
+        num(a->hp_max);
+        if (a->mp_max) {
             at(col + 7, COLOR_CYAN);
-            num(mp[m]);
+            num(a->mp);
         }
         ch = ISO_NAME_CH + 2 * ISO_NAME_SLOT * m;
         for (c = 0; c < ISO_NAME_SLOT; ++c) {
@@ -619,48 +694,55 @@ static void party_lines(void)
             ch += 2;
         }
     }
-    at(30, COLOR_PURPLE);
-    put(0x5E);                          /* a draught */
-    at(34, COLOR_WHITE);
-    numr(potions);
-    at(35, COLOR_RED);
-    put(0x5F);                          /* an arrow */
-    at(39, COLOR_WHITE);
-    numr(arrows);
-    at(70, COLOR_GREEN);
-    put(0x5C);                          /* an apple */
-    at(73, COLOR_WHITE);
-    numr(food);
-    at(74, COLOR_YELLOW);
-    put(0x5D);                          /* a coin */
-    at(79, COLOR_WHITE);
-    numr(gold);
+    if (np < MAX_PARTY) {
+        at(30, COLOR_PURPLE);
+        put(0x5E);                      /* a draught */
+        at(34, COLOR_WHITE);
+        numr(G->potions);
+        at(35, COLOR_RED);
+        put(0x5F);                      /* an arrow */
+        at(39, COLOR_WHITE);
+        numr(G->arrows);
+        at(70, COLOR_GREEN);
+        put(0x5C);                      /* an apple */
+        at(73, COLOR_WHITE);
+        numr(G->food);
+        at(74, COLOR_YELLOW);
+        put(0x5D);                      /* a coin */
+        at(79, COLOR_WHITE);
+        numr(G->gold);
+    }
     msg_up = 0;
 }
 
 /* The hero steps from his square to (x, y), and the party follows: onto
-   one of theirs, that one takes his place (they swap) and the other
-   stays; otherwise each takes the square of the one ahead of it, so they
-   come along in his footsteps, each beside the one ahead. */
+   one of theirs, that one takes his place and is the nearest now, the
+   others staying where they are; otherwise each takes the square of the
+   one ahead of it, so they come along in his footsteps, each beside the
+   one ahead. */
 static void step(unsigned char x, unsigned char y)
 {
-    unsigned char t;
+    unsigned char j, k, t;
 
-    if (x == wx[1] && y == wy[1]) {
-        wx[1] = wx[0];
-        wy[1] = wy[0];
-    } else if (x == wx[2] && y == wy[2]) {
-        wx[2] = wx[0];                  /* and it is the nearer now */
-        wy[2] = wy[0];
-        t = wx[1]; wx[1] = wx[2]; wx[2] = t;
-        t = wy[1]; wy[1] = wy[2]; wy[2] = t;
-        t = shape[1]; shape[1] = shape[2]; shape[2] = t;
-        t = wcol[1]; wcol[1] = wcol[2]; wcol[2] = t;
+    for (j = 1; j < np; ++j) {
+        if (x == wx[j] && y == wy[j]) {
+            break;
+        }
+    }
+    if (j < np) {
+        wx[j] = wx[0];
+        wy[j] = wy[0];
+        for (k = j; k > 1; --k) {       /* j to the front of the line */
+            t = wx[k]; wx[k] = wx[k - 1]; wx[k - 1] = t;
+            t = wy[k]; wy[k] = wy[k - 1]; wy[k - 1] = t;
+            t = shape[k]; shape[k] = shape[k - 1]; shape[k - 1] = t;
+            t = wcol[k]; wcol[k] = wcol[k - 1]; wcol[k - 1] = t;
+        }
     } else {
-        wx[2] = wx[1];
-        wy[2] = wy[1];
-        wx[1] = wx[0];
-        wy[1] = wy[0];
+        for (k = np - 1; k; --k) {
+            wx[k] = wx[k - 1];
+            wy[k] = wy[k - 1];
+        }
     }
     wx[0] = x;
     wy[0] = y;
@@ -684,40 +766,99 @@ static unsigned char held(void)
     return 0;
 }
 
+/* The people's robes, as the engine's town (town.c's robes[], by who they
+   are, so it stays theirs); the king's gold. */
+static const unsigned char robes[7] = {
+    COLOR_CYAN, COLOR_YELLOW, COLOR_PURPLE, COLOR_BLUE, COLOR_ORANGE,
+    COLOR_LIGHTBLUE, COLOR_WHITE
+};
+
+/* Out by a way out: the game block says the overworld, where the party
+   went in (G->wx, G->wy, which the engine left), and the engine is
+   loaded back. */
+static unsigned int steps;
+
+static void leave(void)
+{
+    finish();
+    G->area = AREA_HOME;
+    G->x = OWG_GATE;
+    G->game_turn += steps;
+    owt_nowait = ow_cached("ow-data");  /* (no drive: no wait) */
+    asm("sei");                 /* the raster's interrupts stopped, and */
+    VIC.imr = 0;                /* the KERNAL's again, on the CIA's timer */
+    VIC.irr = 0xFF;             /* (the music's pause counts its jiffies) */
+    POKEW(0x0314, 0xEA31);
+    CIA1.icr = 0x81;
+    asm("cli");
+    VIC.spr_ena = 0;
+    VIC.ctrl1 &= 0xEF;          /* (and the screen off: the load is over */
+    owt_music_off();            /* the town) paused, for the engine */
+    ow_back(0);
+}
+
+/* The program's names on the disk: its read-only data's, which is not in
+   that data (RODATA is in owiso.hi, not here until it is loaded). */
+static char hi_file[] = "owiso.hi";
+
 int main(void)
 {
-    unsigned char k, nx, ny, i, b, redraw;
+    unsigned char k, nx, ny, i, b, redraw, gate;
+    const TownEnt *e;
 
+    while (!ow_cload(hi_file, 0)) {     /* RODATA, from $5000 */
+    }
     VIC.spr_ena = 0;
+    VIC.ctrl1 &= 0xEF;                  /* the screen off while it is made */
+    town = G->place;
+    load_town();
     VIC.bordercolor = COLOR_BLACK;
-    VIC.bgcolor0 = iso_pal[0];
-    VIC.bgcolor1 = iso_pal[1];
-    VIC.bgcolor2 = iso_pal[2];
+    VIC.bgcolor0 = IT->pal[0];
+    VIC.bgcolor1 = IT->pal[1];
+    VIC.bgcolor2 = IT->pal[2];
     memset(SCR_A, 0, 0x800);
     memset(SPRITES, 0, 0x400);          /* (rows 16-20 are never written) */
+    POKE(0x7FFF, 0);                    /* what the VIC shows where it has
+                                           no row to show (isomux.s's band) */
     VIC.spr_mcolor = 0xFF;
     VIC.spr_bg_prio = 0;
     VIC.spr_mcolor0 = COLOR_BLACK;
     VIC.spr_mcolor1 = COLOR_LIGHTRED;
     VIC.ctrl2 |= 0x10;                  /* multicolour characters */
     VIC.addr = D018_B;                  /* (a blank screen) */
-    CIA2.pra &= 0xFC;                   /* bank 3: $C000-$FFFF */
+    CIA2.pra = (CIA2.pra & 0xFC) | 2;   /* bank 1: $4000-$7FFF */
     front = 1;
     mx_shown = D018_B;
 
-    for (i = 0; i < ISO_PARTY; ++i) {   /* the party all on his square */
-        wx[i] = iso_start_x;
-        wy[i] = iso_start_y;
-        shape[i] = i;
-        wcol[i] = iso_party_col[i];
+    /* The party, all on the hero's square: at the gate, or where they
+       stood (back from a talk, a shop or an inn). */
+    np = G->party_count;
+    nx = IT->start_x;
+    ny = IT->start_y;
+    gate = OWB->mode != OWB_BACK;
+    if (!gate) {
+        nx = G->x + ISO_PAD;
+        ny = G->y + ISO_PAD;
     }
-    for (i = 0; i < iso_npc_n; ++i) {
-        wx[ISO_PARTY + i] = iso_npc_x[i];
-        wy[ISO_PARTY + i] = iso_npc_y[i];
-        shape[ISO_PARTY + i] = ISO_VILLAGER;
-        wcol[ISO_PARTY + i] = iso_npc_col[i];
+    OWB->mode = OWB_NONE;
+    for (i = 0; i < np; ++i) {
+        wx[i] = nx;
+        wy[i] = ny;
+        shape[i] = G->party[i].cls;
+        wcol[i] = OWG_DRESS(G->tunic[i]);
     }
-    npeople = ISO_PARTY + iso_npc_n;
+    npeople = ISO_PARTY;
+    for (i = 0, e = ents; i < nents && npeople < NV; ++i, ++e) {
+        wx[npeople] = e->x + ISO_PAD;
+        wy[npeople] = e->y + ISO_PAD;
+        shape[npeople] = ISO_VILLAGER;
+        wcol[npeople] = robes[i % 7];
+        if (e->kind == ENT_NPC && e->param == NPC_KING) {
+            wcol[npeople] = COLOR_YELLOW;
+        }
+        who[npeople] = i;
+        ++npeople;
+    }
     for (i = 0; i < npeople; ++i) {
         place(i, wx[i], wy[i]);
     }
@@ -740,14 +881,22 @@ int main(void)
     for (i = 0; i < ISO_PARTY; ++i) {
         byy[npeople - ISO_PARTY + i] = i;
     }
-    cx_max = (iso_mapw - 40) * 8;
-    cy_max = (iso_maph - MAPROWS) * 8;
-    load_town();
+    cx_max = (IT->mapw - 40) * 8;
+    cy_max = (IT->maph - MAPROWS) * 8;
     unpack(iso_text, TEXTCH, ISO_TEXTLEN);
-    mx_bg = iso_pal[0];
-    say("Millford. WASD or the cursor keys to walk.", COLOR_YELLOW);
+    names();
+    mx_bg = IT->pal[0];
+    k = ISO_BLD(sq[wy[0] * IT->w + wx[0]]);
+    if (k) {                            /* (back in a building: open) */
+        open_building(k);
+    }
+    party_lines();
+    if (gate) {
+        say(town_names[town], COLOR_YELLOW);    /* in at the gate */
+    }
+    owt_music_on();                     /* the engine's tune, carried on */
     mx_start();
-    for (i = 0; i < ISO_PARTY; ++i) {
+    for (i = 0; i < np; ++i) {
         ox[i] = wx[i];
         oy[i] = wy[i];
     }
@@ -757,6 +906,7 @@ int main(void)
     cam_y = cy;
     walk(0, 1);
     finish();
+    VIC.ctrl1 |= 0x10;
     PROBE[2] = 1;
     PROBE[1] = 0x34;
     PROBE[0] = 0x51;
@@ -813,8 +963,8 @@ int main(void)
         } else {
             continue;
         }
-        if (sq[ny * iso_w + nx] & ISO_WALK) {
-            b = ISO_BLD(sq[ny * iso_w + nx]);
+        if (sq[ny * IT->w + nx] & ISO_WALK) {
+            b = ISO_BLD(sq[ny * IT->w + nx]);
             redraw = 0;
             if (b && b != open_b) {     /* the roof off as he steps in, */
                 finish();               /* the steps before all shown */
@@ -822,17 +972,21 @@ int main(void)
                 party_ok = 0;
                 redraw = 1;
             }
-            for (i = 0; i < ISO_PARTY; ++i) {
+            for (i = 0; i < np; ++i) {
                 ox[i] = wx[i];
                 oy[i] = wy[i];
             }
             step(nx, ny);
+            ++steps;
             walk(STEPF, redraw);
+            if (tile_at(nx, ny) == T_EXIT) {
+                leave();                /* (never returns) */
+            }
             if (b != open_b) {          /* and on as he is out */
                 finish();
                 open_building(b);
                 party_ok = 0;
-                for (i = 0; i < ISO_PARTY; ++i) {
+                for (i = 0; i < np; ++i) {
                     ox[i] = wx[i];
                     oy[i] = wy[i];
                 }

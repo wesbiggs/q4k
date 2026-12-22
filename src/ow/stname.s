@@ -33,6 +33,7 @@
 ; messages are drawn: none while the game just walks.
 
         .export _st_names_init, st_names_put, st_names_cells, names_in
+        .export _st_namebuf     ; (owiso.c copies from it)
         .import _party
         .importzp ptr1, ptr2, ptr3, tmp1, tmp2, tmp3, tmp4
 
@@ -56,6 +57,7 @@ WHITE     = 1
 ; In MAIN past its code, in no file (cfg/c64-openworld.cfg's NAMEBSS;
 ; MAIN's end is checked against $4000 by smooth.s).
         .segment "NAMEBSS"
+_st_namebuf:
 NAMEBUF:  .res  COLS * PF_H
 names_in: .res  1
 
