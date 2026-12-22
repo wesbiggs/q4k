@@ -14,7 +14,7 @@
 ; squares.
 
         .export _iso_blit, _iso_colour, _bl_src, _bl_dst, _bl_stride
-        .export _iso_unpack, _lz_src, _lz_dst, _lz_end
+        .export _iso_unpack, _iso_unpack_ram, _lz_src, _lz_dst, _lz_end
         .import _iso_ccol
         .importzp ptr1, ptr2, ptr3, tmp1
 
@@ -164,4 +164,22 @@ bump:   clc                     ; ptr2 += a
         inc ptr2+1
         jmp next
 done:   rts
+.endproc
+
+; void iso_unpack_ram (void): iso_unpack() with nothing but RAM showing,
+; for the character set at $F000, under the KERNAL: a copy reads back what
+; was written, which with the ROM in would be the ROM. Interrupts are off
+; meanwhile.
+.proc _iso_unpack_ram
+        php
+        sei
+        lda $01
+        pha
+        lda #$34
+        sta $01
+        jsr _iso_unpack
+        pla
+        sta $01
+        plp
+        rts
 .endproc

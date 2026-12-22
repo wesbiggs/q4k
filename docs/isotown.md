@@ -70,22 +70,23 @@ correct occlusion for this projection.
 | A square | 2 characters wide, 1 deep, a height 1 row | 4 wide, 2 deep, a height 2 rows |
 | Squares on screen | about 20 across, 25 deep | about 10 across, 12 deep |
 | Squares, padded with wood all round | 36 × 28 (3 of wood) | 32 × 24 (1 of wood) |
-| One view's character map, from the south | 100 × 33 = **3,300 bytes** | 176 × 56 = **9,856 bytes** |
-| From the east or west | 92 × 41 = 3,772 bytes | 160 × 72 = 11,520 bytes |
-| All eight maps (four sides, roofed and open) | 28,288 bytes | 85,504 bytes |
-| Packed, with the squares' tables (and each square's masks) | **11,030 bytes** | **16,299 bytes** |
-| Masks for the people (below, "Hidden people") | 66 (1,056 bytes) | 67 (1,072 bytes) |
-| Unpacking a side's squares and its map when the town turns | 5–6 and 6 jiffies (~0.2 s) | 5 and 17 jiffies (~0.37 s) |
+| One view's character map, from the south | 100 × 35 = **3,500 bytes** | 176 × 60 = **10,560 bytes** |
+| From the east or west | 92 × 43 = 3,956 bytes | 160 × 76 = 12,160 bytes |
+| All eight maps (four sides, roofed and open) | 29,824 bytes | 90,880 bytes |
+| Packed, with the squares' tables, their masks and each side's character set | **16,668 bytes** | **23,632 bytes** |
+| Masks for the people (below, "Hidden people") | 86 (1,376 bytes) | 73 (1,168 bytes) |
+| Unpacking a side's character set and squares, and its map, when the town turns | 7 and 5–6 jiffies (~0.2 s) | 6 and 14–17 jiffies (~0.35 s) |
 | Unpacking the other map, going in or out of a building | 6 jiffies (0.1 s) | 14–17 jiffies (~0.25 s) |
-| Distinct characters, all four sides | **185** (the engine has 160 below the text font; 124 before the ridged roofs) | **222**: too many for the engine as it is (169 before the roofs) |
-| Characters where two surfaces wanted different own colours, all eight maps | 229 | 522 |
+| Distinct characters, a side (each side has its own set: below) | **156–175** (the engine has 160 below the text font; 90 before the roofs) | **193–231** |
+| Characters where two surfaces wanted different own colours, all eight maps | 508 | 823 |
 | Copying a 40 × 25 window into the back screen | ~18,000 cycles (counted from the code) | the same |
 | Colour RAM from the screen | ~22,500 cycles (counted) | the same |
-| The whole program | 17.0 KB | 22.6 KB |
+| The whole program | 21.3 KB | 27.9 KB |
 
 The unpacking is timed by the program itself (the probe's scratch bytes 0
 and 1, in jiffies of 1/60 s). Only one of a side's two maps is kept
-unpacked, roofed or open: both did not fit at scale 2. The other
+unpacked, roofed or open: both did not fit at scale 2. The roofs' overhang
+adds two rows to a map. The other
 hand-made towns are 2.2–3.3 KB a view at scale 1 (before the roofs, which
 add two rows). The largest a town can be (40 × 25) would be 4.2 KB.
 
@@ -108,9 +109,10 @@ add two rows). The largest a town can be (40 × 25) would be 4.2 KB.
    two surfaces with different own colours share a character (thatch
    against a wall's side, say), the surface with fewer such pixels draws
    them in its alt pen. That happened in 11–27 characters a map before
-   the roofs, and in about twice that with them (a gable's edges); it
-   shows as a seam in a slightly different shade. Choosing the art's
-   colours with this in mind keeps it small.
+   the roofs, and in several times that with them, mostly where the
+   yellow thatch's overhang meets the ground under it; it shows as a seam
+   in a slightly different shade. Choosing the art's colours with this
+   in mind keeps it small.
 4. **Doors on the far walls can't be seen**, because only front and east
    faces show. Three of Millford's five doors are on west walls and don't
    show from the south. Turning the town (below) shows them from another
@@ -124,16 +126,18 @@ add two rows). The largest a town can be (40 × 25) would be 4.2 KB.
 The town can be seen from each of its four sides, a quarter turn at a
 time (cursor left and right). The projection never changes: side *k* is
 the map turned *k* quarters clockwise, drawn again with the same art.
-`mkiso.py` draws all four, with one character set for all of them, so a
-turn is only a different map shown, at once. The hero's square is turned
+`mkiso.py` draws all four, each with a character set of its own, and a
+turn unpacks the new side's set, squares and map (the screen is blank
+meanwhile, a fifth of a second at scale 1). The hero's square is turned
 with the map, and up is always away from the viewer.
 
 ![The gate from each side: south (as drawn), west, north, east](isotown/vice-sides.png)
 
-What it costs: characters for the other three sides (before the roofs,
-34 more than one side's 90) and three more pairs of maps, kept packed and
-unpacked when the town turns (see the table above for how long that
-takes). The east and west sides are 92 × 41,
+What it costs: three more pairs of maps and character sets, kept packed
+and unpacked when the town turns (see the table above for how long that
+takes). One set for all four sides was enough before the roofs (124
+characters, 34 more than one side's 90), but not with them (271 at scale
+1). The east and west sides are 92 × 41,
 taller than the screen, so the camera scrolls up and down there too. The
 light turns with the camera: front faces are always the lit ones. Only
 quarter turns are possible, and a turn is a cut to the new side.
@@ -163,13 +167,13 @@ What it costs:
 
 - **A quarter of the view.** About 10 squares across and 12 deep: less
   than the game's 20 × 11 today, and a town is seen a corner at a time.
-- **Characters.** 222 for the four sides with the roofs (169 without),
-  past the 160 the engine has (the text font has the rest). Bigger faces mean more places where two
-  surfaces and their art's phases meet. It would need fewer sides kept at
-  once, plainer art, or characters for one side only, swapped on a turn.
-- **Memory.** Each view's map is three to four times as big (9.9–11.5 KB),
+- **Characters.** Up to 231 a side with the roofs, past the 160 the
+  engine has (the text font has the rest). Bigger faces mean more places
+  where two surfaces and their art's phases meet. It would need plainer
+  art, or the text window's font out of the set.
+- **Memory.** Each view's map is three to four times as big (10.6–12.2 KB),
   so it is more than the 4 KB the engine's `WORLD` keeps for a place.
-  Packed, the whole town from all four sides is 16.3 KB. In the game it
+  Packed, the whole town from all four sides is 23.6 KB. In the game it
   would have to be drawn on the C64 a side at a time into a bigger buffer,
   or kept packed and unpacked (about a third of a second a turn, and a
   quarter going into or out of a building).
@@ -185,8 +189,8 @@ sprite here is always in front of the town, and what is nearer hides it
 through a mask: for each square, roofed and open, `mkiso.py`'s
 `mask_of()` works out which of a sprite's 8 × 16 pixels a nearer column
 covers there (at scale 2 a sprite's pixel is two by two of the screen's,
-covered if half of them are). The distinct masks are a table (66 of
-them, a kilobyte), and each square has its mask's number. The program
+covered if half of them are). The distinct masks are a table (86 of
+them, 1.3 KB), and each square has its mask's number. The program
 copies a person's sprite with those pixels cleared, and the town's own
 pixels show through: a head over a hedge or the inn's counter, a body
 between a tree's leaves, a shoulder out from behind a wall, and what is
@@ -198,11 +202,12 @@ as in an alley with a house on its south side, the square says so, and
 the program shows a white arrow pointing down at where he stands instead
 of what is left of him. The townsfolk are simply hidden.
 
-![isotown2: outside the gate behind the trees, the arrow; inside the inn, the hero and the innkeeper behind the counter; in an alley behind a house, the arrow; turned to the west, the hero's head over a roof](isotown/vice-masks.png)
+![isotown2: outside the gate behind the trees, the arrow; inside the inn, the hero and the innkeeper behind the counter; in an alley behind a house, the arrow; turned to the west, behind a roof, the arrow](isotown/vice-masks.png)
 
 Each screen has its own six sprite blocks (`$E000` and `$E180`, RAM under
 the KERNAL, which the VIC reads in bank 3), so a masked sprite changes
-with the screen it belongs to.
+with the screen it belongs to. The character set is there too, at
+`$F000`: at `$D000`, under the I/O, VICE's VIC showed the character ROM.
 
 Two other ways were tried before this, and dropped: a hole cut in the
 town round a hidden hero (as Fallout does), which, square-edged, looked
@@ -233,22 +238,29 @@ painted as polygons, pixel by pixel, and cost characters. To keep that
 down, their art repeats every character (4 pixels by 8), so a slope is
 the same character all over and only its edges differ, and the thatch's
 thickness at the eaves is a character row at either scale, so the slope
-starts on a row. Three ways of laying the ridges, all with the same art:
+starts on a row. The programs lay the ridges along the view, pitch 1
+(a rise of one level a square), the roof standing a quarter of a square
+out past the walls all round: a timbered gable in front, the west slope
+lit and the east one in shade. Other ways, with the same art
+(`--ridge`, `--pitch`, `--overhang`):
 
-![Millford's roofs: ridges across the view, as the programs draw them; ridges along it; ridges along each house's longer side, seen from the west](isotown/roofs.png)
+![Millford's roofs: ridges along the view with the overhang, as the programs draw them; ridges across the view, pitch 0.5, no overhang; ridges along each house's longer side, seen from the west](isotown/roofs.png)
 
-| Ridges | How it looks | Characters, scale 1 / 2 |
+| Ridges | How it looks | Characters a side at most, scale 1 / 2 |
 |---|---|---|
-| Across the view, pitch 0.5 (the programs) | The near slope, a dark band of the far slope above the ridge, the gable at the east end | 185 / 222 |
-| Along the view, pitch 1 (`--ridge d --pitch 1`) | A gable in front, timbered, and both slopes, lit and shaded: the most house-like, but tall | 211 / 255 |
-| Along each house's longer side (`--ridge long`) | As a real town: across the view or along it as the house lies, and turning with the town | 212 / 280 |
+| Along the view, pitch 1, overhang ¼ (the programs) | A gable in front, timbered, and both slopes, lit and shaded, the eaves standing out over the walls | 175 / 231 |
+| The same with no overhang (`--overhang 0`) | Flush with the walls, boxier | 141 / 181 |
+| Across the view, pitch 0.5 (`--ridge x --pitch 0.5 --overhang 0`) | The near slope, a dark band of the far slope above the ridge, the gable at the east end | 129 / 165 |
+| Along each house's longer side (`--ridge long`) | As a real town: across the view or along it as the house lies, and turning with the town | 176 / 219 |
 
-The programs draw the ridges across the view whichever side the town is
-seen from, which is a cheat: a house's ridge turns with the camera. A
-pitch of 1 across the view puts the far slope edge-on, the ridge on the
-roof's top edge, and the roof reads as flat; 0.5 shows a band of the far
-slope. An overhang (the roof standing out past the walls) looked good
-but cost 30–60 characters, its edges falling between rows.
+The ridges along the view whichever side the town is seen from are a
+cheat: a house's ridge turns with the camera. `--ridge long` is the
+honest version, and fits as well. A pitch of 1 across the view puts the
+far slope edge-on and the roof reads as flat, hence 0.5 for that one. The
+overhang costs the most, its edges falling between rows: a quarter of a
+square costs more characters at scale 2 than half of one (231 against
+203), whose edges fall on rows there. With every side's set its own, the
+limit is 256 a side; all four sides in one set came to 271 at scale 1.
 
 ## Dungeons and fights
 
@@ -324,8 +336,8 @@ work that way everywhere:
    the one geometry that hides less behind walls, and `mkiso.py` would
    need its depth and height scales apart.
 2. Do an art pass in `assets/iso.txt`: furniture and signs, the castle's
-   glyphs (water, drawbridge, throne room); and choose the roofs' ridges
-   (above).
+   glyphs (water, drawbridge, throne room); and decide whether the roofs'
+   ridges turn with the town (`--ridge long`, above).
 3. Add smooth scrolling to `isotown` by borrowing `smooth.s`'s
    double buffer and colour chase.
 4. Write the C64-side painter (surface pairs to characters), so that

@@ -50,8 +50,10 @@
  *
  * Memory: one load from $0801 (cfg/c64-iso.cfg), the buffers in BSS below
  * $C000; the VIC in bank 3, two screens at $C000 and $C400 (drawn into the
- * hidden one, then flipped), the character set at $C800 (up to 224
- * characters: mkiso.py checks), the sprites at $E000 and $E180.
+ * hidden one, then flipped), the character set at $F000 and the sprites
+ * at $E000 and $E180, in the RAM under the KERNAL (256 characters a side,
+ * unpacked with the ROMs banked out, as a copy reads what it wrote; not at
+ * $D000, under the I/O, where VICE's VIC shows the character ROM).
  */
 
 #include <c64.h>
@@ -60,11 +62,11 @@
 
 #define SCR_A    ((unsigned char *)0xC000)
 #define SCR_B    ((unsigned char *)0xC400)
-#define CHARS    ((unsigned char *)0xC800)
+#define CHARS    ((unsigned char *)0xF000)  /* RAM under the KERNAL */
 #define SPRITES  ((unsigned char *)0xE000)  /* six blocks a screen */
 #define SPRBLOCK 128                    /* ($E000 & $3FFF) / 64 */
-#define D018_A   0x02                   /* screen +$0000, chars +$0800 */
-#define D018_B   0x12                   /* screen +$0400 */
+#define D018_A   0x0C                   /* screen +$0000, chars +$3000 */
+#define D018_B   0x1C                   /* screen +$0400 */
 #define SPR_X(i)   (*(unsigned char *)(0xD000 + 2 * (i)))
 #define SPR_Y(i)   (*(unsigned char *)(0xD001 + 2 * (i)))
 #define SPR_COL(i) (*(unsigned char *)(0xD027 + (i)))
@@ -82,6 +84,9 @@ extern unsigned char *lz_dst, *lz_end;
 void iso_blit(void);
 void iso_colour(void);
 void iso_unpack(void);
+void iso_unpack_ram(void);
+
+unsigned char iso_ccol[256];            /* the side's characters' colours */
 
 static unsigned char map[ISO_MAPBUF], sq[ISO_SQBUF];
 static unsigned char map_open = 0xFF;   /* which is in map[]: 0 roofed */
@@ -107,13 +112,20 @@ static void unpack(const unsigned char *src, unsigned char *dst,
     iso_unpack();
 }
 
-/* The side shown: its squares out of their packing (its map when it is
-   shown: load_map()). */
+/* The side shown: its character set and their colours (each side has its
+   own: the four together would be too many) and its squares out of their
+   packing (its map when it is shown: load_map()). */
 static void load_side(void)
 {
     unsigned char t = JIFFY;
 
+    VIC.ctrl1 &= 0xEF;                  /* blank till show() */
     map_open = 0xFF;
+    lz_src = iso_chars[side];
+    lz_dst = CHARS;
+    lz_end = CHARS + 0x800;
+    iso_unpack_ram();
+    unpack(iso_ccols[side], iso_ccol, 256);
     unpack(iso_sq[side], sq, iso_w[side] * iso_h[side]);
     unpack(iso_mr[side], mr, iso_w[side] * iso_h[side]);
     unpack(iso_mo[side], mo, iso_w[side] * iso_h[side]);
@@ -237,6 +249,7 @@ static void show(void)
     VIC.spr_hi_x = hi;
     VIC.spr_ena = ena;
     iso_colour();
+    VIC.ctrl1 |= 0x10;
 }
 
 int main(void)
@@ -250,7 +263,6 @@ int main(void)
     VIC.bgcolor2 = iso_pal[2];
     memset(SCR_A, 0, 0x800);
     memset(SPRITES, 0, 0x300);          /* (rows 16-20 are never written) */
-    memcpy(CHARS, iso_chars, iso_nchars * 8);
     for (i = 0; i < 8; ++i) {
         SCR_A[0x3F8 + i] = SPRBLOCK + i;        /* $E000 with screen A */
         SCR_B[0x3F8 + i] = SPRBLOCK + 6 + i;    /* $E180 with B */

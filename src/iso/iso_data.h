@@ -9,7 +9,7 @@
 
 #define ISO_S      1   /* the scale: a square 2S characters wide, S deep,
                            a height S rows */
-#define ISO_MAPBUF 3772   /* the largest side's map */
+#define ISO_MAPBUF 3956   /* the largest side's map */
 #define ISO_SQBUF  1008   /* and its squares */
 #define ISO_SIDES  4
 #define ISO_WALK   1    /* iso_sq[side]'s bits */
@@ -17,8 +17,10 @@
 #define ISO_HID_ROOFED 4  /* too little of the hero would show */
 #define ISO_HID_OPEN   8
 
-extern const unsigned char iso_pal[3], iso_nchars;
-extern const unsigned char iso_chars[], iso_ccol[], iso_spr[];
+extern const unsigned char iso_pal[3], iso_spr[];
+/* each side's character set, 8 bytes a character, and their own colours,
+   256 of them (packed) */
+extern const unsigned char *const iso_chars[4], *const iso_ccols[4];
 /* the character map, columns and rows; the squares, padded with the wood;
    the character row of the front row's ground */
 extern const unsigned char iso_mapw[4], iso_maph[4], iso_w[4], iso_h[4];
