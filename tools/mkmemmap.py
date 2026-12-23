@@ -450,13 +450,18 @@ def blocks():
               "Screens A and B, flipped a step's frames"],
              [0x4800, 0x4D3F, "isotext", "video",
               "The text window's letters and the party's names"],
-             B(span(iso, 0x4D40, 0x6BFF), "isohigh", "town",
-               "owiso.hi: read-only data, the people's sprites packed, "
-               "the code nothing times (the keys, talk, saving), the "
-               "names' drawing (stname.s, run once)"),
-             [0x6C00, 0x6FFF, "isospr", "video", "Sprite blocks"],
+             B(span(iso, 0x4D40, 0x6BFF, skip=("ISOONCE",)), "isohigh",
+               "town",
+               "owiso.hi: read-only data, the villagers' sprites, the code "
+               "nothing times (the keys, talk, saving, the text window), "
+               "the names' drawing (stname.s, run once)"),
+             [0x6C00, 0x6FFF, "isospr", "video",
+              "Sprite blocks (over the end of owiso.hi, ISOONCE: the "
+              "letters and the party's figures, packed, unpacked first)"],
              [0x7000, 0x77FF, "isochars", "video",
               "The town's character set"],
+             [0x7800, 0x7EFF, "isofigs", "video",
+              "The party's strides, then their figures facing each way"],
              [0x8000, 0x9FFF, "isotown", "town",
               "The town's file (o.N, w.N): its characters, map, squares, masks "
               "and buildings' patches, packed"],

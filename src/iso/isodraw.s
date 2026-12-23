@@ -18,11 +18,14 @@
         .export _iso_mask, _mk_src, _mk_dst, _mk_mask, _mk_src2, _mk_dst2
         .import _iso_ccol
         .importzp ptr1, ptr2, ptr3, ptr4, tmp1, tmp2, tmp3, tmp4, sreg
-        .import __ONCE_RUN__, __ONCE_SIZE__, __STACKSIZE__
+        .import __ONCE_RUN__, __ONCE_SIZE__, __STACKSIZE__, __ISOONCE_RUN__
 
 ; MAIN's end is the C stack's top ($4000, cfg/c64-owiso.cfg): what is in
 ; MAIN must leave the stack its room.
         .assert __ONCE_RUN__ + __ONCE_SIZE__ <= $4000 - __STACKSIZE__, lderror, "owiso: MAIN runs into the C stack"
+; HIGH's: only ISOONCE, last in it, unpacked as owiso starts, may run on
+; past $6C00, into the sprite blocks and character set made after.
+        .assert __ISOONCE_RUN__ <= $6C00, lderror, "owiso: HIGH runs into the sprite blocks"
 
         .segment "HIADDR"       ; owiso.hi's load address
         .import __HIGH_START__

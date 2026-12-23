@@ -52,12 +52,22 @@ typedef struct {
 } IsoTown;
 #define IT ((const IsoTown *)ISO_AT)
 
-/* the sprites, 64 bytes each: the classes, then these */
+/* the sprites, 64 bytes each: these */
 extern const unsigned char iso_spr[];
-#define ISO_VILLAGER 3
-#define ISO_MARKER   4
-#define ISO_BOB      5   /* + a shape: its second frame (sunk a row, the
+#define ISO_VILLAGER 0
+#define ISO_MARKER   1
+#define ISO_BOB      2   /* + a shape: its second frame (sunk a row, the
                            feet where they were), to idle between */
+/* the party's figures (packed, ISO_FIGLEN): a class's eight sprites from
+   64 * ISO_FIGS * cls, facing each way (ISO_FACE_*: from 128 * face), the
+   first frame and the second */
+extern const unsigned char iso_figs[];
+#define ISO_FIGS     8
+#define ISO_FIGLEN   1536
+#define ISO_FACE_FRONT 0
+#define ISO_FACE_BACK  1
+#define ISO_FACE_RIGHT 2
+#define ISO_FACE_LEFT  3
 /* the text window's letters (packed), 96; the names after them */
 extern const unsigned char iso_text[];
 #define ISO_TEXTLEN  768

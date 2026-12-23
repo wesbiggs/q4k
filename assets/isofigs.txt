@@ -1,0 +1,176 @@
+# Quest for the King -- the party's figures in the oblique towns (owiso).
+#
+# tools/mkiso.py reads this beside assets/monsters.txt, whose figures are
+# the party seen from the front: here each class is drawn from behind
+# (NAME_back) and from its left side, facing right (NAME_side), and walking
+# that way, legs apart (NAME_stride). Facing left is the side mirrored;
+# the second frame from the front or behind is the first sunk a row
+# (tools/figures.py's bob()). The pixels are monsters.txt's: . nothing, k
+# black, s light red, t the figure's own colour, drawn with its outline
+# all round, which mkiso.py lights from the top left as figures.py does.
+#
+# The view is from the south-east, so a step north is up and to the right
+# on the screen (the back), south down and to the left (the front), and
+# east and west across it (the side).
+
+sprite warrior_back
+...kk...
+..kttk..
+.kttttk.
+.kttttk.
+skttttk.
+s.kssk..
+skttttk.
+kttttttk
+kttkktts
+kttttttk
+.kttttk.
+.ktkktk.
+.kt..tk.
+.kt..tk.
+.kk..kk.
+kkk..kkk
+
+sprite warrior_side
+...kk...
+..kttk..
+.kttttk.
+.ktttsk.
+.kttksk.
+..ksss.k
+.ktttkks
+kttttks.
+kttttk..
+kttssk..
+.kttttk.
+..kttk..
+..kttk..
+..kttk..
+..kkkk..
+..kkkkk.
+
+sprite warrior_stride
+...kk...
+..kttk..
+.kttttk.
+.ktttsk.
+.kttksk.
+..ksss.k
+.ktttkks
+kttttks.
+kttttk..
+kttssk..
+.kttttk.
+.kttkttk
+.ktk.ktk
+kkk..kk.
+kk...kkk
+........
+
+sprite archer_back
+..tttt..
+.tttttt.
+.tttttt.
+.tttttt.
+..tttt..
+k.ttt...
+kttttttk
+kttttttk
+ktttttts
+kttttt..
+.ktttk..
+.kt.tk..
+.kt.tk..
+.kt.tk..
+.kk.kk..
+kkk.kkk.
+
+sprite archer_side
+..tttt..
+.tttttt.
+.ttttst.
+.tttkss.
+..tsss..
+..tttk.k
+.kttttk.
+kttttsk.
+kttttsk.
+.kttttk.
+.ktttk.k
+..ktk...
+..ktk...
+..ktk...
+..kkk...
+..kkkk..
+
+sprite archer_stride
+..tttt..
+.tttttt.
+.ttttst.
+.tttkss.
+..tsss..
+..tttk.k
+.kttttk.
+kttttsk.
+kttttsk.
+.kttttk.
+.ktttk.k
+.ktkktk.
+.kt..kt.
+kk...kk.
+kk...kkk
+........
+
+sprite wizard_back
+...tt...
+..tttt..
+..tttt..
+.tttttt.
+kkkkkkkk
+..tttt..
+k.tttt..
+k.tttt..
+k.ttttt.
+ktttttts
+k.ttttt.
+k.ttttt.
+k.ttttt.
+..ttttt.
+..ttttt.
+..kk.kk.
+
+sprite wizard_side
+...tt...
+..tttt..
+..tttt..
+.tttttt.
+kkkkkkkk
+..ttss..
+..ttks..
+..tsss.k
+..tttt.k
+.ttttts.
+.tttttsk
+.ttttt.k
+.ttttt.k
+.ttttt.k
+.ttttt..
+..kkkk..
+
+sprite wizard_stride
+...tt...
+..tttt..
+..tttt..
+.tttttt.
+kkkkkkkk
+..ttss..
+..ttks..
+..tsss.k
+..tttt.k
+.ttttts.
+.tttttsk
+.ttttt.k
+tttttttk
+tttttttk
+ttt..ttk
+kk...kk.

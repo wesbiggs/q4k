@@ -37,7 +37,8 @@ Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
 engine, and `Q`, `E`, `Z` and `X` step diagonally; people shift their
-feet while the party stands, and the party strides as it walks. Not yet: `1`/`2`.
+feet while the party stands, and the party strides as it walks, facing
+the way it goes (from behind, the front or the side: `assets/isofigs.txt`). Not yet: `1`/`2`.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -455,9 +456,9 @@ work that way everywhere:
    town's loot is `+`, as in the engine, and `N` and `F3` load OW-DATA
    back first, which the bootstrap expects to find; the diagonals; the
    castle's stair, `stair()`). People shift their feet as the engine's
-   do, every sixteen jiffies: each shape has a second frame (`ISO_BOB`
-   on: the fight's figures' own, and the villager's sunk a row, as
-   `tools/figures.py`'s `bob()`), and `fidget()` dresses everyone shown
+   do, every sixteen jiffies: each shape has a second frame (the party's
+   figures' second, `iso_figs`, and the villager's sunk a row, `ISO_BOB`,
+   as `tools/figures.py`'s `bob()`), and `fidget()` dresses everyone shown
    again in it, only while the party stands (a step's frames have enough
    to do). Still to do: `1`/`2`, the slow walk (the step's script is eight frames; a slow one sixteen).
    The engine's townsfolk do not walk about, and `L` does nothing in its

@@ -60,11 +60,14 @@
  * show (ISO_HID_*), a marker is shown instead, a white arrow pointing down
  * at him, blinking so that it is not taken for part of the town. The
  * party's blocks are masked for the squares they step from until half
- * way, then for those they step onto (service()). While the party stands,
- * everyone shifts their feet between the two frames of their shape every
- * sixteen jiffies (fidget()), as in the engine; as it walks, the party
- * strides, in the second frame until half way (their stride blocks at
- * $7800, walk()).
+ * way, then for those they step onto (service()). The party face the way
+ * they last stepped (turn(): from behind going north, from the side going
+ * east or west), in figures of their own (assets/isofigs.txt, unpacked at
+ * $7900, FIGS); the villagers always face the front. While the party
+ * stands, everyone shifts their feet between the two frames of their
+ * shape every sixteen jiffies (fidget()), as in the engine, but for one
+ * of the party seen from the side; as it walks, the party strides, in the
+ * second frame until half way (their stride blocks at $7800, walk()).
  *
  * The map is rows 0-21; rows 22-24 are the text window, as the engine's
  * (src/ow/stlow.s): the party's lines, or what is said over them until
@@ -144,6 +147,8 @@
 #define SPRITES  ((unsigned char *)0x6C00)  /* sixteen blocks */
 #define STRIDES  ((unsigned char *)0x7800)  /* the party's strides */
 #define STRIDE_PTR 0xE0                     /* (their blocks in bank 1) */
+#define FIGS     ((unsigned char *)0x7900)  /* the party's figures (iso_figs
+                                               unpacked: 24 blocks) */
 #define NV       16                     /* people: sprites, multiplexed */
 #define ISO_PARTY 4                     /* the party's: people 0-3 (isomux.s's
                                            PARTY), whoever of them there is */
@@ -429,9 +434,12 @@ static void build(int x, int y, unsigned char scr)
    square says (mr[], or mo[] in the building open; the hero's marker where
    the square's hid bit says), or nothing in a roofed building. 0 then.
    The shape's second frame while bob is set: the town's people's always,
-   the party's while they stand (stand). The party's second frame goes
-   into its stride block too, masked the same (STRIDES: walk()). */
+   the party's while they stand (stand). The party's are their figures
+   facing the way they last stepped (face[], turn()), and the second frame
+   goes into their stride blocks too, masked the same (STRIDES: walk());
+   dface[] is the way each faces as last dressed. */
 static unsigned char bob, stand;
+static unsigned char face[ISO_PARTY], dface[ISO_PARTY];
 extern unsigned char mx_sptr[];         /* (isomux.s) */
 
 static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
@@ -442,20 +450,25 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
     const unsigned char *src = iso_spr + 64 * shape[i];
     const unsigned char *mask;
     unsigned char *blk = SPRITES + 64 * i;
-    unsigned char hid;
+    unsigned char hid, k;
 
-    mk_dst2 = 0;                        /* the party's: its stride too */
-    if (i < ISO_PARTY) {
-        mk_dst2 = STRIDES + 64 * i;
-        mk_src2 = src + 64 * ISO_BOB;
-    }
+    mk_dst2 = 0;
     if (i >= ISO_PARTY) {
         if (bob) {
             src += 64 * ISO_BOB;
         }
-    } else if (bob) {
-        if (stand) {
-            src += 64 * ISO_BOB;
+    } else {                            /* the party's: the way it faces, */
+        k = face[i];                    /* and its stride too */
+        dface[i] = k;
+        src = FIGS + 64 * (ISO_FIGS * shape[i] + 2 * k);
+        mk_dst2 = STRIDES + 64 * i;
+        mk_src2 = src + 64;
+        if (bob) {
+            if (stand) {
+                if (k < ISO_FACE_RIGHT) {   /* (from the side the second */
+                    src += 64;              /* frame strides) */
+                }
+            }
         }
     }
 
@@ -658,7 +671,9 @@ static void walk(unsigned char steps, unsigned char redraw)
         f = 0;
         if (steps) {
             if (i < np) {
-                f = STRIDE_PTR + i;
+                if (dface[i] == face[i]) {  /* (a turn: not till halfway) */
+                    f = STRIDE_PTR + i;
+                }
             }
         }
         mx_sptr[sn * ISO_PARTY + i] = f;
@@ -806,6 +821,8 @@ static void names(void)
     }
 }
 
+#pragma code-name (push, "ISOHI")      /* (to the step's own code) */
+
 /* The party's lines, as the engine's: each member's health (green over
    half, yellow down to a quarter, red under it) and a wizard's magic
    (cyan) on row 22, the name under it in its characters; and, with room
@@ -886,6 +903,40 @@ unsigned char follow(void);
 
 /* The hero steps from his square to (x, y), and the party after him
    (follow()): onto one of theirs, that one takes his square. */
+/* The way each of the party faces, from the step just decided (ox, oy to
+   wx, wy): a step north (and north-west) is up the screen, away (the
+   back); south (and south-east) toward it (the front); east and north-east
+   to the right, west and south-west to the left. One who stays keeps
+   facing as it did. */
+static void turn(void)
+{
+    unsigned char j;
+    signed char dx, dy;
+
+    for (j = 0; j < np; ++j) {
+        dx = (signed char)(wx[j] - ox[j]);
+        dy = (signed char)(wy[j] - oy[j]);
+        if (dy < 0) {
+            if (dx <= 0) {
+                face[j] = ISO_FACE_BACK;
+                continue;
+            }
+        }
+        if (dy > 0) {
+            if (dx >= 0) {
+                face[j] = ISO_FACE_FRONT;
+                continue;
+            }
+        }
+        if (dx > 0) {
+            face[j] = ISO_FACE_RIGHT;
+        } else if (dx < 0) {
+            face[j] = ISO_FACE_LEFT;
+        }
+    }
+}
+#pragma code-name (pop)
+
 static void step(unsigned char x, unsigned char y)
 {
     unsigned char j, swapped = 0;
@@ -912,6 +963,7 @@ static void step(unsigned char x, unsigned char y)
             }
         }
     }
+    turn();
 }
 
 /* A way held down, as the engine's held() (src/ow/engine.c): the stick
@@ -1032,7 +1084,7 @@ static void talk_to(unsigned char n)
             }
         }
     }
-    OW_ICON_SRC = (unsigned int)(iso_spr + 64 * shape[n]);
+    OW_ICON_SRC = (unsigned int)(FIGS + 64 * ISO_FIGS * shape[n]);
     OW_ICON_COL = wcol[n];
     OW_ICON_MODE = OW_ICON_FLASH;
     where();
@@ -1465,6 +1517,8 @@ int main(void)
 
     while (!ow_cload(hi_file, 0)) {     /* RODATA, from $4D40 */
     }
+    unpack(iso_text, TEXTCH, ISO_TEXTLEN);  /* (ISOONCE: first, before */
+    unpack(iso_figs, FIGS, ISO_FIGLEN);     /* anything is made over it) */
     VIC.spr_ena = 0;
     VIC.ctrl1 &= 0x6F;                  /* the screen off while it is made
                                            (bit 7 clear: below) */
@@ -1547,7 +1601,6 @@ int main(void)
     }
     cx_max = (IT->mapw - 40) * 8;
     cy_max = (IT->maph - MAPROWS) * 8;
-    unpack(iso_text, TEXTCH, ISO_TEXTLEN);
     names();
     mx_bg = IT->pal[0];
     k = ISO_BLD(sq[wy[0] * IT->w + wx[0]]);
