@@ -36,8 +36,9 @@ To try a change to the toolchain, check it out beside this repository
 make                  build everything: dist/openworld.d81, dist/owarena.d64
 make run              the open world in VICE, from its disk
 make run PROG=owarena the multicolour arena, from its disk
-make playtown TOWN=id play-test one town of assets/towns.txt (or TOWN=gen,
-                      the one the game makes); AT=x,y to start on a square
+make playtown TOWN=id play-test one town of assets/towns.txt (TOWN=made5
+                      for a layout of the made towns' pool, TOWN=gen for
+                      home's); AT=x,y to start on a square
 make test             every case against its golden, and the checks
 make bless            accept current output as the new goldens
 make assets           regenerate the C and assembly built from assets/
@@ -50,9 +51,17 @@ make clean
 `build/playtown.d81` and writes it a saved game with a lone warrior inside
 that town, at the map's `$` or at `AT`'s square, holding every key and
 stone, with nothing wandering out. Press **F3** at the title to load it.
-Leaving the town puts him on Keldmarch outside it (outside Millford, for a
-town across the sea), and F1 saves to the copy, not to
-`dist/openworld.d81`.
+`TOWN=madeN` puts him in an island's town that owiso deals that layout
+(`tools/mkowsave.py` picks the island for the seed); `TOWN=gen` in home's
+made town, whichever layout it is dealt (mkowsave says which). Leaving
+the town puts him on Keldmarch outside it (outside Millford, for a town
+across the sea, and outside home's made town for an island's), and F1
+saves to the copy, not to `dist/openworld.d81`.
+
+`tools/isoreport.py` lists, town by town, what the oblique view hides
+from the player: doors on north and west walls, chests that do not show,
+people mostly hidden, and how many squares hide the hero. Run it after
+editing a town's map.
 
 ## Testing
 

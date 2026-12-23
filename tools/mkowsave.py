@@ -14,9 +14,12 @@ changes.
 
 --town puts him inside a town instead, for play-testing its map (`make
 playtown`): an id from assets/towns.txt, or `gen` for the town the game makes
-on home. He stands where the map's `$` is, or at --at's square. Leaving
-puts him on home outside that town (Millford's square, for a town that is
-on a continent across the sea: this is a test, not a game).
+on home (whichever of the made towns' layouts owiso deals it for the seed),
+or `madeN` for that layout of the pool: an island's town, chosen so that
+owiso's deal() gives it that one. He stands where the map's `$` is, or at
+--at's square. Leaving puts him on home outside that town (Millford's
+square, for a town that is on a continent across the sea, and home's made
+town's for an island's: this is a test, not a game).
 """
 import argparse
 import os
@@ -83,6 +86,16 @@ def tunic(name):
     return skin << 4 | dress
 
 
+def homes():
+    """The made towns' layouts home's town may be (isotowns.h's ISO_HOMES,
+    which tools/mkiso.py writes)."""
+    for line in open("include/q4k/isotowns.h"):
+        f = line.split(None, 2)
+        if len(f) == 3 and f[:2] == ["#define", "ISO_HOMES"]:
+            return [int(v) for v in f[2].strip(" {}\n").split(",")]
+    sys.exit("mkowsave: no ISO_HOMES in include/q4k/isotowns.h")
+
+
 def where(seed, town, at):
     """The game block's "where": area, land, place, depth, x, y, then the
     world square (wx, wy) you are on, or went into the place from."""
@@ -91,19 +104,29 @@ def where(seed, town, at):
         x, y = places[CASTLE]
         return [AREA_HOME, ISLE_HOME, 0, 0, GATE, 0], HOME_X + x, HOME_Y + y
     tiles = mktiles.parse("assets/tiles.txt")
-    towns = mktowns.parse({t.mapchar: t for t in tiles})
+    alltowns = mktowns.parse({t.mapchar: t for t in tiles}, made=True)
+    made = [t for t in alltowns if t.id.startswith("made")]
+    towns = [t for t in alltowns if t not in made]
     ids = [t.id for t in towns]
-    if town == "gen":
-        index, home_place, w, h = len(towns), HOME_TOWN, \
-            mktowns.GEN_W, mktowns.GEN_H
+    proc = len(towns)                   # TOWN_PROC: the game makes them on
+    if town == "gen":                   # home's: owiso's deal()
+        k = homes()[seed % len(homes())]
+        index, home_place, w, h = proc, HOME_TOWN, made[k].w, made[k].h
+        print("mkowsave: home's made town is made%d" % k)
+    elif town in [t.id for t in made]:  # an island's (TOWN_PROC + 1 on),
+        n = int(town[4:])               # whose layout is (seed + 5 * it)
+        r = (n - seed) * 13 % 16        # % 16 (13 * 5 = 1, mod 16)
+        index = proc + 1 + (r - proc - 1) % 16
+        assert (seed + 5 * index) % 16 == n
+        home_place, w, h = HOME_TOWN, made[n].w, made[n].h
     elif town in ids:
         index = ids.index(town)
         w, h = towns[index].w, towns[index].h
         home_place = {"millford": MILLFORD, "castle": CASTLE}.get(town,
                                                                   MILLFORD)
     else:
-        sys.exit("mkowsave: no town %r; there are %s and gen"
-                 % (town, ", ".join(ids)))
+        sys.exit("mkowsave: no town %r; there are %s, made0-made%d and gen"
+                 % (town, ", ".join(ids), len(made) - 1))
     x, y = GATE, 0
     if at:
         x, y = (int(v) for v in at.split(","))
@@ -120,7 +143,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("seed", nargs="?", type=int, default=7)
     ap.add_argument("--town", help="start in this town (assets/towns.txt's "
-                    "id, or gen)")
+                    "id, madeN, or gen)")
     ap.add_argument("--at", help="X,Y: the square in the town to start on "
                     "(default: the map's $)")
     ap.add_argument("--world", help="X,Y: start on foot on this square of "

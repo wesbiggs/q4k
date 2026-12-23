@@ -10,7 +10,7 @@
 # Usage:
 #   make            build everything: dist/openworld.d81, dist/owarena.d64
 #   make run        launch PROG in VICE (default openworld; PROG=owarena)
-#   make playtown   play-test one town: TOWN=castle (AT=x,y), then F3
+#   make playtown   play-test one town: TOWN=castle or made5 (AT=x,y), then F3
 #   make test       headless run, diff every case against its golden
 #   make bless      accept current output as the new goldens
 #   make assets     regenerate the C and assembly built from assets/
