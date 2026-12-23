@@ -52,6 +52,8 @@ typedef struct {
 extern const unsigned char iso_spr[];
 #define ISO_VILLAGER 3
 #define ISO_MARKER   4
+#define ISO_BOB      5   /* + a shape: its second frame (sunk a row, the
+                           feet where they were), to idle between */
 /* the text window's letters (packed), 96; the names after them */
 extern const unsigned char iso_text[];
 #define ISO_TEXTLEN  768

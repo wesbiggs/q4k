@@ -57,7 +57,9 @@
  * show (ISO_HID_*), a marker is shown instead, a white arrow pointing down
  * at him, blinking so that it is not taken for part of the town. The
  * party's blocks are masked for the squares they step from until half
- * way, then for those they step onto (service()).
+ * way, then for those they step onto (service()). While the party stands,
+ * everyone shifts their feet between the two frames of their shape every
+ * sixteen jiffies (fidget()), as in the engine.
  *
  * The map is rows 0-21; rows 22-24 are the text window, as the engine's
  * (src/ow/stlow.s): the party's lines, or what is said over them until
@@ -407,7 +409,11 @@ static void build(int x, int y, unsigned char scr)
 
 /* Person i's block, as it stands on (x, y): its shape masked as the
    square says (mr[], or mo[] in the building open; the hero's marker where
-   the square's hid bit says), or nothing in a roofed building. 0 then. */
+   the square's hid bit says), or nothing in a roofed building. 0 then.
+   The shape's second frame while bob is set: the town's people's always,
+   the party's while they stand (stand). */
+static unsigned char bob, stand;
+
 static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
 {
     unsigned int at = y * IT->w + x;
@@ -417,6 +423,14 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
     const unsigned char *mask;
     unsigned char *blk = SPRITES + 64 * i;
     unsigned char hid;
+
+    if (bob) {
+        if (i >= ISO_PARTY) {
+            src += 64 * ISO_BOB;
+        } else if (stand) {
+            src += 64 * ISO_BOB;
+        }
+    }
 
     if (b == 0) {
         mask = IT->masks + 16 * mr[at];
@@ -1266,6 +1280,32 @@ static void command(unsigned char k)
     }
 }
 
+/* Standing: everyone shown shifts their feet, between the two frames of
+   their shape, every sixteen jiffies, as the engine's people do (town.c's
+   t_idle()). (Not while walking, whose frames have enough to do.) The
+   hero's marker stays as it is. */
+static void fidget(void)
+{
+    unsigned char i;
+
+    if (!(((JIFFY >> 4) ^ bob) & 1)) {
+        return;
+    }
+    bob ^= 1;
+    stand = 1;
+    for (i = 0; i < npeople; ++i) {
+        if (!seen[i]) {
+            continue;
+        }
+        if (i == 0) {
+            if (marked) {
+                continue;
+            }
+        }
+        dress(i, wx[i], wy[i]);
+    }
+}
+
 /* At the end of a step, on t: a chest of the castle's opened by stepping
    on it, or the stair's sign. */
 static void arrived(unsigned char t)
@@ -1370,7 +1410,7 @@ int main(void)
     for (i = 0; i < npeople; ++i) {
         place(i, wx[i], wy[i]);
     }
-    for (i = ISO_PARTY; i < npeople; ++i) {     /* (once: they stand still) */
+    for (i = ISO_PARTY; i < npeople; ++i) {     /* (once: they stay put) */
         k = i;
         for (b = i - ISO_PARTY; b; --b) {
             nx = byy[b - 1];
@@ -1454,8 +1494,9 @@ int main(void)
             PROBE[6] = wx[0] - ISO_PAD; /* (the hero's square, as the */
             PROBE[7] = wy[0] - ISO_PAD; /* game's map has it) */
             PROBE[2] = 2;               /* (for tests: standing still, */
-            if (!marked) {              /* nothing typed left, as the */
-                continue;               /* engine has it) */
+            fidget();                   /* nothing typed left, as the */
+            if (!marked) {              /* engine has it) */
+                continue;
             }
             if ((unsigned char)(JIFFY - blink) >= 15) {
                 blink = JIFFY;          /* four times a second */
@@ -1470,6 +1511,10 @@ int main(void)
             continue;
         }
         PROBE[2] = 1;
+        if (stand) {                    /* (the party walks in its first */
+            stand = 0;                  /* frame) */
+            party_ok = 0;
+        }
         nx = wx[0];
         ny = wy[0];
         if (k == K_UP || k == 'w') {

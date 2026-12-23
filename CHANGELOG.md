@@ -237,7 +237,7 @@ classic game's.
   people talk, and its shop and inn trade, as before, and Garrett still
   keeps an unarmed party in. The party screen, help, a draught, the music
   and saving and loading work there as anywhere, and the party steps on
-  the diagonals too (its people do not yet shift their feet). The towns
+  the diagonals too, and its people shift their feet as they stand. The towns
   the game makes -- each land's, the islands', home's ports -- are drawn
   the same way: each is one of sixteen layouts in `assets/towns.txt`,
   dealt anew each game and for the editing, and keeps its own ground

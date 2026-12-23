@@ -49,6 +49,9 @@ import argparse
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import figures                          # noqa: E402 (the second frames)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "assets", "iso.txt")
 TOWNS = os.path.join(ROOT, "assets", "towns.txt")
@@ -928,8 +931,9 @@ def emit_common(path, sprites, sizes):
     w("")
     w('        .segment "RODATA"')
     blob(w, "_iso_text", text_set(), "the text window's letters, 96")
-    w("; The classes (%s), the villager and the hero's marker, as sprites"
+    w("; The classes (%s), the villager and the hero's marker, as sprites;"
       % ", ".join(n for n in CLASSES))
+    w("; then the second frames of all but the marker")
     w("_iso_spr:")
     for s in sprites:
         for i in range(0, 64, 16):
@@ -990,6 +994,8 @@ typedef struct {
 extern const unsigned char iso_spr[];
 #define ISO_VILLAGER %d
 #define ISO_MARKER   %d
+#define ISO_BOB      %d   /* + a shape: its second frame (sunk a row, the
+                           feet where they were), to idle between */
 /* the text window's letters (packed), 96; the names after them */
 extern const unsigned char iso_text[];
 #define ISO_TEXTLEN  %d
@@ -998,7 +1004,8 @@ extern const unsigned char iso_text[];
 
 #endif
 """ % (SCALE, os.path.relpath(path, ROOT), SCALE, PAD, sizes[0], sizes[1],
-       sizes[2], MAX_BLD, len(CLASSES), len(CLASSES) + 1, 8 * TEXT_FONT,
+       sizes[2], MAX_BLD, len(CLASSES), len(CLASSES) + 1, len(CLASSES) + 2,
+       8 * TEXT_FONT,
        NAME_CH, NAME_SLOT))
 
 
@@ -1140,8 +1147,11 @@ def main():
     palette, surfaces, columns = read_art(ART, S)
     hero_rows = read_sprite(MONSTERS, "warrior")
     sprites = [sprite_bytes(read_sprite(MONSTERS, name)) for name in CLASSES]
-    sprites += [sprite_bytes(read_sprite(OVERWORLD, "villager")),
-                sprite_bytes(MARKER)]
+    villager = read_sprite(OVERWORLD, "villager")
+    sprites += [sprite_bytes(villager), sprite_bytes(MARKER)]
+    frames = figures.read(MONSTERS)[0]  # (the fight's: the second its own)
+    sprites += [sprite_bytes(frames[n][1][1]) for n in CLASSES]
+    sprites += [sprite_bytes(figures.bob(villager))]
     sizes = [1, 1, 1]
     for name in args.towns:
         t = one_town(args, name, palette, surfaces, columns, hero_rows)

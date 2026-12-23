@@ -36,8 +36,8 @@ hands over to it.
 Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
-engine, and `Q`, `E`, `Z` and `X` step diagonally. Not yet: the people
-shifting their feet, and `1`/`2`.
+engine, and `Q`, `E`, `Z` and `X` step diagonally; people shift their
+feet while the party stands. Not yet: `1`/`2`.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|
@@ -452,10 +452,12 @@ work that way everywhere:
    (**done**: `talk_to()`, `gate_shut()`, `command()` in `owiso.c`; the
    town's loot is `+`, as in the engine, and `N` and `F3` load OW-DATA
    back first, which the bootstrap expects to find; the diagonals; the
-   castle's stair, `stair()`, for when the castle is drawn). Still to do:
-   the people shifting their feet as the engine's do every sixteen frames
-   (a second frame of each figure, with the art of step 3), and `1`/`2`,
-   the slow walk (the step's script is eight frames; a slow one sixteen).
+   castle's stair, `stair()`). People shift their feet as the engine's
+   do, every sixteen jiffies: each shape has a second frame (`ISO_BOB`
+   on: the fight's figures' own, and the villager's sunk a row, as
+   `tools/figures.py`'s `bob()`), and `fidget()` dresses everyone shown
+   again in it, only while the party stands (a step's frames have enough
+   to do). Still to do: `1`/`2`, the slow walk (the step's script is eight frames; a slow one sixteen).
    The engine's townsfolk do not walk about, and `L` does nothing in its
    towns either.
 3. The castle, Wardlow and Ashcombe drawn (**done**): water, carpet,
@@ -469,8 +471,7 @@ work that way everywhere:
    stair is, and puts a party come up from below on it (`OWB_ISO` with
    `arg` 1, from `t_enter()`). From the south, the stair room and the
    alcoves of the throne room's chests are behind walls: the hero there
-   is the arrow. Still to do: a taken chest drawn open, and a second
-   frame of each figure, so that people shift their feet.
+   is the arrow. Still to do: a taken chest drawn open.
 4. The generated towns (**done**): sixteen layouts generated ahead into
    `assets/towns.txt` (**done**: `town made0` to `made15`, written once by
    `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;
