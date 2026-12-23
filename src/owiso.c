@@ -839,6 +839,24 @@ static void status(void)
     party_lines();
 }
 
+/* a[j] to a[1], a[1] to a[j - 1] one on: the party's line, j brought to
+   the front of it */
+static void front_of(unsigned char *a, unsigned char j)
+{
+    unsigned char t = a[j];
+
+    memmove(a + 2, a + 1, j - 1);
+    a[1] = t;
+}
+
+static void front_of2(int *a, unsigned char j)
+{
+    int t = a[j];
+
+    memmove(a + 2, a + 1, (j - 1) * 2);
+    a[1] = t;
+}
+
 /* The hero steps from his square to (x, y), and the party follows: onto
    one of theirs, that one takes his place and is the nearest now, the
    others staying where they are; otherwise each takes the square of the
@@ -846,21 +864,28 @@ static void status(void)
    one ahead. */
 static void step(unsigned char x, unsigned char y)
 {
-    unsigned char j, k, t;
+    unsigned char j, k;
 
     for (j = 1; j < np; ++j) {
-        if (x == wx[j] && y == wy[j]) {
-            break;
+        if (x == wx[j]) {
+            if (y == wy[j]) {
+                break;
+            }
         }
     }
     if (j < np) {
         wx[j] = wx[0];
         wy[j] = wy[0];
-        for (k = j; k > 1; --k) {       /* j to the front of the line */
-            t = wx[k]; wx[k] = wx[k - 1]; wx[k - 1] = t;
-            t = wy[k]; wy[k] = wy[k - 1]; wy[k - 1] = t;
-            t = shape[k]; shape[k] = shape[k - 1]; shape[k - 1] = t;
-            t = wcol[k]; wcol[k] = wcol[k - 1]; wcol[k - 1] = t;
+        if (j > 1) {                    /* j to the front of the line, all */
+            front_of(wx, j);            /* that is theirs with them: */
+            front_of(wy, j);            /* where they were, and were */
+            front_of(ox, j);            /* shown, what they look like */
+            front_of(oy, j);
+            front_of(shape, j);
+            front_of(wcol, j);
+            front_of2(mp_x, j);
+            front_of2(mp_y, j);
+            party_ok = 0;               /* (their blocks dressed again) */
         }
     } else {
         for (k = np - 1; k; --k) {
@@ -1531,6 +1556,10 @@ int main(void)
     PROBE[2] = 1;
     PROBE[1] = 0x34;
     PROBE[0] = 0x51;
+    POKE(0xC6, 0);      /* the keyboard's buffer emptied, as the engine's
+                           start does (which hands over to here before it
+                           gets there): the RUN/STOP that left a talk is
+                           not a quit here */
 
     for (;;) {
         service();
