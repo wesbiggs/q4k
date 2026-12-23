@@ -1,18 +1,28 @@
+# Once Upon A Time...
+
 @ intro/castle.png
 
-The land of Keldmarch was once known for its tranquillity and beauty, a kingdom of green fields and snow-capped mountains where travellers walked the roads without fear. But all that changed three years ago: the sky darkened and fire rained down, burning villages and crops. Those lucky enough to survive told tales of wings and scales, and a terrible sound that accompanied each fiery breath, a sound that became the beast's name: Maldrath.
-
-@ intro/dragon.png
-
-The king sent for his most learned scholars, and in a dusty tome chronicling legends long forgotten, they found the name: the dragon Maldrath, a horror summoned by a reckless wizard, banished by heroes of an ancient time who bound the monster's essence into three magical stones: the Emberstone, a gem containing pure fire from its breath; the Silver Tear, stolen from its eye; and the Dragon's Heart, created from a single drop of its blood. Fearing a weapon forged with the stones - Dragonbane, prophesied to bring about its destruction - Maldrath fled the kingdom.
-
-But over time the power of the stones was forgotten, and they were lost or given away as mere curiosities by kings and queens intent on impressing their neighbours. Some say they lie buried deep in the bowels of the earth; others, that they are the prized possessions of sorcerers who channel their energies to bring forth monsters and reanimate the dead in their dark laboratories. And it was true that since the dragon had returned, more and more monsters had been seen roaming the deep forests and swamps, even emerging onto the roads, attacking anyone they found.
+The land of Keldmarch was known for its tranquillity and beauty, a kingdom of green fields and snow-capped mountains where travellers walked the roads without fear. But all that changed three years ago: the sky darkened and fire rained down, burning villages and crops. Those lucky enough to survive told tales of wings and scales, and a terrible sound that accompanied each fiery breath, a sound that became the beast's name: Maldrath.
 
 King Matheson sent an army to the beast's lair, high in a mountain pass, and told them to bring back its head. When only scattered remnants of the army returned, burnt and terrified, he rounded up another legion of able-bodied men from every village, but it was only to meet the same fate.
 
-Finally, the king understood that without the binding stones, there could be no Dragonbane, and without Dragonbane, no army, however large, could defeat Maldrath. He sent his pages, bearing letters under the royal seal, to summon brave adventurers willing to seek the stones: meet in the village of Millford before taking the road together to see him at the castle.
+@ intro/dragon.png
 
-# And thus the story begins:
+Only then did the humbled king implore his most learned scholars to find the source of the pestilence. Finally, after many months consulting dusty tomes chronicling legends long forgotten, they discovered the tale of a reckless wizard, Maldrath, who had summoned an ancient demon, hoping to extract its power as his own. Instead, the demon turned on him, cursing him and twisting him into a fearsome dragon, taking his voice and replacing it with only a terrible hiss. Enraged, Maldrath took to the skies and terrorized the land for season upon season.
+
+It was in that dark time that heroes first emerged, and bound the monster's essence into three magical stones: the Emberstone, a gem containing pure fire from its breath; the Silver Tear, stolen from its eye while it slept; and the Dragon's Heart, created from a single drop of its blood. The gems were set into the hilt of a mighty sword that became known as Dragonbane, for with it in hand, the heroes drove the beast from the kingdom.
+
+@ intro/stones.png
+
+The people rejoiced, and the stones were sealed with much ceremony in the castle's vaults for safekeeping. But as generations passed, their power was forgotten, and they were lost, or given away as mere baubles by kings and queens intent on impressing their neighbours. Now they lie scattered: some say they are buried deep in the bowels of the earth; others, that they are kept as the prized possessions of sorcerers who channel their energies to bring forth monsters and reanimate the dead.
+
+~ . . .
+
+Since Maldrath has returned to Keldmarch, the once peaceful forests teem with danger from wicked beasts. Emboldened bandits prey upon the innocent with no end in sight. Few dare travel alone or unarmed.
+
+The king, knowing now that without the binding stones, no army, however large, can defeat Maldrath, has sent his pages throughout the land, bearing letters under the royal seal to summon adventurers brave or foolhardy enough to recover the fabled gems, promising fame and glory for those who succeed.
+
+One of these pages, hearing of your growing reputation, arrived at your door only this morning, and, try as you might, you found you could not refuse the call. Thus, on this fateful day, you find yourself at the bustling village of Millford, the king's letter in hand, ready to seek your fortune.
 
 @ intro/title.png
 
@@ -22,4 +32,4 @@ Finally, the king understood that without the binding stones, there could be no 
 
 ## Source code under GNU General Public License at https://github.com/wesbiggs/q4k
 
-~ Press any key
+~ Press any key to begin

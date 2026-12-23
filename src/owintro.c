@@ -12,9 +12,9 @@
  * loads owparty over itself, which makes the party. OWB_QUICK, the tests'
  * quick start, goes straight on to owparty.
  *
- * Linked with cfg/c64-owintro.cfg: the program is below $4000, and the
- * scroll's two bitmaps and their colours are $4000-$BFFF, which nothing the
- * game keeps between programs uses (owparty's engine reloads OW-DATA).
+ * Linked with cfg/c64-owintro.cfg: the program is below $4000, but for some
+ * of its pictures at $4400, and the scroll's two bitmaps and their colours
+ * are in $4000-$BFFF, which nothing the game keeps between programs uses (owparty's engine reloads OW-DATA).
  */
 
 #include <conio.h>
