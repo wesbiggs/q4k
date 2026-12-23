@@ -229,7 +229,8 @@ classic game's.
 - Millford is drawn at 45 degrees, from above and to the south-east: its
   houses and walls stand up off the ground under thatch roofs, gabled to
   the front and standing out past the walls, and it scrolls smoothly as
-  the world does, the party following the hero, among more people than the
+  the world does, the party about the hero rather than in single file
+  behind him, among more people than the
   C64 has sprites for, with the party's lines under it. A building's roof
   comes off when you step into it. Whatever is nearer hides people pixel
   by pixel (a head over a hedge, a body through a tree); where the hero

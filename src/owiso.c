@@ -46,8 +46,8 @@
  * copies it over map[]; stepping out copies saved[] back. The probe's
  * scratch byte 5 is how many jiffies the last of those took.
  *
- * The people are the party (the hero, and up to three who follow him:
- * step()) and the town's, up to sixteen, each a sprite with its own block,
+ * The people are the party (the hero, and up to three about him: step(),
+ * src/iso/follow.s) and the town's, up to sixteen, each a sprite with its own block,
  * multiplexed onto the VIC's eight (src/iso/isomux.s, which makes the plan
  * too), always in front of the town. What is nearer the viewer hides them
  * through a mask: each square has the number of one, roofed (mr[]) and
@@ -189,17 +189,17 @@ static unsigned char sb, mb, sn;
 
 unsigned char iso_ccol[256];            /* the characters' own colours */
 
-static unsigned char map[ISO_MAPBUF], sq[ISO_SQBUF];
+static unsigned char map[ISO_MAPBUF];
+unsigned char sq[ISO_SQBUF];            /* (follow.s reads these) */
 static void open_chests(unsigned char b);
 static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
 static unsigned char patch[ISO_PATCHBUF], saved[ISO_PATCHBUF];
 static unsigned char open_b;            /* the building open, 0 none */
-/* The people: 0 the hero, 1 to np - 1 the party following him (1 the
-   nearest), then the town's from ISO_PARTY; their squares, sprites
+/* The people: 0 the hero, 1 to np - 1 the rest of the party, then the town's from ISO_PARTY; their squares, sprites
    (iso_spr[64 * n]) and colours; and which of here_ents each of the
    town's is. */
-static unsigned char wx[NV], wy[NV], shape[NV], who[NV];
-static unsigned char np;                /* the party's count */
+unsigned char wx[NV], wy[NV], shape[NV], who[NV];
+unsigned char np;                       /* the party's count */
 unsigned char wcol[NV], npeople;        /* (isomux.s's mx_plan() reads */
 void mx_plan(void);                     /* these, mp_x, mp_y and seen) */
 static unsigned char marked;            /* the marker is up (it blinks) */
@@ -208,7 +208,7 @@ unsigned char mx_drops;                 /* left out of the last plan */
 static unsigned char blink;             /* the jiffy it last blinked */
 static unsigned char front;             /* the screen shown, 0 A, 1 B */
 int cam_x, cam_y;                /* the camera, in pixels */
-static unsigned char ox[ISO_PARTY], oy[ISO_PARTY];   /* where they were */
+unsigned char ox[ISO_PARTY], oy[ISO_PARTY];  /* where they were */
 
 static void unpack(const unsigned char *src, unsigned char *dst,
                    unsigned int n)
@@ -839,62 +839,40 @@ static void status(void)
     party_lines();
 }
 
-/* a[j] to a[1], a[1] to a[j - 1] one on: the party's line, j brought to
-   the front of it */
-static void front_of(unsigned char *a, unsigned char j)
-{
-    unsigned char t = a[j];
+/* Where the party goes as the hero steps (src/iso/follow.s): member fk
+   to a square about him (0), or on his trail (ox, oy: 1), or it stays
+   (2). */
+extern unsigned char fk, rnd;
+unsigned char follow(void);
 
-    memmove(a + 2, a + 1, j - 1);
-    a[1] = t;
-}
-
-static void front_of2(int *a, unsigned char j)
-{
-    int t = a[j];
-
-    memmove(a + 2, a + 1, (j - 1) * 2);
-    a[1] = t;
-}
-
-/* The hero steps from his square to (x, y), and the party follows: onto
-   one of theirs, that one takes his place and is the nearest now, the
-   others staying where they are; otherwise each takes the square of the
-   one ahead of it, so they come along in his footsteps, each beside the
-   one ahead. */
+/* The hero steps from his square to (x, y), and the party after him
+   (follow()): onto one of theirs, that one takes his square. */
 static void step(unsigned char x, unsigned char y)
 {
-    unsigned char j, k;
+    unsigned char j, swapped = 0;
 
-    for (j = 1; j < np; ++j) {
-        if (x == wx[j]) {
-            if (y == wy[j]) {
-                break;
-            }
-        }
-    }
-    if (j < np) {
-        wx[j] = wx[0];
-        wy[j] = wy[0];
-        if (j > 1) {                    /* j to the front of the line, all */
-            front_of(wx, j);            /* that is theirs with them: */
-            front_of(wy, j);            /* where they were, and were */
-            front_of(ox, j);            /* shown, what they look like */
-            front_of(oy, j);
-            front_of(shape, j);
-            front_of(wcol, j);
-            front_of2(mp_x, j);
-            front_of2(mp_y, j);
-            party_ok = 0;               /* (their blocks dressed again) */
-        }
-    } else {
-        for (k = np - 1; k; --k) {
-            wx[k] = wx[k - 1];
-            wy[k] = wy[k - 1];
-        }
+    rnd ^= JIFFY;
+    if (!rnd) {
+        rnd = 1;
     }
     wx[0] = x;
     wy[0] = y;
+    for (j = 1; j < np; ++j) {
+        if (x == wx[j]) {
+            if (y == wy[j]) {
+                wx[j] = ox[0];          /* (and goes no further this */
+                wy[j] = oy[0];          /* step) */
+                swapped = j;
+            }
+        }
+    }
+    for (fk = 1; fk < np; ++fk) {
+        if (fk != swapped) {
+            if (follow() == 1) {        /* behind: a second square, */
+                follow();               /* hurrying */
+            }
+        }
+    }
 }
 
 /* A way held down, as the engine's held() (src/ow/engine.c): the stick

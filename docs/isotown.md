@@ -236,13 +236,15 @@ VICE's VIC showed the character ROM.
 
 **The party.** The hero walks with two of the party, an archer and a
 wizard (`mkiso.py`'s `PARTY`), who start on his square and follow him.
-When he steps, the one behind him takes the square he left and the other
-the square the first left, so they come along in his footsteps, each
-beside the one ahead, through doorways and round corners, and only ever
-onto squares he has walked. When he steps back onto one of theirs, he and
-that one swap places (the other stays), and whoever is now beside him is
-the first to follow. They are masked as anyone is, and a roof hides them
-as it hides the town's people.
+(In the game, the rest of the party: up to three.) They do not walk in
+single file but about him, each step taking a square within two of his,
+a little apart from one another and with a little chance in it
+(`src/iso/follow.s`), under his roof or none as he is. Where no such
+square will do, as when he goes through a door, a member takes the trail
+(the square the one ahead has just left) and hurries, two squares a
+step, until it is near him again. When he steps onto one of theirs, he
+and that one swap places. They are masked as anyone is, and a roof hides
+them as it hides the town's people.
 
 **Sprites.** The party's three, Millford's five (three of whom are in
 shops, so hidden under a roof until you go in) and eight more standing in
