@@ -77,7 +77,7 @@
         .export _sc_n, _sc_f, _sc_d011, _sc_d016, _sc_dx, _sc_dxh, _sc_dy
         .export _sc_flip, _mv_x, _mv_y, _mx_cbuf, _mx_shown, _mx_plan
         .export _mx_script, _ms_n, _ms_sb, _ms_mb, _ms_hx, _ms_hy, _ms_pvx
-        .export _ms_pvy, _ms_flip, _cx_max, _cy_max
+        .export _ms_pvy, _ms_flip, _cx_max, _cy_max, _mx_sptr
         .import _mp_x, _mp_y, _seen, _wcol, _npeople, _cam_x, _cam_y, _byy
         .import _mx_drops, _owt_music_frame, sfx_tick
 
@@ -110,6 +110,8 @@ _p_y:    .res 32
 _p_bit:  .res 32
 _p_num:  .res 32
 _p_ptr:  .res 32
+_mx_sptr: .res 2 * PARTY        ; each plan's party's stride blocks (0: none)
+soff:    .res 1                 ; the plan's in mx_sptr
 _p_col:  .res 32
 _p_mov:  .res 32
 _p_line: .res 32
@@ -628,7 +630,16 @@ put:    lda _p_y,x
         ldy _p_num,x
         lda _p_col,x
         sta $D027,y
-        lda _p_ptr,x
+        lda _p_mov,x            ; its block, or one of the party's strides
+        cmp #PARTY              ; (owiso.c's walk() and service())
+        bcs @blk
+        adc soff                ; (C clear)
+        tay
+        lda _mx_sptr,y
+        ldy _p_num,x
+        cmp #0
+        bne ptrs
+@blk:   lda _p_ptr,x
 ptrs:   sta $43F8,y             ; (the high byte set at the top)
         lda _p_bit,x
         eor #$FF
@@ -814,7 +825,11 @@ irqram: pha
 
 ; The script's frame sc_f taken up: the flip, the camera's move and the
 ; party's walks.
-frame:  lda _sc_f
+frame:  lda _mx_cur              ; the plan's strides in mx_sptr: (0 or
+        lsr a                   ; 16: 0 or 4)
+        lsr a
+        sta soff
+        lda _sc_f
         clc
         adc sbase
         tax

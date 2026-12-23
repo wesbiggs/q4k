@@ -62,7 +62,9 @@
  * party's blocks are masked for the squares they step from until half
  * way, then for those they step onto (service()). While the party stands,
  * everyone shifts their feet between the two frames of their shape every
- * sixteen jiffies (fidget()), as in the engine.
+ * sixteen jiffies (fidget()), as in the engine; as it walks, the party
+ * strides, in the second frame until half way (their stride blocks at
+ * $7800, walk()).
  *
  * The map is rows 0-21; rows 22-24 are the text window, as the engine's
  * (src/ow/stlow.s): the party's lines, or what is said over them until
@@ -140,6 +142,8 @@
 #define SCR_B    ((unsigned char *)0x4400)
 #define CHARS    ((unsigned char *)0x7000)
 #define SPRITES  ((unsigned char *)0x6C00)  /* sixteen blocks */
+#define STRIDES  ((unsigned char *)0x7800)  /* the party's strides */
+#define STRIDE_PTR 0xE0                     /* (their blocks in bank 1) */
 #define NV       16                     /* people: sprites, multiplexed */
 #define ISO_PARTY 4                     /* the party's: people 0-3 (isomux.s's
                                            PARTY), whoever of them there is */
@@ -167,8 +171,8 @@ extern const unsigned char *lz_src;
 extern unsigned char *lz_dst, *lz_end;
 void iso_build(void);
 void iso_mask(void);
-extern const unsigned char *mk_src, *mk_mask;
-extern unsigned char *mk_dst;
+extern const unsigned char *mk_src, *mk_mask, *mk_src2;
+extern unsigned char *mk_dst, *mk_dst2;
 void iso_unpack(void);
 void mx_start(void);
 void owt_music_on(void);                /* (src/lib/ow_play.s) */
@@ -425,8 +429,10 @@ static void build(int x, int y, unsigned char scr)
    square says (mr[], or mo[] in the building open; the hero's marker where
    the square's hid bit says), or nothing in a roofed building. 0 then.
    The shape's second frame while bob is set: the town's people's always,
-   the party's while they stand (stand). */
+   the party's while they stand (stand). The party's second frame goes
+   into its stride block too, masked the same (STRIDES: walk()). */
 static unsigned char bob, stand;
+extern unsigned char mx_sptr[];         /* (isomux.s) */
 
 static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
 {
@@ -438,10 +444,17 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
     unsigned char *blk = SPRITES + 64 * i;
     unsigned char hid;
 
-    if (bob) {
-        if (i >= ISO_PARTY) {
+    mk_dst2 = 0;                        /* the party's: its stride too */
+    if (i < ISO_PARTY) {
+        mk_dst2 = STRIDES + 64 * i;
+        mk_src2 = src + 64 * ISO_BOB;
+    }
+    if (i >= ISO_PARTY) {
+        if (bob) {
             src += 64 * ISO_BOB;
-        } else if (stand) {
+        }
+    } else if (bob) {
+        if (stand) {
             src += 64 * ISO_BOB;
         }
     }
@@ -454,12 +467,14 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
         hid = f & ISO_HID_OPEN;
     } else {
         memset(blk, 0, 48);             /* under its roof */
+        mk_dst2 = 0;
         return 0;
     }
     if (i == 0) {
         marked = 0;
         if (hid) {
             src = iso_spr + 64 * ISO_MARKER;    /* unmasked */
+            mk_src2 = src;
             mask = IT->masks;
             marked = 1;
             blank = 0;
@@ -507,7 +522,7 @@ static void add_flip(unsigned char f)
 /* The party's masks for where they now stand, due when the plan at
    due_cur is on show and its script at frame STEPF / 2 (or its last);
    party_ok while their blocks are for where they stand (wx, wy). */
-static unsigned char due, due_cur, party_ok;
+static unsigned char due, due_cur, party_ok, dk;
 
 /* What the main loop does while a step plays: the next flip's screen
    drawn as soon as the one before it is shown (mx_ready clear), and the
@@ -540,11 +555,14 @@ static void service(void)
             return;
         }
     }
-    for (k = 0; k < np; ++k) {
-        dress(k, wx[k], wy[k]);
+    k = dk;                             /* one of them a call, so that */
+    mx_sptr[(mx_cur >> 2) + k] = 0;     /* screens are drawn between: its */
+    dress(k, wx[k], wy[k]);             /* stride shown till now */
+    if (++dk >= np) {
+        dk = 0;
+        due = 0;
+        party_ok = 1;
     }
-    due = 0;
-    party_ok = 1;
 }
 
 /* Nothing left to draw, show or play */
@@ -575,7 +593,15 @@ static void finish(void)
     }
 }
 
-/* The party's walk (ox, oy to wx, wy) as a script of STEPF frames from
+/* The party stride as they walk: as each step sets out, their shape's
+   second frame is shown (isomux.s's put, from mx_sptr), from their stride
+   blocks (STRIDES, in the VIC's bank), until from halfway service()
+   dresses each, one at a time, for where they go, in the first frame
+   again. dress() masks both in one pass (isodraw.s's iso_mask), as a
+   second dress() of each, every step, takes time a step has not got on
+   NTSC.
+
+   The party's walk (ox, oy to wx, wy) as a script of STEPF frames from
    the camera at (cam_x, cam_y), or none (steps 0), and its plan, for the
    interrupt to take up when the one playing is done: the screen redrawn
    whole at frame 0 if redraw (a roof on or off: the last step finished
@@ -628,6 +654,15 @@ static void walk(unsigned char steps, unsigned char redraw)
         seen[i] = 1;
     }
     party_ok = 0;
+    for (i = 0; i < ISO_PARTY; ++i) {   /* their strides: see below */
+        f = 0;
+        if (steps) {
+            if (i < np) {
+                f = STRIDE_PTR + i;
+            }
+        }
+        mx_sptr[sn * ISO_PARTY + i] = f;
+    }
     ms_hx = mp_x[0] - 35;               /* the hero, in the map's pixels */
     ms_hy = mp_y[0] - 44;
     ms_n = steps;
@@ -1441,6 +1476,7 @@ int main(void)
     VIC.bgcolor2 = IT->pal[2];
     memset(SCR_A, 0, 0x800);
     memset(SPRITES, 0, 0x400);          /* (rows 16-20 are never written) */
+    memset(STRIDES, 0, 64 * ISO_PARTY); /* (their third bytes stay 0) */
     POKE(0x7FFF, 0);                    /* what the VIC shows where it has
                                            no row to show (isomux.s's band) */
     VIC.spr_mcolor = 0xFF;

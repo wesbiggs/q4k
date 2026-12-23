@@ -37,7 +37,7 @@ Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
 engine, and `Q`, `E`, `Z` and `X` step diagonally; people shift their
-feet while the party stands. Not yet: `1`/`2`.
+feet while the party stands, and the party strides as it walks. Not yet: `1`/`2`.
 
 | Roofed, the whole map (`tools/mkiso.py --png`) | Every building open at once (`--png-open`) |
 |---|---|

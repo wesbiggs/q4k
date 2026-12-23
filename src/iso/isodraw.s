@@ -15,9 +15,9 @@
 
         .export _iso_build, _bl_src, _bl_dst, _bl_stride, _bl_cb, _bl_rows
         .export _iso_unpack, _lz_src, _lz_dst, _lz_end
-        .export _iso_mask, _mk_src, _mk_dst, _mk_mask
+        .export _iso_mask, _mk_src, _mk_dst, _mk_mask, _mk_src2, _mk_dst2
         .import _iso_ccol
-        .importzp ptr1, ptr2, ptr3, tmp1, tmp2, tmp3
+        .importzp ptr1, ptr2, ptr3, ptr4, tmp1, tmp2, tmp3, tmp4, sreg
         .import __ONCE_RUN__, __ONCE_SIZE__, __STACKSIZE__
 
 ; MAIN's end is the C stack's top ($4000, cfg/c64-owiso.cfg): what is in
@@ -39,7 +39,9 @@ _lz_dst: .res 2                 ; where it goes
 _lz_end: .res 2                 ; and where it ends
 _mk_src: .res 2                 ; iso_mask(): the sprite,
 _mk_dst: .res 2                 ; its block
-_mk_mask: .res 2                ; and the mask
+_mk_mask: .res 2                ; and the mask; and a second sprite
+_mk_src2: .res 2                ; masked the same into a second block
+_mk_dst2: .res 2                ; (0: none)
 
         .segment "CODE"
 
@@ -173,8 +175,11 @@ done:   rts
 ; void iso_mask (void): a person's sprite (mk_src, 64 bytes, 16 rows used)
 ; into its block (mk_dst) with the pixels its square's mask (mk_mask, 16
 ; bytes, a row a byte, its left pixel the top bit, four pixels a row: a
-; multicolour sprite's two bytes) says are hidden cleared. About 1,100
-; cycles, where the C was some 12,000.
+; multicolour sprite's two bytes) says are hidden cleared; and, if mk_dst2
+; is not 0, mk_src2 into mk_dst2 with the same mask (one of the party's
+; strides: owiso.c's dress()), whose third bytes it leaves as they are (0).
+; A row its mask hides nothing of (most) is copied. Some 800 cycles for a
+; sprite nothing hides, 1,400 with the second; the C was some 12,000.
 .proc _iso_mask
         lda _mk_src
         sta ptr1
@@ -188,29 +193,67 @@ done:   rts
         sta ptr3
         lda _mk_mask+1
         sta ptr3+1
+        lda _mk_src2
+        sta ptr4
+        lda _mk_src2+1
+        sta ptr4+1
+        lda _mk_dst2
+        sta sreg
+        lda _mk_dst2+1
+        sta sreg+1
         lda #0
         sta tmp1                ; the byte, in the sprite and the block
         sta tmp2                ; the row
 row:    ldy tmp2
         lda (ptr3),y
-        sta tmp3
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        tax
-        ldy tmp1
+        bne masked
+        ldy tmp1                ; nothing hidden: copied
         lda (ptr1),y
-        and keep,x
         sta (ptr2),y
         iny
-        lda tmp3
+        lda (ptr1),y
+        sta (ptr2),y
+        ldx sreg+1
+        beq next
+        lda (ptr4),y
+        sta (sreg),y
+        dey
+        lda (ptr4),y
+        sta (sreg),y
+        iny
+        bne next                ; (always)
+masked: tay
         and #15
         tax
+        lda keep,x              ; the right pixels' bits kept
+        sta tmp3
+        tya
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda keep,x              ; the left's
+        sta tmp4
+        ldy tmp1
         lda (ptr1),y
-        and keep,x
+        and tmp4
         sta (ptr2),y
-        iny
+        ldx sreg+1
+        beq :+
+        lda (ptr4),y
+        and tmp4
+        sta (sreg),y
+:       iny
+        lda (ptr1),y
+        and tmp3
+        sta (ptr2),y
+        ldx sreg+1
+        beq next
+        lda (ptr4),y
+        and tmp3
+        sta (sreg),y
+next:   iny
         lda #0
         sta (ptr2),y
         iny
