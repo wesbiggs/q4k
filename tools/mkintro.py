@@ -42,6 +42,12 @@ the picture row it holds), and per picture row (numbered from 1) pr_bl/bh
 (its bitmap bytes, 8 a cell), pr_cl/ch (its colours, one a cell, less
 pr_c0: indexed by the screen column), pr_c0 (its first column), pr_w (its
 cells) and pr_nlo/nhi (8 * pr_w).
+
+Where the pictures go: 9 bytes a cell, the first LOW bytes of them (whole
+pictures, in order) in RODATA, with the program below $4000, and every one
+after in the segment PICS, $4400-$5FFF, which the scroll's bitmaps leave free
+(cfg/c64-owintro.cfg). The file holds everything up to the last byte used, so
+PICS costs about 1K of loading besides what is in it.
 """
 
 import argparse
@@ -55,6 +61,7 @@ import mkgeosfont  # noqa: E402
 
 SCREEN_LINES = 192      # 24-row mode: what the screen shows of the page
 VOFF = 4                # intro.s: a line may start 32 pixels above its row
+LOW = 2800              # bytes of pictures kept with the program (see PICS above)
 BLACK = 0
 WHITE = 1
 LIGHT_BLUE = 3
@@ -62,8 +69,8 @@ GREEN = 5
 YELLOW = 7
 LIGHT_GREEN = 13
 MID_GREY = 12
-BODY =    (LIGHT_BLUE << 4)       | BLACK # main body text, no prefix
-HEADING = (LIGHT_GREEN << 4) | BLACK # text prefixed with '#'
+BODY =    (LIGHT_GREEN << 4)       | BLACK # main body text, no prefix
+HEADING = (YELLOW << 4) | BLACK # text prefixed with '#'
 SUBHEAD = (GREEN << 4)       | BLACK # text prefixed with '##'
 NOTE =    (MID_GREY << 4)    | BLACK # text prefixed with '~'
 
@@ -338,13 +345,19 @@ def intro_inc(lines, pics, h, vmax):
     table("pr_w", ["%d" % v for v in w])
     table("pr_nlo", ["%d" % (8 * v & 255) for v in w])
     table("pr_nhi", ["%d" % (8 * v >> 8) for v in w])
+    low, high = LOW, False
     for k, (pic, _) in enumerate(pics):
+        low -= 9 * pic.cols * pic.rows
+        if low < 0 and not high:
+            high = True
+            out.append('        .segment "PICS"')
         out.append("; %s, %dx%d cells" % (os.path.basename(pic.name), pic.cols, pic.rows))
         for r in range(pic.rows):
             for lab, data in (("b", pic.bitmap[r]), ("c", pic.colours[r])):
                 out.append("pic%d_%s%d:" % (k, lab, r))
                 for i in range(0, len(data), 16):
                     out.append("        .byte " + ",".join("$%02x" % v for v in data[i:i + 16]))
+    out.append("        .rodata")
     for i, (_, text, _, _) in enumerate(lines):
         out.append("scr_t%d: .byte %s,0" % (i, ",".join("%d" % ord(c) for c in text)))
     return "\n".join(out) + "\n"

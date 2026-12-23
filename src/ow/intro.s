@@ -26,15 +26,16 @@
 ; rows' (colours, which rewrites every row that holds a picture or held
 ; one). That is at most about a frame's work more a row, of the 32 (PAL)
 ; or 40 (NTSC) frames a row has; the room they take is the program's,
-; below $4000 (9 bytes a cell).
+; below $4000, and the $4400-$5FFF between A's colours and A (9 bytes a
+; cell; tools/mkintro.py says which goes where).
 ;
 ; It scrolls up by itself, a pixel every intro_scroll's A frames, until
 ; the page's line SCR_VMAX is at the top, and then stays. Any key (the
 ; KERNAL's buffer: the interrupt chains to the KERNAL's, which reads the
 ; keyboard) or the fire button in port 2 ends it at once, whenever; the key
 ; is left in the buffer for the caller (src/owintro.c) to take. Everything
-; it uses is below $C000 and above the program, which ends below $4000
-; (cfg/c64-owintro.cfg): nothing the game keeps between programs.
+; it uses is below $C000 and above the program, which ends below $4000 but
+; for those pictures (cfg/c64-owintro.cfg): nothing the game keeps between programs.
 
         .export _intro_scroll
 
