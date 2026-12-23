@@ -9,7 +9,7 @@
 
 #define ISO_S      1   /* the scale: a square 2S characters wide, S deep,
                            a height S rows */
-#define ISO_PAD    3   /* squares of wood round a town (towns.txt's square
+#define ISO_PAD    3   /* squares of grass round a town (towns.txt's square
                            x, y is x + ISO_PAD, y + ISO_PAD) */
 #define ISO_MAPBUF 3589   /* the map */
 #define ISO_SQBUF  1023   /* the squares */

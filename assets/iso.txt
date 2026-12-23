@@ -80,16 +80,6 @@ aaa.aaa.
 .aaa.aaa
 ........
 
-# Beyond the map: the wood's crowns, flat, as the town's own trees' tops.
-surface offmap black
-..c.....
-.c..c..c
-....c...
-c......c
-..c..c..
-.....c..
-.c.c....
-c......c
 
 # --- The town's wall: grey stone, its top white, its face brown -----------
 
@@ -787,8 +777,8 @@ column k @castle 2 top=stonetop front=lockdoor,lockdoor side=stoneside
 column house @castle 2 front=stone,stone side=stoneside
 column housedoor @castle 2 front=stone,door side=stoneside
 column housedoorside @castle 2 front=stone,stone side=stoneside,doorside
-column clearing 0 top=grass
-column offmap 2 top=offmap front=leavesfront,trunk side=leavesside,leavesside,- ground=grass
+# Beyond the map, the pad round it: open grass, never walked
+column offmap 0 top=grass
 
 column house 2 front=window,plaster side=wallside
 column housedoor 2 front=window,door side=wallside

@@ -76,7 +76,7 @@ correct occlusion for this projection.
 |---|---|
 | A square | 2 characters wide, 1 deep, a height 1 row |
 | Squares on screen | about 20 across, 22 deep, over the text window |
-| Squares, padded with wood all round | 36 × 28 (3 of wood) |
+| Squares, padded with grass all round | 36 × 28 (3 of grass) |
 | The character map, every house roofed | 100 × 35 = **3,500 bytes** (940 packed) |
 | Its squares: walkable, inside, whose building, the hero hidden | 1,008 bytes (412 packed) |
 | Each square's mask, roofed and with its building open | 2 × 1,008 bytes (925 packed) |
@@ -485,8 +485,9 @@ work that way everywhere:
    `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;
    `mktowns.py` leaves them out of the engine's tables, `checkmap.py`
    checks them, and `mkiso.py` draws them, at about 3K a town). Each
-   keeps the ground it was made with, and has two rows of open ground
-   south of its gate (the wood, two levels tall, would hide the wall).
+   keeps the ground it was made with. The pad round every town is open
+   grass (it was wood, two levels tall, which hid the south wall and the
+   way out).
    Each is drawn into `w.N` on the disk, with its game map and people
    (every town's file has them now, and owiso no longer links
    `town_maps.c`); `t_enter()` hands every made town to owiso

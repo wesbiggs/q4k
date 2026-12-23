@@ -6,8 +6,8 @@
              [--png-open FILE] [--side 0-3] [--scale 1-2]
 
 Reads assets/iso.txt (the art, and the geometry, in its head) and one
-town of assets/towns.txt, and draws the whole town, padded with the wood
-round it, into a picture at the C64's own resolution: multicolour pixels in
+town of assets/towns.txt, and draws the whole town, padded with open grass
+round it (the column offmap), into a picture at the C64's own resolution: multicolour pixels in
 the pens . a b c, and an own colour for each character. The picture is then
 cut into characters, and the distinct ones (pixels and own colour) are the
 character set; the town is a character map of them, from the south, every
@@ -73,7 +73,7 @@ PALETTE = [
     (0xBB, 0xBB, 0xBB),
 ]
 PEN = {".": 0, "a": 1, "b": 2, "c": 3}
-PAD = 3                  # squares of wood round the town (1 at scale 2,
+PAD = 3                  # squares of grass round the town (1 at scale 2,
                          # where they cost four times as much)
 SOLID = "#+"             # what closes a building (town.c's flood)
 ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
@@ -246,12 +246,6 @@ def squares(rows, ents):
                     people.append((gx, gy, ents.get(g, ["?"])))
                 g = g2
             grid[gy][gx] = g
-    # The two rows of the pad south of the map open ground, never walked:
-    # the wood, two levels tall, would hide what stands on the map's last
-    # row (a town's wall and its gate)
-    for x in range(W):
-        for y in range(h + PAD, min(h + PAD + 2, H)):
-            grid[y][x] = "clearing"
     return grid, W, H, start, people
 
 
@@ -560,7 +554,7 @@ def cut(pic, fill, charset, index, bg):
             idx = [(r * 8 + y) * pic.cols * 4 + c * 4 + x
                    for y in range(8) for x in range(4)]
             if all(pic.pen[i] is None for i in idx):
-                for y in range(8):      # never drawn: the wood
+                for y in range(8):      # never drawn: the border's
                     for x in range(4):
                         i = idx[y * 4 + x]
                         p = fill.pixel(c, r, x, y)
@@ -958,7 +952,7 @@ def emit_common(path, sprites, sizes):
 
 #define ISO_S      %d   /* the scale: a square 2S characters wide, S deep,
                            a height S rows */
-#define ISO_PAD    %d   /* squares of wood round a town (towns.txt's square
+#define ISO_PAD    %d   /* squares of grass round a town (towns.txt's square
                            x, y is x + ISO_PAD, y + ISO_PAD) */
 #define ISO_MAPBUF %d   /* the map */
 #define ISO_SQBUF  %d   /* the squares */
@@ -1233,7 +1227,7 @@ def one_town(args, name, palette, surfaces, columns, hero_rows):
         return mindex[m], seen(hero_rows, m) < HIDDEN
 
     pic, y0 = draw(grid, W, H, columns, surfaces, True, roofed, rect, hmax, S)
-    tmap, fights = cut(pic, surfaces["offmap"], charset, index, palette[0])
+    tmap, fights = cut(pic, surfaces[columns["offmap"]["top"]], charset, index, palette[0])
     mapw, maph = pic.cols, pic.rows
     if mapw > 255:
         fail("the map is %d characters wide: isodraw.s takes 255" % mapw)
@@ -1264,7 +1258,7 @@ def one_town(args, name, palette, surfaces, columns, hero_rows):
                 for y in range(b[2], b[3] + 1)}
         pb, _ = draw(grid, W, H, columns, surfaces, True, roofed - bset, rect,
                      hmax, S, cap=1, capped=bset)
-        bmap, f = cut(pb, surfaces["offmap"], charset, index, palette[0])
+        bmap, f = cut(pb, surfaces[columns["offmap"]["top"]], charset, index, palette[0])
         ofights += f
         diff = [i for i in range(len(tmap)) if bmap[i] != tmap[i]]
         r0, r1 = min(i // mapw for i in diff), max(i // mapw for i in diff)
@@ -1298,11 +1292,11 @@ def one_town(args, name, palette, surfaces, columns, hero_rows):
             if n:
                 pb, _ = draw(grid, W, H, columns, surfaces, True, rf, rect,
                              hmax, S, cap=cap, capped=capped)
-                base, _ = cut(pb, surfaces["offmap"], charset, index,
+                base, _ = cut(pb, surfaces[columns["offmap"]["top"]], charset, index,
                               palette[0])
             pc, _ = draw(opened, W, H, columns, surfaces, True, rf, rect,
                          hmax, S, cap=cap, capped=capped)
-            cmap, _ = cut(pc, surfaces["offmap"], charset, index, palette[0])
+            cmap, _ = cut(pc, surfaces[columns["offmap"]["top"]], charset, index, palette[0])
             diff = [i for i in range(len(tmap)) if cmap[i] != base[i]]
             if not diff:
                 continue
@@ -1318,7 +1312,7 @@ def one_town(args, name, palette, surfaces, columns, hero_rows):
         if which == "open":              # every building open at once
             pic, _ = draw(grid, W, H, columns, surfaces, False, roofed, rect,
                           hmax, S, cap=1)
-            cut(pic, surfaces["offmap"], [], {}, palette[0])
+            cut(pic, surfaces[columns["offmap"]["top"]], [], {}, palette[0])
             v, bit = [[mask(pic, x, y)[0] for x in range(W)]
                       for y in range(H)], 8
         else:
