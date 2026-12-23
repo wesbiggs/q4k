@@ -26,7 +26,10 @@
  * is ISO_PAD squares in and down on the drawing's.
  *
  * The castle's chests are opened by stepping on them (arrived()), as in
- * the engine; its stair goes down to the dungeon below (stair()), and a
+ * the engine, and a taken one is drawn open: the town's file has a small
+ * patch for each (mkiso.py draws the town again with it open), laid over
+ * the map as the town is unpacked, as its building opens, or as it is
+ * emptied (open_chests()); its stair goes down to the dungeon below (stair()), and a
  * party come up it is put on it (OWB_ISO with arg 1).
  *
  * Every town the game makes (TOWN_PROC on: one to a land, the islands',
@@ -187,6 +190,7 @@ static unsigned char sb, mb, sn;
 unsigned char iso_ccol[256];            /* the characters' own colours */
 
 static unsigned char map[ISO_MAPBUF], sq[ISO_SQBUF];
+static void open_chests(unsigned char b);
 static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
 static unsigned char patch[ISO_PATCHBUF], saved[ISO_PATCHBUF];
 static unsigned char open_b;            /* the building open, 0 none */
@@ -226,6 +230,8 @@ static unsigned char town, tw, th;      /* TOWN_*, and the game's map's size */
 static unsigned char made;              /* 1 + the layout, or 0: drawn */
 static const TownEnt *ents;
 static unsigned char nents;
+
+#pragma code-name (push, "ISOHI")      /* (once, at the start) */
 
 /* A made town's layout: the same for the same town all game (its index,
    or its land's for TOWN_PROC, one to a land), and for a new game a new
@@ -271,6 +277,7 @@ static void load_town(void)
     unpack(IT->tiles, tiles, tw * th);
     ents = IT->ents;
     nents = IT->nents;
+    open_chests(0);
 }
 
 /* A made town's name, as the engine's (town_gen.c, world.c): a port's
@@ -299,6 +306,8 @@ static const char *town_name(void)
     }
     return gen_names[(G->seed + TOWN_STRIDE * d) & (TOWN_COUNT - 1)];
 }
+
+#pragma code-name (pop)
 
 /* The game's tile at a square of the drawing's (0 off the game's map). */
 static unsigned char tile_at(unsigned char x, unsigned char y)
@@ -349,6 +358,7 @@ static void open_building(unsigned char b)
     if (b) {
         unpack(IT->patch[b - 1], patch, IT->pw[b - 1] * IT->ph[b - 1]);
         patch_rows(b, 1);
+        open_chests(b);
     }
     open_b = b;
     PROBE[5] = JIFFY - t;
@@ -1146,6 +1156,8 @@ static void rebuild(unsigned char mode)
 /* +: the town's hidden gold or draughts (assets/loot.txt) on the hero's
    square, once (the engine's t_look(), src/ow/place.h's loot_found()):
    otherwise nothing, and no dead rise in a town. */
+static unsigned char took;              /* (dig() took something) */
+
 static void dig(unsigned char stepped)
 {
     const Loot *l = loot_table;
@@ -1172,6 +1184,7 @@ static void dig(unsigned char stepped)
             return;
         }
         G->looted[b] |= mask;
+        took = 1;
         ++G->game_turn;
         n = l->amount;
         if (l->kind == LOOT_DRAUGHT) {
@@ -1280,6 +1293,51 @@ static void command(unsigned char k)
     }
 }
 
+/* Whether the loot on the game's square (x, y) has been taken. */
+static unsigned char taken(unsigned char x, unsigned char y)
+{
+    const Loot *l = loot_table;
+    unsigned char i, b;
+
+    for (i = 0; i < NUM_LOOT; ++i, ++l) {
+        if (l->map != town) {
+            continue;
+        }
+        if (l->x != x) {
+            continue;
+        }
+        if (l->y != y) {
+            continue;
+        }
+        b = DUN_LOOT + i;
+        return G->looted[b >> 3] & (1 << (b & 7));
+    }
+    return 0;
+}
+
+/* The chests of building b (0: those under no roof) that have been taken,
+   drawn open on the map (mkiso.py's patches of them). */
+static void open_chests(unsigned char b)
+{
+    const unsigned char *c = IT->chests;
+    unsigned char n, r, w, h;
+    unsigned char *d;
+
+    for (n = IT->nchests; n; --n) {
+        w = c[5];
+        h = c[6];
+        if (c[2] == b) {
+            if (taken(c[0] - ISO_PAD, c[1] - ISO_PAD)) {
+                d = map + c[4] * IT->mapw + c[3];
+                for (r = 0; r < h; ++r, d += IT->mapw) {
+                    memcpy(d, c + 7 + r * w, w);
+                }
+            }
+        }
+        c += 7 + w * h;
+    }
+}
+
 /* Standing: everyone shown shifts their feet, between the two frames of
    their shape, every sixteen jiffies, as the engine's people do (town.c's
    t_idle()). (Not while walking, whose frames have enough to do.) The
@@ -1311,7 +1369,14 @@ static void fidget(void)
 static void arrived(unsigned char t)
 {
     if (t == T_CHEST) {
+        took = 0;
         dig(1);
+        if (took) {             /* drawn open now */
+            open_chests(open_b);
+            finish();
+            party_ok = 0;
+            walk(0, 1);
+        }
     }
     if (t == T_STAIRDN) {
         if (!(G->quiet & OWG_HIDE)) {

@@ -832,6 +832,13 @@ def emit_town(path, name, palette, town, masks):
     w("; people (TownEnt: x, y, kind, param), as town_data.c's")
     w("        .byte %d, %d" % (game["w"], game["h"]))
     w("        .addr tiles, ents")
+    w("; Each chest open (taken): its square (iso), its building (0 none),")
+    w("; where its patch goes on the map, how big, and the patch")
+    w("        .byte %d" % len(town["chests"]))
+    w("        .addr chests")
+    w("chests:")
+    for c in town["chests"]:
+        w("        .byte " + ", ".join(str(v) for v in c))
     w("ents:   .byte " + ", ".join(str(b) for b in game["ents"]))
     charset = town["charset"]
     blobs = [
@@ -987,6 +994,10 @@ typedef struct {
     unsigned char tw, th;
     const unsigned char *tiles;
     const TownEnt *ents;
+    /* each chest open (taken): x, y (squares), its building, then a patch
+       for the map: column, row, columns, rows, its characters (not packed) */
+    unsigned char nchests;
+    const unsigned char *chests;
 } IsoTown;
 #define IT ((const IsoTown *)ISO_AT)
 
@@ -1268,6 +1279,39 @@ def one_town(args, name, palette, surfaces, columns, hero_rows):
                 if hid:
                     flags[y][x] |= 8
 
+    # Each chest open (taken), as a patch of the map as it shows the chest:
+    # roofed, or with its building open (whose roof hides it otherwise)
+    chests = []
+    for y in range(H):
+        for x in range(W):
+            if grid[y][x] != "*":
+                continue
+            n, base, rf, cap, capped = 0, tmap, roofed, None, None
+            if (x, y) in home:
+                n = blds.index(home[(x, y)]) + 1
+                b = home[(x, y)]
+                capped = {(bx, by) for bx in range(b[0], b[1] + 1)
+                          for by in range(b[2], b[3] + 1)}
+                rf, cap = roofed - capped, 1
+            opened = [row[:] for row in grid]
+            opened[y][x] = "chestopen"
+            if n:
+                pb, _ = draw(grid, W, H, columns, surfaces, True, rf, rect,
+                             hmax, S, cap=cap, capped=capped)
+                base, _ = cut(pb, surfaces["offmap"], charset, index,
+                              palette[0])
+            pc, _ = draw(opened, W, H, columns, surfaces, True, rf, rect,
+                         hmax, S, cap=cap, capped=capped)
+            cmap, _ = cut(pc, surfaces["offmap"], charset, index, palette[0])
+            diff = [i for i in range(len(tmap)) if cmap[i] != base[i]]
+            if not diff:
+                continue
+            r0, r1 = min(i // mapw for i in diff), max(i // mapw for i in diff)
+            c0, c1 = min(i % mapw for i in diff), max(i % mapw for i in diff)
+            chests.append([x, y, n, c0, r0, c1 - c0 + 1, r1 - r0 + 1]
+                          + [cmap[r * mapw + c] for r in range(r0, r1 + 1)
+                             for c in range(c0, c1 + 1)])
+
     for which, path in (("roofed", args.png), ("open", args.png_open)):
         if not path:
             continue
@@ -1300,7 +1344,8 @@ def one_town(args, name, palette, surfaces, columns, hero_rows):
     game = game_town(name)
     town = {"game": game, "start": start, "people": people, "w": W, "h": H, "y0": y0,
             "mapw": mapw, "maph": maph, "map": tmap, "flags": flags,
-            "mr": mr, "mo": mo, "charset": charset, "patches": patches}
+            "mr": mr, "mo": mo, "charset": charset, "patches": patches,
+            "chests": chests}
     packed = emit_town(out, name, palette, town, masks)
     print("mkiso: %s at scale %d: a map of %dx%d characters, %d buildings' "
           "patches of %d characters (all packed with the squares and the "

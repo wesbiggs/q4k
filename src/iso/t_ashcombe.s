@@ -21,6 +21,11 @@
 ; people (TownEnt: x, y, kind, param), as town_data.c's
         .byte 21, 19
         .addr tiles, ents
+; Each chest open (taken): its square (iso), its building (0 none),
+; where its patch goes on the map, how big, and the patch
+        .byte 0
+        .addr chests
+chests:
 ents:   .byte 9, 5, 0, 8, 5, 13, 1, 3, 15, 13, 1, 4
 ; The town roofed, 34 rows of 79; 2686 bytes packed in 682
 map:

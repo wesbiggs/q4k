@@ -45,6 +45,10 @@ typedef struct {
     unsigned char tw, th;
     const unsigned char *tiles;
     const TownEnt *ents;
+    /* each chest open (taken): x, y (squares), its building, then a patch
+       for the map: column, row, columns, rows, its characters (not packed) */
+    unsigned char nchests;
+    const unsigned char *chests;
 } IsoTown;
 #define IT ((const IsoTown *)ISO_AT)
 

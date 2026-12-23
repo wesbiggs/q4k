@@ -471,7 +471,15 @@ work that way everywhere:
    stair is, and puts a party come up from below on it (`OWB_ISO` with
    `arg` 1, from `t_enter()`). From the south, the stair room and the
    alcoves of the throne room's chests are behind walls: the hero there
-   is the arrow. Still to do: a taken chest drawn open.
+   is the arrow. A taken chest is drawn open: for each chest the town's
+   file has a patch of the characters that change when it is drawn open
+   (against the town roofed, or with the chest's building open, which
+   hides it otherwise), which owiso lays over the map as the town loads,
+   as the building opens, or as the chest is emptied (`open_chests()`).
+   A chest none of which shows from the south has none: so the castle's
+   east one, behind the throne room's wall, and most of the west one.
+   Maps for this view want chests, like doors, where the south sees
+   them.
 4. The generated towns (**done**): sixteen layouts generated ahead into
    `assets/towns.txt` (**done**: `town made0` to `made15`, written once by
    `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;

@@ -656,6 +656,15 @@ bccccccb
 bccccccb
 bccccccb
 bbbbbbbb
+surface chestopen yellow
+cccccccc
+bbbbbbbb
+bcbbbbcb
+bcbbbbcb
+bcbbbbcb
+bcbbbbcb
+bccccccb
+bbbbbbbb
 surface stairs white
 aaaaaaaa
 cccccccc
@@ -764,6 +773,7 @@ column y 2 front=signbow,post side=- ground=cobble
 column ~ 0 top=water
 column & 0 top=carpet
 column * 0 top=chesttop
+column chestopen 0 top=chestopen
 column > 0 top=stairs
 column c 1 top=thronetop front=thronefront side=plank ground=carpet
 column k 1 top=walltop front=lockdoor side=wallside
