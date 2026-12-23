@@ -1556,10 +1556,14 @@ int main(void)
     PROBE[2] = 1;
     PROBE[1] = 0x34;
     PROBE[0] = 0x51;
-    POKE(0xC6, 0);      /* the keyboard's buffer emptied, as the engine's
-                           start does (which hands over to here before it
-                           gets there): the RUN/STOP that left a talk is
-                           not a quit here */
+    if (!gate) {        /* back from a talk, a shop, ...: the keyboard's
+                           buffer emptied, as the engine's start does
+                           (which hands over to here before it gets
+                           there): the RUN/STOP that left a talk is not a
+                           quit here. (At the gate, what was typed ahead
+                           is kept, to walk on with.) */
+        POKE(0xC6, 0);
+    }
 
     for (;;) {
         service();
