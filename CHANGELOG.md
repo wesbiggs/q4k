@@ -230,8 +230,9 @@ classic game's.
   houses and walls stand up off the ground under thatch roofs, gabled to
   the front and standing out past the walls, and it scrolls smoothly as
   the world does, the party about the hero rather than in single file
-  behind him, among more people than the
-  C64 has sprites for, with the party's lines under it. A building's roof
+  behind him, among more people than the C64 has sprites for, with the
+  party's lines under it and the footsteps and other sounds the towns
+  had. A building's roof
   comes off when you step into it. Whatever is nearer hides people pixel
   by pixel (a head over a hedge, a body through a tree); where the hero
   would be all but hidden, a blinking white arrow points down at him. Its

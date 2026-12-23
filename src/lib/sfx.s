@@ -7,13 +7,18 @@
 ; library for the game, its code and table in HICODE/HIDATA, and with
 ; OW_SFX=1 for the open world's engines (build/ow/ow_sfx.o, in CODE and
 ; RODATA, linked ahead of the library), where the tune's flag is
-; ow_tune_on rather than music_state. Either way: A, X and Y only, no zero
-; page, from the interrupt.
+; ow_tune_on rather than music_state; and with OWISO_SFX=1 for owiso's
+; towns (build/iso/iso_sfx.o, all in CODE, as owiso's RODATA has no room),
+; ticked by isomux.s's interrupt, the tune's flag ow_play.s's owt_state.
+; Either way: A, X and Y only, no zero page, from the interrupt.
 
         .export _sfx_play, _sfx_step, _sfx_toggle, _sfx_delay, sfx_tick
         .export _sfx_on
 
-.ifdef OW_SFX
+.if .defined(OWISO_SFX)
+        .import owt_state
+TUNE_ON = owt_state
+.elseif .defined(OW_SFX)
         .import _ow_tune_on
 TUNE_ON = _ow_tune_on
 .else
@@ -39,7 +44,9 @@ m_sx_age: .res 1                ; frames since the last effect began, to 255
 m_fx_off: .res 1                ; the X key: no effects, and no waiting for them
 m_foot:  .res 1                 ; 0 or 4: which foot the next step is
 
-.ifdef OW_SFX
+.if .defined(OWISO_SFX)
+        .segment "CODE"
+.elseif .defined(OW_SFX)
         .segment "RODATA"
 .else
         .segment "HIDATA"
@@ -97,7 +104,7 @@ sfx_level:  .byte $00, $96,  5, $11, $22, 0,  5, $11, $2B, 0,  5, $11, $33, 0,  
 ; a foe falls: a sawtooth groan sliding down, and a last thud of noise
 sfx_die:    .byte $00, $86,  12, $21, $18, <-1,  6, $81, $07, 0,  6, $80, $07, 0,  0
 
-.ifdef OW_SFX
+.if .defined(OWISO_SFX) .or .defined(OW_SFX)
         .segment "CODE"
 .else
         .segment "HICODE"

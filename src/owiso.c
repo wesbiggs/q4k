@@ -91,7 +91,10 @@
  * the text window's letters at $4800, the sprites' blocks at $6C00, the
  * map's character set at $7000; the town's file at $8000; and nothing of
  * what the open world's programs keep (the game block, the RAM under the
- * ROMs). The town's tune plays on from the engine (src/lib/ow_play.s), a
+ * ROMs). The sound effects are the engine's (src/lib/sfx.s, assembled for
+ * owiso into its MAIN, ticked by isomux.s's interrupt): a footstep by the
+ * ground each step, the "no" where a way is barred, the draught. The town's
+ * tune plays on from the engine (src/lib/ow_play.s), a
  * frame at a time from isomux.s's interrupt.
  *
  * The engine's other keys do what they do there (command(): I, ?, P, M,
@@ -125,6 +128,7 @@
 #include <q4k/isle.h>
 #include <q4k/isles.h>
 #include <q4k/isotowns.h>
+#include <q4k/music.h>
 #include <q4k/names_data.h>
 #include "iso/iso_data.h"
 
@@ -1082,10 +1086,12 @@ static void quaff(void)
         }
     }
     if (who == 0xFF) {
+        sfx_play(SFX_NO);
         say(s_nobody, COLOR_WHITE);
         return;
     }
     if (!G->potions) {
+        sfx_play(SFX_NO);
         say(s_nodraughts, COLOR_WHITE);
         return;
     }
@@ -1102,6 +1108,7 @@ static void quaff(void)
     }
     strcpy(said, a->name);
     strcat(said, s_drinks);
+    sfx_play(SFX_DRINK);
     say(said, COLOR_WHITE);
 }
 
@@ -1220,6 +1227,7 @@ static void dig(unsigned char stepped)
 static void stair(void)
 {
     if (G->quest_stage < Q_SENT) {
+        sfx_play(SFX_NO);
         say(s_barred, COLOR_CYAN);
         return;
     }
@@ -1254,14 +1262,18 @@ static void command(unsigned char k)
         G->quiet ^= 1;
         if (G->quiet & 1) {
             owt_music_pause();
+            POKE(0xD404, 0);    /* its notes cut, and the volume up for */
+            POKE(0xD40B, 0);    /* the effects (as the engine's music */
+            POKE(0xD418, 15);   /* off) */
             say(s_moff, COLOR_WHITE);
         } else {
             owt_music_resume();
             say(s_mon, COLOR_WHITE);
         }
         break;
-    case 'M':                   /* the effects (none here: the setting) */
+    case 'M':                   /* the effects (sfx.s) */
         G->quiet ^= 2;
+        sfx_toggle();
         say(G->quiet & 2 ? s_xoff : s_xon, COLOR_WHITE);
         break;
     case ' ':
@@ -1511,6 +1523,9 @@ int main(void)
         say(town_name(), COLOR_YELLOW);         /* in at the gate */
     }
     owt_music_on();                     /* the engine's tune, carried on */
+    if (G->quiet & 2) {
+        sfx_toggle();                   /* (the effects off, as the engine */
+    }                                   /* had them) */
     mx_start();
     for (i = 0; i < np; ++i) {
         ox[i] = wx[i];
@@ -1637,6 +1652,7 @@ int main(void)
             continue;
         }
         if (gate_shut(nx, ny)) {
+            sfx_play(SFX_NO);
             say(unarmed, COLOR_CYAN);
             continue;
         }
@@ -1655,6 +1671,7 @@ int main(void)
             }
             step(nx, ny);
             ++steps;
+            sfx_step(tile_at(nx, ny));  /* a footstep, by the ground */
             walk(STEPF, redraw);
             k = tile_at(nx, ny);
             if (k == T_EXIT) {

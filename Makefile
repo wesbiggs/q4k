@@ -301,7 +301,8 @@ $(BUILD)/iso/%.o: src/iso/%.s
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
 OWISO_OBJ := $(BUILD)/owiso.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
-             $(BUILD)/iso/isodraw.o $(BUILD)/iso/follow.o $(BUILD)/ow/stname.o
+             $(BUILD)/iso/isodraw.o $(BUILD)/iso/follow.o $(BUILD)/iso/iso_sfx.o \
+             $(BUILD)/ow/stname.o
 
 $(DIST)/owiso.hi: $(DIST)/owiso.prg ;
 $(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
@@ -445,6 +446,11 @@ $(BUILD)/ow/stname.o: $(GEN_OWPFONT)
 $(BUILD)/ow/ow_sfx.o: src/lib/sfx.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) --asm-define OW_SFX=1 -c -o $@ $<
+
+# And owiso's, all in its MAIN, ticking with isomux.s's interrupt.
+$(BUILD)/iso/iso_sfx.o: src/lib/sfx.s
+	@mkdir -p $(dir $@)
+	$(CL65) $(ASFLAGS) --asm-define OWISO_SFX=1 -c -o $@ $<
 
 OWGEN := $(patsubst %,$(BUILD)/ow/%.o,ow_isle genbuild wfog islmark ow_tgen ow_town_gen ow_town_data ow_town_maps ow_rle)
 OWOBJ = $(foreach p,$(OWPARTS) smooth,$(BUILD)/ow/$(p)-$*.o) $(BUILD)/ow/ovl.o \

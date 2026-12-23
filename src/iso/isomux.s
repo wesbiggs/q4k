@@ -62,8 +62,9 @@
 ; starts there, as 25 rows want, and 24 rows written before then would keep
 ; it open), the map's scroll and 24 rows, the screen, the first eight
 ; sprites; then, with interrupts on (the events and the split come in over
-; it), the colours if it flipped, the town's tune (ow_play.s's
-; owt_music_frame, which the program has started, or nothing), and the
+; it), the colours if it flipped, the sound effects (sfx.s's sfx_tick), the
+; town's tune (ow_play.s's owt_music_frame, which the program has started,
+; or nothing), and the
 ; KERNAL's own work (keyboard, jiffy clock) through $EA31. The others go
 ; through $EA81. It is the KERNAL's IRQ vector ($0314), the CIA's timer
 ; interrupt off. The tune plays with the KERNAL out, so an event then comes
@@ -78,7 +79,7 @@
         .export _mx_script, _ms_n, _ms_sb, _ms_mb, _ms_hx, _ms_hy, _ms_pvx
         .export _ms_pvy, _ms_flip, _cx_max, _cy_max
         .import _mp_x, _mp_y, _seen, _wcol, _npeople, _cam_x, _cam_y, _byy
-        .import _mx_drops, _owt_music_frame
+        .import _mx_drops, _owt_music_frame, sfx_tick
 
 TOP       = 252
 SPLITLINE = $DC                 ; the engine's (smooth.s)
@@ -781,7 +782,7 @@ top:    lda #0
         and #$F8                ; meanwhile goes by irqram
         ora #$05
         sta $01
-        jsr _owt_music_frame
+        jsr tunes
         pla
         sta $01
         jmp $EA31
@@ -965,3 +966,8 @@ split:  lda #0
         lda #0
         sta phase
         jmp $EA81
+
+; The effects (sfx.s, voice 3) and the tune, a frame's: out here, after the
+; timed code, so that nothing before it moves.
+tunes:  jsr sfx_tick
+        jmp _owt_music_frame

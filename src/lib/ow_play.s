@@ -25,6 +25,7 @@
 
         .export _owt_music_on, _owt_music_pause, _owt_music_resume
         .export _owt_music_off, _owt_music_frame, _owt_nowait
+        .export owt_state
 
 SID_VOL  = $D418
 PALFLAG  = $02A6
@@ -37,6 +38,7 @@ OWB_SONG = $02F0                ; OWB->song (ow.h: OWB is at $02ED)
 
         .segment "BSS"
 state:  .res 1                  ; 0 off, 1 playing, 2 paused
+owt_state = state               ; (owiso's sfx.s: the volume is the tune's)
 skip:   .res 1                  ; nonzero: one call in six is skipped
 tick:   .res 1
 vol:    .res 1
