@@ -593,7 +593,7 @@ static void walk(unsigned char steps, unsigned char redraw)
 
     sn = (mx_cur ^ 16) ? 1 : 0;
     sb = sn ? 9 : 0;
-    mb = sn ? 27 : 0;
+    mb = sn ? ISO_PARTY * 9 : 0;        /* (isomux.s's PARTY * NFRAMES) */
     memset(sc_flip + sb, 0, 9);
     if (shown_b != open_b) {            /* the town's people in a building */
         for (i = ISO_PARTY; i < npeople; ++i) {     /* whose roof has */
