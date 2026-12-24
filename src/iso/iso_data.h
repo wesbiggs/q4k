@@ -60,10 +60,10 @@ extern const unsigned char iso_spr[];
                            feet where they were), to idle between */
 /* the party's figures (packed, ISO_FIGLEN): a class's eight sprites from
    64 * ISO_FIGS * cls, facing each way (ISO_FACE_*: from 128 * face), the
-   first frame and the second */
+   first frame and the second; then the map's four corners (isomux.s's) */
 extern const unsigned char iso_figs[];
 #define ISO_FIGS     8
-#define ISO_FIGLEN   1536
+#define ISO_FIGLEN   1792
 #define ISO_FACE_FRONT 0
 #define ISO_FACE_BACK  1
 #define ISO_FACE_RIGHT 2

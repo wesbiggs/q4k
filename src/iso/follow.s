@@ -10,7 +10,10 @@
 ; the hero's roof or, as his, none (ISO_BLD), not a squeeze between two
 ; corners (a diagonal with neither square beside it walked), nobody's (the
 ; hero's, the party's as already moved, the town's people's), and within
-; two of the hero in king's moves. The cost is a random 0-3 (rnd, an
+; two of the hero in king's moves (weighed in about that order, whose it
+; is last, and only for a square that would beat the best so far: on
+; NTSC a step's followers have to be found in the frames before its last).
+; The cost is a random 0-3 (rnd, an
 ; 8-bit LFSR the caller stirs with the clock) and 3 for each other member
 ; beside it (a king's move), so they keep apart. If no square will do (as
 ; when the hero goes through a door, and his roof is not theirs), it takes
@@ -140,8 +143,6 @@ _follow:
         clc
         adc dy
         sta py
-        jsr someone
-        bcs @next
         lda mode
         beq @near
         ldx _fk                 ; the trail: as near the one ahead's
@@ -176,8 +177,12 @@ _follow:
 @cnext: inx
         bne @crowd
 @sum:   lda cost
-@cost:  cmp best
+@cost:  cmp best                ; (whose it is weighed last, as it costs
+        bcs @next               ; the most to find out: only for a square
+        sta cost                ; better than the best so far)
+        jsr someone
         bcs @next
+        lda cost
         sta best
         lda px
         sta bx

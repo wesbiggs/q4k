@@ -460,8 +460,9 @@ def blocks():
               "letters and the party's figures, packed, unpacked first)"],
              [0x7000, 0x77FF, "isochars", "video",
               "The town's character set"],
-             [0x7800, 0x7EFF, "isofigs", "video",
-              "The party's strides, then their figures facing each way"],
+             [0x7800, 0x7FFF, "isofigs", "video",
+              "The party's strides, their figures facing each way, and "
+              "the map's rounded corners"],
              [0x8000, 0x9FFF, "isotown", "town",
               "The town's file (o.N, w.N): its characters, map, squares, masks "
               "and buildings' patches, packed"],

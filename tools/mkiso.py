@@ -47,6 +47,7 @@ or a fight of assets/iso_scenes.txt, as pictures only (scene()).
 
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -80,6 +81,7 @@ ROBES = [3, 7, 4, 6, 8, 14, 1]   # town.c's robes
 CLASSES = ["warrior", "archer", "wizard"]   # actor.h's, as figures
 FIGS = os.path.join(ROOT, "assets", "isofigs.txt")  # them from behind
                                                     # and the side
+CORNERS = os.path.join(ROOT, "src", "fight", "corners.s")   # the fight's
 TEXT_FONT = 0x60         # the text window's set: the engine's 96 letters
 NAME_CH = 0x60           # (mkowfont.py's), then the names' characters
 NAME_SLOT = 9            # columns a member (stname.s's SLOT)
@@ -946,6 +948,31 @@ def party_figures():
     return out
 
 
+def corner_blocks():
+    """The map's four rounded corners (isomux.s's), the fight's
+    (src/fight/corners.s, whose W0-W20 are the quarter circle's rows) as
+    sprites: top left, top right, bottom left, bottom right, hi-res, the
+    first W of each row's 24 pixels set (from the right for the right
+    ones, the rows upside down for the bottom ones)."""
+    w = {}
+    for line in open(CORNERS):
+        f = line.split()
+        if len(f) == 3 and f[1] == "=" and re.fullmatch(r"W\d+", f[0]):
+            w[int(f[0][1:])] = int(f[2])
+    if sorted(w) != list(range(21)):
+        fail("corners.s: want W0-W20")
+    out = []
+    for right, bottom in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        for r in range(21):
+            n = w[20 - r if bottom else r]
+            bits = (1 << n) - 1
+            if not right:
+                bits <<= 24 - n
+            out += [bits >> 16 & 255, bits >> 8 & 255, bits & 255]
+        out.append(0)
+    return out
+
+
 def emit_common(path, sprites, figs, sizes):
     """What every town shares (src/iso/iso_data.s and .h): the figures, the
     text window's letters, and how big the buffers must be for the largest
@@ -962,8 +989,8 @@ def emit_common(path, sprites, figs, sizes):
     w('        .segment "ISOONCE"')
     blob(w, "_iso_text", text_set(), "the text window's letters, 96")
     blob(w, "_iso_figs", figs, "the party's figures, %d sprites (%s, "
-         "%s each)" % (len(figs) // 64, ", ".join(CLASSES),
-                       ", ".join(FACES)))
+         "%s each), and the map's four corners"
+         % (len(figs) // 64 - 4, ", ".join(CLASSES), ", ".join(FACES)))
     w("")
     w('        .segment "RODATA"')
     w("; The villager and the hero's marker, as sprites; then the "
@@ -1036,7 +1063,7 @@ extern const unsigned char iso_spr[];
                            feet where they were), to idle between */
 /* the party's figures (packed, ISO_FIGLEN): a class's eight sprites from
    64 * ISO_FIGS * cls, facing each way (ISO_FACE_*: from 128 * face), the
-   first frame and the second */
+   first frame and the second; then the map's four corners (isomux.s's) */
 extern const unsigned char iso_figs[];
 #define ISO_FIGS     8
 #define ISO_FIGLEN   %d
@@ -1204,7 +1231,7 @@ def main():
         sizes = [max(sizes[0], t["mapw"] * t["maph"]),
                  max(sizes[1], t["w"] * t["h"]),
                  max([sizes[2]] + [p[2] * p[3] for p in t["patches"]])]
-    emit_common(args.out, sprites, party_figures(), sizes)
+    emit_common(args.out, sprites, party_figures() + corner_blocks(), sizes)
     emit_which(args.towns)
 
 

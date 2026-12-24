@@ -231,8 +231,9 @@ classic game's.
   the front and standing out past the walls, and it scrolls smoothly as
   the world does, the party striding about the hero rather than in
   single file behind him, each facing the way they walk, among more
-  people than the C64 has sprites for, with the party's lines under it
-  and the footsteps and other sounds the towns had. A building's roof
+  people than the C64 has sprites for, with the party's lines under it,
+  the map's corners rounded off as the world's are, and the footsteps
+  and other sounds the towns had. A building's roof
   comes off when you step into it. Whatever is nearer hides people pixel
   by pixel (a head over a hedge, a body through a tree); where the hero
   would be all but hidden, a blinking white arrow points down at him. Its

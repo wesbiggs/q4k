@@ -4,14 +4,24 @@
 ; src/fight/mux.s), the smooth scroll of a step, and the text window's
 ; split (the engine's, src/ow/smooth.s's "The text window").
 ;
+; The corners. The map's four are rounded off as the engine's are
+; (src/ow/smooth.s, "The viewport's corners", and the fight's): black
+; outside a quarter circle of three squares' radius. Real sprites 0 and 1,
+; hi-res, black, doubled both ways, in front of everyone, are the top two
+; from the top of the frame, and the bottom two from line LINE_CNR (an
+; event of its own, sched()), to the end of SPLITLINE: the split leaves
+; them on. Their blocks are at CORNERS, after the party's figures
+; (tools/mkiso.py draws them from src/fight/corners.s). Their DMA costs a
+; step on NTSC some 10,000 cycles, which follow.s's quicker sums paid for.
+;
 ; The people. owiso.c's are up to sixteen sprites, each with its own
 ; block (masked for where it stands). mx_plan() (below, once a step) sorts
 ; them by how high they stand on the screen and gives each a real sprite
-; in turn, 7 down to 0 and round again: so of two that
+; in turn, 7 down to 2 and round again: so of two that
 ; overlap, the lower on the screen, the nearer the viewer, has the lower
 ; number and is drawn in front, as the town's painter's order wants. The
-; first eight are set at the top of the frame; each one after wants the
-; real sprite given out eight before it, free once the raster is 22 lines
+; first six are set at the top of the frame; each one after wants the
+; real sprite given out six before it, free once the raster is 22 lines
 ; past that one's y, and is given an event on that line, on which this
 ; interrupt writes its registers. Two plans are kept (at +0 and +16 of each
 ; table below), each with a script of its own: the main program fills the
@@ -60,8 +70,8 @@
 ;
 ; The top: line 252 (no sooner: the VIC decides on $FB that the border
 ; starts there, as 25 rows want, and 24 rows written before then would keep
-; it open), the map's scroll and 24 rows, the screen, the first eight
-; sprites; then, with interrupts on (the events and the split come in over
+; it open), the map's scroll and 24 rows, the screen, the corners at the
+; top and the first six sprites; then, with interrupts on (the events and the split come in over
 ; it), the colours if it flipped, the sound effects (sfx.s's sfx_tick), the
 ; town's tune (ow_play.s's owt_music_frame, which the program has started,
 ; or nothing), and the
@@ -95,6 +105,14 @@ TEXTCH    = $02                 ; $D018's character set bits for $4800
 NFRAMES   = 9                   ; the script's frames, 0-8
 PARTY     = 4                   ; the party: people 0-3 (owiso.c's ISO_PARTY)
 SPRBLOCK  = 176                 ; sprite block 0, $6C00
+NREAL     = 6                   ; the people's real sprites: 7 down to 2
+CORNERS   = $7F00               ; the corners' four blocks (owiso.c's FIGS'
+CBLK      = (CORNERS & $3FFF) / 64  ; last): TL, TR, BL, BR
+CXL       = 31                  ; the engine's (smooth.s): the 38 columns'
+CXR       = 31 + 304 - 48       ; first pixel, the right corner's (x > 255)
+CYT       = 54                  ; the map's first line less 1
+CYB       = SPLITLINE - 42      ; the bottom ones, ending on SPLITLINE
+LINE_CNR  = 110                 ; they go down (from CYT + 43 to CYB)
 CAM_X     = 149                 ; owiso.c's: the hero's place in the
 CAM_Y     = 92                  ; window, less the camera's fine scroll
 
@@ -103,7 +121,7 @@ CAM_Y     = 92                  ; window, less the camera's fine scroll
 ; Two plans, sixteen entries each (the second's at +16). Entry j uses real
 ; sprite p_num[j], whose bit is p_bit[j]; its place, for the script's
 ; frame 0, is p_x + 256 p_xh, p_y; p_mov is which of the party it is
-; (0 to PARTY - 1), PARTY for none; p_line the line its event is on (from the ninth).
+; (0 to PARTY - 1), PARTY for none; p_line the line its event is on (from the seventh).
 _p_x:    .res 32
 _p_xh:   .res 32
 _p_y:    .res 32
@@ -116,7 +134,7 @@ _p_col:  .res 32
 _p_mov:  .res 32
 _p_line: .res 32
 _p_n:    .res 32                ; at +0 and +16: how many entries
-_p_ena:  .res 32                ; ... the first eight's bits
+_p_ena:  .res 32                ; ... the first six's bits, and the corners'
 _mx_pending: .res 1             ; the plan not on show is ready, and its
 _mx_cur: .res 1                 ; script; the plan on show: 0 or 16
 _mx_ready: .res 1               ; the hidden screen is drawn for the next flip
@@ -152,6 +170,8 @@ splitdly: .res 1
 nxt:     .res 1                 ; the next entry
 last:    .res 1                 ; one past the last entry
 phase:   .res 1                 ; 0 the top next, 1 an event, 2 the split
+cdown:   .res 1                 ; the corners have gone down this frame
+cline:   .res 1                 ; sched()'s
 tx:      .res 2                 ; put()'s
 ty:      .res 2
 ; mx_plan()'s: those who show, unsorted, their order, and the rest
@@ -196,8 +216,8 @@ mf:      .res 1
 ; place with the camera at 0 (mp_x[i], mp_y[i]) less the camera (cam_x,
 ; cam_y), for those seen[i]: those whose sprite is on the map (x 0-511,
 ; y 0 to YMAX + 8), sorted by y and then x (the east one, nearer, after:
-; it gets the lower sprite, in front), each given real sprite 7, 6 ... 0
-; and round again; the ninth on takes the eighth before it 22 lines after
+; it gets the lower sprite, in front), each given real sprite 7, 6 ... 2
+; and round again; the seventh on takes the sixth before it 22 lines after
 ; that one's y, if it stands 3 lines below that, or is left out
 ; (mx_drops counts them). They are taken in byy's order, the town's
 ; people sorted by where they stand and then the party, so that the sort
@@ -299,16 +319,14 @@ _mx_plan:
         jmp @done
 :       lda pord,x
         sta pc
-        lda pk                  ; real sprite 7 - (k & 7)
-        and #7
-        eor #7
+        ldx pk                  ; real sprite 7, 6 ... 2 and round
+        lda realof,x
         sta pr
         lda #0
         sta pline
-        lda pk
-        cmp #8
+        cpx #NREAL
         bcc @take
-        ldx pr                  ; the ninth on: its event's line
+        ldx pr                  ; the seventh on: its event's line
         lda lasty,x
         clc
         adc #22
@@ -360,16 +378,17 @@ _mx_plan:
 @done:  ldx pbase
         lda pk
         sta _p_n,x
-        cmp #8
+        cmp #NREAL
         bcc :+
-        lda #8
+        lda #NREAL
 :       tay
         lda ena,y
         sta _p_ena,x
         rts
 
 bits:   .byte $01, $02, $04, $08, $10, $20, $40, $80
-ena:    .byte $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
+ena:    .byte $03, $83, $C3, $E3, $F3, $FB, $FF     ; the corners, and n
+realof: .byte 7, 6, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 7, 6, 5, 4
 
 ; void mx_script (void): a step's script, ms_n frames at ms_sb of the
 ; tables, from the camera at (cam_x, cam_y): each frame's camera for the
@@ -556,6 +575,18 @@ _mx_script:
         sta $FFFF
         lda #0
         sta phase
+        sta $D027               ; the corners: black, hi-res, doubled, in
+        sta $D028               ; front of everyone (the lower the number
+        sta $D01B               ; the nearer)
+        lda #$FC
+        sta $D01C
+        lda #$03
+        sta $D017
+        sta $D01D
+        lda #CXL
+        sta $D000
+        lda #<CXR
+        sta $D002
         lda $D011
         and #$7F
         sta $D011
@@ -755,7 +786,21 @@ top:    lda #0
         bne :+
         lda #SPLIT_DBAD
 :       sta splitdly
-        ldx _mx_cur             ; the first eight
+        lda #CYT                ; the corners at the top
+        sta $D001
+        sta $D003
+        lda #CBLK
+        sta $43F8
+        sta $47F8
+        lda #CBLK + 1
+        sta $43F9
+        sta $47F9
+        lda #0
+        sta cdown
+        lda $D010               ; (the right one's x past 255)
+        ora #$02
+        sta $D010
+        ldx _mx_cur             ; the first six
         lda _p_ena,x
         sta $D015
         txa
@@ -764,26 +809,18 @@ top:    lda #0
         sta last
         txa
         clc
-        adc #8
+        adc #NREAL
         sta nxt
 @first: cpx last
-        beq @none
+        beq @sch
         cpx nxt
-        beq @more
+        beq @sch
         jsr put
         inx
         bne @first
-@more:  jsr evline              ; the ninth: its event
-        cmp #EVLAST + 1
-        bcs @none
+@sch:   stx nxt                 ; the seventh, if any: its event; or the
+        jsr sched               ; corners', which is sooner
         sta $D012
-        lda #1
-        sta phase
-        bne @copy               ; (always)
-@none:  lda #SPLIT
-        sta $D012
-        lda #2
-        sta phase
 @copy:  cli                     ; the colours, while the events and the
         lda flipped             ; split come in over them
         beq :+
@@ -903,37 +940,90 @@ colour:
         bne :-
         rts
 
-event:  ldx nxt
-@one:   jsr put
-        inx
+; An event: the corners down, if it is their line, and the entries whose
+; lines are here, or due within two; then the next of either, or the split.
+event:  lda cdown
+        bne @ev
+        lda $D012
+        cmp #LINE_CNR - 2
+        bcc @ev
+        lda #CYB                ; the corners down: the bottom ones
+        sta $D001
+        sta $D003
+        lda #CBLK + 2
+        sta $43F8
+        sta $47F8
+        lda #CBLK + 3
+        sta $43F9
+        sta $47F9
+        inc cdown
+@ev:    ldx nxt
         cpx last
-        beq @done
-        jsr evline              ; the next, if it is due within two lines
+        beq @sch
+        jsr evline
         cmp #EVLAST + 1
-        bcs @done
+        bcs @sch
         sta tx
         lda $D012
         clc
         adc #2
         cmp tx
-        bcs @one
+        bcc @sch
+        jsr put
+        inx
         stx nxt
+        jmp event
+@sch:   jsr sched
+        bcs @split
+        sta tx                  ; due already (events that ran long): now,
+        lda $D012               ; with $D012 left alone, or the VIC would
+        clc                     ; latch it as the raster went by and the
+        adc #2                  ; next interrupt would wait a frame
+        cmp tx
+        bcs event
         lda tx
         sta $D012
         jmp $EA81
-@done:  lda #2
-        sta phase
-        lda #SPLIT
-        sta $D012
-        lda $D012               ; on it or past it already (events that
-        cmp #SPLIT              ; ran long): now, or it would wait a frame
+@split: sta $D012
+        lda $D012               ; on it or past it already: now, or it
+        cmp #SPLIT              ; would wait a frame
         bcs split
         jmp $EA81
 
+; The next interrupt after the top's or an event's: the corners going down
+; or the next entry's event, whichever is first, at phase 1 (carry clear);
+; else the split's (carry set). Its line in A.
+sched:  lda #$FF
+        ldx cdown
+        bne :+
+        lda #LINE_CNR
+:       ldx nxt
+        cpx last
+        beq @which
+        sta cline
+        jsr evline
+        cmp #EVLAST + 1
+        bcs :+
+        cmp cline
+        bcc @which              ; (sooner)
+:       lda cline
+@which: cmp #$FF
+        beq @text
+        ldx #1
+        stx phase
+        clc
+        rts
+@text:  ldx #2
+        stx phase
+        lda #SPLIT
+        sec
+        rts
+
 ; The split (see the head): the engine's irq_text, but for its lateness
 ; checks, which EVLAST makes room for.
-split:  lda #0
-        sta $D015
+split:  lda #$03                ; the people off; the corners on to the
+        sta $D015               ; end of SPLITLINE (at the end of each
+                                ; line, before the write)
         ldx split11
         lda #SPLITLINE - 1
 :       cmp $D012               ; to the start of SPLITLINE (cycle 0-6)

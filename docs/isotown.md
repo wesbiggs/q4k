@@ -250,16 +250,19 @@ them as it hides the town's people.
 **Sprites.** The party's three, Millford's five (three of whom are in
 shops, so hidden under a roof until you go in) and eight more standing in
 the streets for the experiment (`assets/iso.txt`'s `crowd` line) are
-sixteen people: twice the VIC's eight. `src/iso/isomux.s` shows them as
-the fight does (`src/fight/mux.s`): once a step the program sorts
-everyone shown by how high they stand and gives each a real sprite in
-turn, 7 down to 0 and round again; the first eight are set at the top of
-the frame, and each one after takes the sprite of the one eight before
-it, from a raster interrupt on the line that one is done with. Handing
-them out from 7 down keeps the painter's order among people too: of two
-that overlap, the nearer one is lower on the screen and has the lower
-sprite, drawn in front. One with no room (nine standing on two
-neighbouring rows) is left out of that frame; in Millford none ever was.
+sixteen people: twice the VIC's eight, two of which are the map's
+rounded corners (as the world's and the fight's: sprites 0 and 1, the
+top two and then, from an interrupt on line 110, the bottom two).
+`src/iso/isomux.s` shows the people as the fight does
+(`src/fight/mux.s`): once a step the program sorts everyone shown by how
+high they stand and gives each a real sprite in turn, 7 down to 2 and
+round again; the first six are set at the top of the frame, and each one
+after takes the sprite of the one six before it, from a raster interrupt
+on the line that one is done with. Handing them out from 7 down keeps the
+painter's order among people too: of two that overlap, the nearer one is
+lower on the screen and has the lower sprite, drawn in front. One with no
+room (seven standing on two neighbouring rows) is left out of that
+frame.
 The interrupt also does the flip, so a new screen and the sprites drawn
 for it change in the same frame.
 

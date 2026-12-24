@@ -148,7 +148,8 @@
 #define STRIDES  ((unsigned char *)0x7800)  /* the party's strides */
 #define STRIDE_PTR 0xE0                     /* (their blocks in bank 1) */
 #define FIGS     ((unsigned char *)0x7900)  /* the party's figures (iso_figs
-                                               unpacked: 24 blocks) */
+                                               unpacked: 24 blocks, then
+                                               isomux.s's four corners) */
 #define NV       16                     /* people: sprites, multiplexed */
 #define ISO_PARTY 4                     /* the party's: people 0-3 (isomux.s's
                                            PARTY), whoever of them there is */
@@ -1027,6 +1028,8 @@ static void go(const char *next)
     CIA1.icr = 0x81;
     asm("cli");
     VIC.spr_ena = 0;
+    VIC.spr_exp_x = 0;                  /* (the corners') */
+    VIC.spr_exp_y = 0;
     VIC.ctrl1 &= 0x6F;
     owt_music_off();
     if (next == s_boot) {       /* N and F3: the bootstrap finds OW-DATA */

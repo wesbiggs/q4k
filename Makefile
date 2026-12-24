@@ -176,7 +176,7 @@ $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
 # The towns in the oblique view (owiso, src/owiso.c): drawn by
 # tools/mkiso.py from assets/iso.txt, each into a file of its own.
 $(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
-             assets/monsters.txt assets/isofigs.txt assets/overworld.txt tools/mkiso.py \
+             assets/monsters.txt assets/isofigs.txt src/fight/corners.s assets/overworld.txt tools/mkiso.py \
              src/lib/font_data.c tools/mkowfont.py
 	tools/mkiso.py $(ISOTOWNS) $(ISOMADE)
 
