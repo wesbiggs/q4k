@@ -252,7 +252,7 @@ u_ow_save_full() {
 # was when the harness looked, so it is masked off). Then RUN/STOP goes
 # back to the castle (owiso, src/owiso.c), below where she stood: its
 # probe's scratch has the hero's square ($CF06, $CF07) once he stands.
-PRINCESS='ddddddddddddssssdsssdsdddddddddddddddddddsssssddddddsd+wwwwwwwwssdddddwwdwwwwawwdddw'
+PRINCESS='ddddddddddddssssdsssdsdddddddddddddddddddsssssddddddsd+wwwwwwwwwssdddddwwdwwwwawwdddw'
 u_ow_portrait() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke still=1 \

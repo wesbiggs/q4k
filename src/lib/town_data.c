@@ -63,22 +63,22 @@ const char *const inn_names[NUM_INNS] = {
 
 const TownEnt town_ents[NUM_TOWN_ENTS] = {
     { 29,  0, ENT_NPC, 0 },
-    {  4,  3, ENT_NPC, 1 },
-    { 14,  4, ENT_SHOP, SHOP_ITEM },
-    {  8, 12, ENT_NPC, 2 },
-    { 16, 14, ENT_INN, 0 },
+    {  3,  2, ENT_NPC, 1 },
+    { 10,  3, ENT_SHOP, SHOP_ITEM },
+    { 10,  8, ENT_NPC, 2 },
+    { 16, 11, ENT_INN, 0 },
     {  5,  5, ENT_SHOP, SHOP_BOW },
     { 21,  5, ENT_NPC, 3 },
     { 13,  9, ENT_NPC, 4 },
-    { 12, 12, ENT_NPC, 5 },
+    { 12, 10, ENT_NPC, 5 },
     {  5, 15, ENT_SHOP, SHOP_WEAPON },
     { 21, 15, ENT_SHOP, SHOP_ARMOUR },
     { 15,  9, ENT_NPC, 6 },
-    {  4, 10, ENT_NPC, 7 },
-    { 16, 17, ENT_INN, 1 },
-    {  9,  5, ENT_NPC, 8 },
-    {  5, 13, ENT_SHOP, SHOP_BOW },
-    { 15, 13, ENT_SHOP, SHOP_MAGIC },
+    {  4, 13, ENT_NPC, 7 },
+    { 13, 20, ENT_INN, 1 },
+    { 10,  3, ENT_NPC, 8 },
+    {  3, 12, ENT_SHOP, SHOP_BOW },
+    { 17, 12, ENT_SHOP, SHOP_MAGIC },
 };
 
 const unsigned char town_ent_first[NUM_TOWNS + 1] = {

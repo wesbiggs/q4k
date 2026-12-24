@@ -61,7 +61,10 @@ saves to the copy, not to `dist/openworld.d81`.
 `tools/isoreport.py` lists, town by town, what the oblique view hides
 from the player: doors on north and west walls, chests that do not show,
 people mostly hidden, and how many squares hide the hero. Run it after
-editing a town's map.
+editing a town's map. `tools/isoreport.py --check` holds the towns to
+the layout's rules (its head lists them: doors south or east, no alley
+under four squares, nobody out of doors hidden) and fails if one breaks
+them; `tools/mktownpool.py` lays the made towns out by them.
 
 ## Testing
 

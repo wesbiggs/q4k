@@ -239,7 +239,9 @@ arena's waits (`rng_stir()`). The generators have LFSRs of their own and
 seed deliberately.
 
 **People block movement**: two in a line wall the inner one in. Run
-`tools/checkmap.py` after editing `assets/towns.txt`.
+`tools/checkmap.py` after editing `assets/towns.txt`, and
+`tools/isoreport.py --check` for the oblique view's rules (doors, alleys,
+people in sight).
 
 **Generators have Python models, draw for draw** (`isleref.py`,
 `townref.py`, `roadref.py`). Change both or the checks fail.

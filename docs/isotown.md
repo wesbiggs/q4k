@@ -488,7 +488,9 @@ work that way everywhere:
    them.
 4. The generated towns (**done**): sixteen layouts generated ahead into
    `assets/towns.txt` (**done**: `town made0` to `made15`, written once by
-   `tools/mktownpool.py` from `tools/townref.py`, and hand-editable since;
+   `tools/mktownpool.py` with `tools/townref.py`'s buildings, laid out by
+   the view's rules that `tools/isoreport.py --check` holds every town
+   to, and hand-editable since;
    `mktowns.py` leaves them out of the engine's tables, `checkmap.py`
    checks them, and `mkiso.py` draws them, at about 3K a town). Each
    keeps the ground it was made with. The pad round every town is open

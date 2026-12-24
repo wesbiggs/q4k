@@ -246,7 +246,13 @@ classic game's.
   dealt anew each game and for the editing, and keeps its own ground
   (grass, wood, swamp, shore or stones) rather than its land's. The
   castle (slate roofs over stone, its moat, drawbridge and throne room),
-  Wardlow and Ashcombe are drawn so too: every town is. `tools/mkiso.py`
+  Wardlow and Ashcombe are drawn so too: every town is. The towns are
+  laid out for the view: every door is on a south or east wall, facing
+  you; buildings stand against each other or a wall, or with streets
+  four squares wide between them, so no alley hides behind a roof; and
+  nobody out of doors is hidden. Millford, Wardlow, Ashcombe and the
+  made towns are new layouts, and the castle's armourer and weaponsmith
+  open onto its forecourt. `tools/mkiso.py`
   draws them from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
