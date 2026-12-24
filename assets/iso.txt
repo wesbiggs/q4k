@@ -252,15 +252,17 @@ babbbbab
 babbbbab
 babbbbab
 
+# A door in an east wall: the thatch's overhang hides most of the side,
+# so what shows must read at a glance: a black opening, its jamb grey.
 surface doorside black
-bcbbbbbc
-bcbbbbbc
-bcbbbbbc
-bcbcbbbc
-bcbbbbbc
-bcbbbbbc
-bcbbbbbc
-bcbbbbbc
+acccaccc
+acccaccc
+acccaccc
+acccaccc
+acccaccc
+acccaccc
+acccaccc
+acccaccc
 
 # The same, in the double-sized view: one window to a storey, the eave
 # over plaster, a door with plaster either side (white, the plaster's, so
