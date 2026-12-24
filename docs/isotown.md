@@ -504,6 +504,9 @@ work that way everywhere:
    home's item shop sell magic. The engine's generator (`tgen.s`) is
    left in the town overlay, unused, until step 5.
 5. Retire the town overlay, and send `ow_back()` straight to `owiso`.
+   The tests are done: the goldens that walk a town walk owiso's, and
+   the test settings a town's trip would lose (`enc_always`, `still`)
+   are in page 2.
 
 ## Where things are
 

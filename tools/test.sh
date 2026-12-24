@@ -432,18 +432,20 @@ u_ow_roam() {
 # Out of a town onto the overworld (roam.s's R_ENTER): a roll for every
 # square on the screen but the hero's and those beside it, so with
 # enc_always=4 (every roll one) Alaric walks out of Millford (at 19,92)
-# to four monsters about, the most there may be, the first at 23,91, well
-# inside the screen's edges, where the old rolls never put one.
+# to four monsters about, the most there may be, the first at 12,90,
+# inside the screen's edges, where the old rolls never put one. (The
+# engine is loaded again out of the town, owiso, its rand() from the top;
+# enc_always, in page 2, lasts.)
 u_ow_roam_out() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=4 --poke wf_sync=1 \
         --keys "da+ddsds" --settle 30 --until-peek area=0 --until-peek sm_npc_n=4 \
         --peek area --peek sm_npc_n --peek sm_npc_x --peek sm_npc_y \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "0 4 23 91 " ]; then
+    if [ "$got" = "0 4 12 90 " ]; then
         result PASS openworld-roam-out
     else
-        result FAIL openworld-roam-out "area, people, the first one's square: ${got:-?}; not 0 4 23 91"
+        result FAIL openworld-roam-out "area, people, the first one's square: ${got:-?}; not 0 4 12 90"
     fi
 }
 
@@ -780,7 +782,8 @@ u_ow_look() {
 # cave at 227,18 (src/lib/ow_isles.c; tools/worldmap.py lists them). A
 # save on each (mkowsave.py --world) on a copy of the disk: F3, and the
 # town's square is in the window as a town ($67 at WORLD + 18 * 64 + 18);
-# + goes in, and it is Stonebridge, the island's own (TOWN_PROC + 1 + its
+# + goes in (owiso, which names it at the gate), and it is Stonebridge,
+# the island's own (the game block's place, party+105: TOWN_PROC + 1 + its
 # cell, 11); and the cave is dungeon NUM_DUNGEONS + 3.
 u_ow_isle() {
     tmp=$(mktemp -d)
@@ -792,8 +795,8 @@ u_ow_isle() {
     done
     ow="dist/openworld.prg --fastdisk --splash f3 --lbl build/ow-cpu.lbl"
     t=$(tools/screendump.py $ow --disk "$tmp/t.d81" --keys "+" --settle 30 \
-        --until 'Entering Stonebridge' --peek town_index 2>&1 \
-        | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p;s/.*\(Entering [A-Za-z ]*\).*/\1/p' \
+        --until 'Stonebridge' --peek party+105 2>&1 \
+        | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p;s/.*\(Stonebridge\).*/\1/p' \
         | tr '\n' ' ')
     w=$(tools/screendump.py $ow --disk "$tmp/t.d81" --settle 20 \
         --until-peek '$B492=103' --peek '$B492' 2>&1 \
@@ -802,7 +805,7 @@ u_ow_isle() {
         --until 'Entering a sea cave' --peek dun_index 2>&1 \
         | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
     rm -rf "$tmp"
-    if [ "$t" = "16 Entering Stonebridge " ] && [ "$w" = "103 " ] \
+    if [ "$t" = "16 Stonebridge " ] && [ "$w" = "103 " ] \
         && [ "$d" = "6 " ]; then
         result PASS openworld-isle
     else

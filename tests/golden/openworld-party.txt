@@ -1,27 +1,27 @@
     +----------------------------------------+
-  0 |*ghghcdghghcdcdgh_*cdcdghghcdcdcdgh_@ztc|
-  1 |Cababefefababa@ef~Cefefr··········wT@Rv!|
-  2 |*cdcdghghcdcdcdgh_*ghghsikikikikikd@@ztH|
-  3 |Cabefef%D,D,=abab~CabNOjjijijijijig@@Rv}|
-  4 |*cdghgh_@@@@*cdcd_*cdPQsikikikikikd@@ztc|
-  5 |Cababef~@JK@#,D,DT#,DT@no"#"#"#"#"I@@Rv!|
-  6 |*cdcdgh_@LM@o+L+L+L<o+Lpq$%$%$%$%$a@@ztH|
-  7 |Cabefef~@@@@Cabefef~Cabjjijijijijig@@Rv!|
-  8 |*cdghgh>L+L+tcdghgh_*cdsikikikikikd@@ztH|
-  9 |Cefababefefabefefab~Cabjjijijijijig@@Rv!|
- 10 |*ghcdcdghghcdghghcd_*cdWOOOOOOOOOOQ@@ztH|
- 11 |#,D,D,D,D,D,D,D,D,DT@,DT@@@@@@@@@@@@@Rv}|
- 12 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ztc|
- 13 |SSSSSSSSSSSSSSSSSSm@@USSSSSSSSSSSSSSS@v!|
- 14 |hhhhhhhhhhhhhhhhhhu@@rhhhhhhhhhhhhhhhhuH|
- 15 |s/)/)|?rs|?/)/)|?rs@@@@@@rsrs/)|?|?|?rse|
- 16 |ucdcdghtughcdcdghtu@@@@@@tutucdghghghtug|
- 17 |fabrsefefefrsabefrsrsrs@@@@rsababrsefaba|
- 18 |hcdtughghghtucdghtututu<@@@tucdcdtughcdc|
- 19 |sefefefrsababefrsefabefrs@@@#rsababrsaba|
- 20 |ughghghtucdcdghtughcdghtu+L+Ltucdcdtucdc|
- 21 |fefefefefefababefababefefefabababababefe|
+  0 |@a@a@ma@a:?)34<<<<<<<<56·)34<<<<<<<<5ABC|
+  1 |@a@ama@a:[EFGHGHGHGFGHGHIHGHGHGHGHGJKhii|
+  2 |@a@ma@a:MNOiPQRSTUOiPQTVTVWXTYZVT··lhiii|
+  3 |@ama@avN··iiii.F··iiii^&~~,%~~TC·plhiiii|
+  4 |@ma@avwp·iiiiixp·iiiiiy=~~~~~#_pp]hiiiii|
+  5 |ma@avwp·iiiiixp·iiiiiy^><a*~#_p'()*+iiii|
+  6 |a@avw't+iiiix't+iiiiy^,~~~~To'()3456*+ii|
+  7 |@av;()!6*+y=()!6*+iy^,7a@a/B()34<<<<56*+|
+  8 |a:?)34<<56·)34<<56*^,7a@a*))34<<<<<<<<56|
+  9 |:[£HGHGHGHIHGHGHGH},7a@a*~|HGHGHGHGHGHGH|
+ 10 |[£&VTVTYZVTVTVTYZVT7a@a*~<aVTV?cTYZVTVTH|
+ 11 |£&j~~~~~~~~~~~~~~~~~~~~~~~~~~~,%~~~~~~D[|
+ 12 |&j~<a@a@a@a@a@a@a@a@a@a@a*~<a@a@a@a@a:[£|
+ 13 |[[[[[[[[[[[[[[[[[[£a:[[[[[[[[[[[[[[[[[£&|
+ 14 |#$#$# !"#$#$#$# !"&~#$# !·!"#$#$#$# !"&1|
+ 15 |r!"$#-./r!"$#$r!·!·!"$#-D!"/#$r!"$#-./1a|
+ 16 |-./2!"9@-./2!"-.-.-D!"~g-D!"a@-D!"a89@a@|
+ 17 |89@-./@a89@-./89898-./~~g-./@a8-./@a@a@a|
+ 18 |a@a89@a@a@a89@a@a@a89*~~~g9@a@a89@a@a@a@|
+ 19 |@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a|
+ 20 |a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@|
+ 21 |@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a@a|
  22 | 18/18                        ·  1 ·  0 |
- 23 | Mira                         ·20 ·   9 |
- 24 |                                        |
+ 23 | .^~%C=_>*                    ·20 ·   9 |
+ 24 | F&,TD#+<L                              |
     +----------------------------------------+

@@ -61,7 +61,9 @@
  *
  * For tests, through tools/screendump.py: steps can be typed (w, a, s, d),
  * stage 2 is published whenever the hero stands still with nothing typed
- * left, and --poke freeze_at=N stops the world N pixels into a step (the
+ * left (a key typed puts it back to 1 before it is read, so a test that
+ * types and then waits for 2 waits for its keys; and as the engine is
+ * loaded again out of a town, owiso, it is published there too), and --poke freeze_at=N stops the world N pixels into a step (the
  * first, or the one after freeze_after steps), at stage 3, so a
  * half-scrolled screen can be looked at.
  */
@@ -215,14 +217,15 @@ unsigned char speed     = 2;    /* this step's: walk, or 1 (lag) */
 unsigned char lag;              /* the world's look, at a step's end (LAG_) */
 unsigned char freeze_at = 0;    /* stop this many pixels into a step ... */
 unsigned char freeze_after = 0; /* ... once this many steps are done */
-unsigned char still     = 0;    /* 1: the water does not flow, nobody bobs */
-unsigned char enc_always = 0;   /* for tests: 1, every roll is a fight (and
-                                   L finds the dead), and a dungeon has its
-                                   monsters, calm or not; 2, only that; 3,
-                                   every roll in the deep sea; 4, monsters
-                                   roam the overworld, calm or not, and
-                                   every roll there is one (roam.s), and a
-                                   dungeon has its own */
+/* still, the tests' (1: the water does not flow, nobody bobs), is OW_STILL
+   in page 2, as enc_always is (below). */
+/* enc_always, the tests' (engine.h), is OW_ENC in page 2 (roamcall.s
+   names it): it lasts while a town's owiso is loaded over the engine and
+   the engine loaded again, and a reset clears it. 1, every roll is a
+   fight (and L finds the dead), and a dungeon has its monsters, calm or
+   not; 2, only that; 3, every roll in the deep sea; 4, monsters roam the
+   overworld, calm or not, and every roll there is one (roam.s), and a
+   dungeon has its own. */
 unsigned char whole     = 0;    /* 1: a roof change redraws everything, for
                                    checking that the box it does is enough */
 unsigned char loot_always = 0;  /* for tests: OWF_LOOT (128), a fight won
@@ -1417,7 +1420,7 @@ int main(void)
             } else {
                 bumped = 0;
                 use();
-                if (PEEK(0xC6) == 0 && steps != 0) {
+                if (PEEK(0xC6) == 0) {
                     probe_stage(2);
                 }
             }

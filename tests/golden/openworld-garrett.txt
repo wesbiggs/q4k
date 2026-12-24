@@ -21,7 +21,7 @@
  19 |£[D=B=C,-Yz@aC#·e@a@aIa@ade@a@a@adXde@a@|
  20 |^]^yz]K./svbO>*fabcbcpybcfabcbcbcfXfabcb|
  21 |x[£wxwD=CdeC#dede@adedeIa@adede@a@aststo|
- 22 | 22/22                        ·  1 ·  0 |
- 23 | Alaric                       ·20 ·   9 |
+ 22 |                                        |
+ 23 |You have a new task! (? for help)       |
  24 |                                        |
     +----------------------------------------+

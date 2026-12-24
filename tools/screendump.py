@@ -787,6 +787,11 @@ def main():
                          "For keys a program would drop while it loads or "
                          "is busy: the fight waits at stage 3. In order, "
                          "after --keys")
+    ap.add_argument("--key-timeout", type=float, default=15.0,
+                    metavar="SECS",
+                    help="how long a bufferful of --keys may wait to be "
+                         "read (default: 15); longer for loads from the "
+                         "emulated drive between programs")
     ap.add_argument("--ready", type=int, default=1,
                     help="stage meaning 'running and accepting input' (default: 1)")
     ap.add_argument("--raw", action="store_true",
@@ -888,11 +893,11 @@ def main():
 
         if args.keys:
             mon.resume()
-            mon.type_keys(args.keys)
+            mon.type_keys(args.keys, args.key_timeout)
         for at, text in then:
             # (Left stopped by the wait: typed before it runs on.)
             wait_for_stage(mon, at, args.timeout)
-            mon.type_keys(text)
+            mon.type_keys(text, args.key_timeout)
         legend = {} if args.raw else load_tile_legend()
         if args.settle:
             mon.resume()

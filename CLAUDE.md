@@ -319,6 +319,13 @@ option). What to know before using it:
   round a `make`** (the objects end up newer than the sources). Don't edit
   `screendump.py` while a run is going.
 - A build dir from before `--create-full-dep` has no `.d` files: clean it.
+- **A town is owiso, loaded over the engine**, which is loaded again on
+  the way out: a poke to an engine label does not outlast a town
+  (`enc_always` and `still` are in page 2, `ow.h`'s `OW_ENC` and
+  `OW_STILL`, so that they do), and the engine empties the keyboard's
+  buffer as it starts, so keys typed ahead of it are lost: type them with
+  `--then` at a stage. Keys typed across loads from the emulated drive may
+  want `--key-timeout`.
 - `make playtown TOWN=id` (DEVELOPERS.md) starts a save inside one town;
   in a test wait for it with `--until-peek area=N`, not `--stage 2`.
 

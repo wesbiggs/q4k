@@ -9,10 +9,10 @@
   7 |You have 4 marks and 20 rations.        |
   8 |                                        |
   9 |You drink.                              |
- 10 |Bowyers sell bows, and the castle has   |
- 11 |one. Shoot a beast before it reaches    |
- 12 |you and it has less to hit you with.    |
- 13 |You are not weary.                      |
+ 10 |The castle sells blades, mail and bows. |
+ 11 |All of it is cheaper than a burial.     |
+ 12 |You are not weary.                      |
+ 13 |                                        |
  14 |                                        |
  15 |                                        |
  16 |                                        |

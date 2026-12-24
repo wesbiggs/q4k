@@ -220,6 +220,15 @@ unsigned char ow_reu_detect(void);
    and this cleared. Zero from a reset, as OW_NEWTASK. ow_back() goes
    where it says (ow_next()). */
 #define OW_ASIDE      (*(unsigned char *)0x02F3)
+
+/* The tests' encounters (the engine's enc_always, src/ow/engine.c): in
+   page 2 so that a poke lasts through a town (owiso is loaded over the
+   engine, which is loaded again). Zero from a reset. Past OW_ASIDE. */
+#define OW_ENC        (*(unsigned char *)0x02F4)
+
+/* And their still (the engine's: no water flowing, nobody bobbing), for
+   the same reason. Past OW_ENC. */
+#define OW_STILL      (*(unsigned char *)0x02F5)
 #define OW_ASIDE_AT   0xF2E8    /* to $F3FF: 280 bytes */
 #define OW_ASIDE_SIZE 280
 void __fastcall__ aside_get(void *dst, const void *src, unsigned char n);

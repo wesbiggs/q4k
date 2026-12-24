@@ -1,1 +1,1 @@
-dist/openworld.prg --disk dist/openworld.d81 --fastdisk --reucache --cpu-engine --splash quick --lbl build/ow-cpu.lbl --poke party+90=100 --poke party+94=99 --keys da+wwwwwwwwwwwwwwwdddkkkkkkkkkkkkkkkkkkkk1 --settle 5 --timeout 120
+dist/openworld.prg --disk dist/openworld.d81 --fastdisk --reucache --cpu-engine --splash quick --lbl build/ow-cpu.lbl --poke party+90=100 --poke party+94=99 --keys da+wwwwwwwwwwwwwawwwkkkkkkkkkkkkkkkkkkkk1 --settle 5 --timeout 120
