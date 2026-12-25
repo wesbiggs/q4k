@@ -264,6 +264,10 @@ void ts_close(void)
         pic_end();
         pic = 0;
     } else {
+        clrscr();               /* the text screen emptied while the bitmap
+                                   still hides it: scr_off() shows it, and
+                                   it stays up through ow_back()'s load and
+                                   its change to the ROM's letters */
         scr_off();
     }
 }
