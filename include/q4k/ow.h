@@ -93,6 +93,10 @@ typedef struct {
 #define OWB_ISO   13            /* (the engine to owiso) into a town drawn
                                    in the oblique view, at its gate; from
                                    ow_back() (OWB_BACK), where they stood */
+#define OWB_DEEP  14            /* (the engine to owdeep) into a dungeon,
+                                   at the top of its first level; from
+                                   ow_back() (OWB_BACK), where they stood
+                                   on G->depth */
 
 #define OWF_WANDER 0            /* what wanders out at you, on npc's ground */
 #define OWF_KEEPER 1            /* a dungeon's keeper: npc the dungeon */
@@ -229,6 +233,13 @@ unsigned char ow_reu_detect(void);
 /* And their still (the engine's: no water flowing, nobody bobbing), for
    the same reason. Past OW_ENC. */
 #define OW_STILL      (*(unsigned char *)0x02F5)
+
+/* And their flat dungeons: not 0, the engine's dungeon overlay keeps the
+   three dungeons it would hand to owdeep (src/ow/dungeon.c's d_enter()),
+   for the tests of what owdeep does not do yet (the monsters, L). The
+   engine's label for it is flat (src/ow/roamcall.s). Zero from a reset.
+   Past OW_STILL. */
+#define OW_FLAT       (*(unsigned char *)0x02F6)
 #define OW_ASIDE_AT   0xF2E8    /* to $F3FF: 280 bytes */
 #define OW_ASIDE_SIZE 280
 void __fastcall__ aside_get(void *dst, const void *src, unsigned char n);

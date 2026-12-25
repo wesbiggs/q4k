@@ -256,6 +256,15 @@ classic game's.
   draws them from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
+- The three dungeons -- the Hollow Crown, the Drowned Stair and Blackpit
+  -- are drawn the same way, each level painted as it is built: the rock
+  standing up round the rooms and corridors, the stairs and chests on the
+  floor, the party walking it as in a town, smoothly and aslant, with the
+  rock in front of them hiding their feet. For now the whole of a level
+  is in sight, no monster roams it, its chests do not open and `L` does
+  not look about; its keeper stands in red where the way down would be,
+  to be walked into for the fight. The sea caves and the castle's own
+  dungeon are as they were.
 - Known issue: on an emulated 1581 (VICE's true drive emulation), about
   one walk into a town in twelve hangs on a black screen as owiso loads
   (`docs/isotown.md`, "Known issues"). A real 1581 may do the same. The

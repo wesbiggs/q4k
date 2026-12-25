@@ -32,7 +32,9 @@ game's towns. Under the map are the party's lines, as the engine's.
 
 Where it stands (the steps are in "Making it the game's", below):
 every town is owiso's; the engine's town overlay (`src/ow/town.c`) only
-hands over to it.
+hands over to it. The three dungeons are `owdeep`'s, owiso built again
+for them (below, "Dungeons and fights in the game: the plan"), which
+paints each level as the game's generator builds it.
 Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
@@ -47,6 +49,10 @@ the way it goes (from behind, the front or the side: `assets/isofigs.txt`). Not 
 | In VICE: the gate (the party behind the arrow) | Up the street, the party following | Inside the inn |
 |---|---|---|
 | ![](isotown/vice-gate.png) | ![](isotown/vice-street.png) | ![](isotown/vice-inn.png) |
+
+| owdeep: the Hollow Crown's first level | Its third, and the keeper (in red, for now) |
+|---|---|
+| ![](isotown/vice-deep.png) | ![](isotown/vice-keeper.png) |
 
 ## The idea that makes it cheap
 
@@ -435,13 +441,28 @@ does, and shows nothing.
 Steps, each to be played and tested before the next:
 
 1. **Done**: the painter's table, checked (above).
-2. `owdeep`: a program of the open world, as `owiso` is, sharing its
-   scrolling, multiplexer and masks (`src/iso/`), that builds a level
-   with the game's generator (`dungeon_build()`), paints it from the
-   table (with the table and characters made by `mkdeep.py` at build
-   time) and lets the party walk it, smooth as in a town. The engine's
-   dungeon overlay hands over to it as the town overlay does to `owiso`
-   (`to_dungeon()`), and the way up from the first level goes back.
+2. **Done**: `owdeep`, `src/owiso.c` built again with `ISO_DEEP` (its
+   head says what differs), a program of the open world as `owiso` is,
+   sharing its scrolling, multiplexer and masks (`src/iso/`). It builds
+   a level with the game's generator (`dungeon_build()`, the engine's
+   compilation of it, `ow_dungeon.o`), works out each square's flags
+   and paints the map from the table (`src/iso/deep.s`; the table, the
+   characters and the masks made by `mkdeep.py --emit`), and lets the
+   party walk it, smooth as in a town. A sprite is hidden only by the
+   two squares in front of it, so a square's mask is one of four, by
+   whether each stands up (`mkdeep.py`'s `masks()`). The engine's
+   dungeon overlay hands over as it starts (`d_enter()`: `OWB_DEEP`, or
+   `OWB_BACK` where they stood); `+` and `-` take the stairs, up from
+   the first level is out to the world, and the keeper (for now a figure
+   in red) is walked into for the fight. A level takes about a second:
+   the generator 0.45 s, the flags 0.2 s, the painting 0.4 s, with the
+   last view up and the music going. Checked on the Hollow Crown's
+   levels: the map and the flags are, byte for byte, what `mkdeep.py`
+   paints.
+   For now it has no fog, no monsters, no loot and no `L`; the sea
+   caves and the castle's dungeon are the engine's still, and so are
+   the three for the tests of what owdeep does not do yet (they poke
+   `flat`, q4k/ow.h's `OW_FLAT`).
 3. The fog: the classic game's sight (as `dungeon.c` has it), kept in
    the game block's `OWG_FOG`, each square seen painted again.
 4. The monsters: on the map as sprites, coming for the party as
@@ -590,6 +611,7 @@ Millford on the emulated drive to try RUN/STOP during a LOAD, runs with
 | | |
 |---|---|
 | The program, its keys and its memory | `src/owiso.c` (head), `cfg/c64-owiso.cfg`; a town's file, `cfg/iso-town.cfg` |
+| The dungeons' program, owdeep: owiso.c with `ISO_DEEP`, the painter, its memory | `src/owiso.c` (head), `src/iso/deep.s` (head), `cfg/c64-owdeep.cfg`; the hand-over, `d_enter()` in `src/ow/dungeon.c` |
 | Which towns it draws, and the hand-over | `include/q4k/isotowns.h` (generated), `t_enter()` in `src/ow/town.c` |
 | A step, smooth: its script, the flips' screens drawn | `walk()`, `service()` in `owiso.c`; `mx_script()` and the interrupt in `src/iso/isomux.s` |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
@@ -599,4 +621,4 @@ Millford on the emulated drive to try RUN/STOP during a LOAD, runs with
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
 | The dungeon painter's table, and its check | `tools/mkdeep.py` (head), `assets/iso_deep.txt` |
 | The drawing, the roofs and their patches, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |
-| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h`; a town's `src/iso/t_NAME.s` |
+| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h`; a town's `src/iso/t_NAME.s`; `mkdeep.py`'s `src/iso/deep_data.s`, `.h`, `.inc` |

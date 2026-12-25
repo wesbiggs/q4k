@@ -392,6 +392,8 @@ static const char *const dungeon_names[NUM_DUNGEONS + 2] = {
 #error "DUN_CASTLE must follow the sea caves' dungeon indices"
 #endif
 
+static const char owdeep[] = "owdeep";
+
 /* Just loaded into the slot: the first level of dun_index, on its way up,
    or (resuming) level depth where the hero stood. The screen is off. */
 void d_enter(void)
@@ -400,6 +402,28 @@ void d_enter(void)
     cave_lv = (unsigned char)(dun_index - NUM_DUNGEONS) < ISL_CELLS
             ? isl_mark(dun_index - NUM_DUNGEONS) & ISL_LEVEL : 0;
     play_for(MUSIC_DUNGEON);
+    if (dun_index < NUM_DUNGEONS && !OW_FLAT) {
+        /* The three dungeons are owdeep's (src/owiso.c, ISO_DEEP), in the
+           oblique view, loaded over the engine with the tune going: at the
+           top of the first level, all of it unseen and its monsters to be
+           placed anew, or where they stood (back from a fight, or a saved
+           game's), as the game block says. It loads the engine back on the
+           way out. (The sea caves and the castle's are still here, and the
+           three too for the tests that poke OW_FLAT.) */
+        OWB->mode = OWB_DEEP;
+        if (resuming) {
+            OWB->mode = OWB_BACK;
+            hx = resume_x + BIAS;
+            hy = resume_y + BIAS;
+        } else {
+            G->foe_made = G->fled = 0;
+            memset((void *)OWG_FOG, 0, OWG_FOG_SIZE);
+            depth = 1;
+            hx = hy = BIAS + OWG_GATE;
+        }
+        resuming = 0;
+        ow_leave(owdeep);       /* (never returns) */
+    }
     if (resuming) {             /* back from another program: as left */
         resuming = 0;
         dungeon_build(dun_index, depth);

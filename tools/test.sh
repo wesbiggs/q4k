@@ -630,11 +630,16 @@ u_ow_starve() {
     fi
 }
 
-# Into the Hollow Crown from the quick start, for the dungeon's units.
+# Into the Hollow Crown from the quick start, for the dungeon's units: a
+# dungeon owdeep's (src/owiso.c, ISO_DEEP), or the engine's own with
+# --poke flat=1 (q4k/ow.h's OW_FLAT), for what owdeep does not do yet. The
+# levels are the same either way (the game's generator), and so are the
+# keys that walk them.
 ow_enter=dddssssssssssssssssdsssssaasaaaaaa+a
 
 # A dungeon's monsters (src/ow/dungeon.c), which the quick start's
-# OWG_CALM keeps out but enc_always=2 lets in: into the Hollow Crown and
+# OWG_CALM keeps out but enc_always=2 lets in, in the engine's own dungeon
+# (flat: owdeep has no monsters yet): into the Hollow Crown and
 # west along its first level, where a rat (monster 0, at 22,14) sees
 # Alaric from the seventh step and comes up the corridor, a square a
 # turn, until it is beside him after the eighth: a fight, which he waits
@@ -645,7 +650,7 @@ ow_enter=dddssssssssssssssssdsssssaasaaaaaa+a
 # the walk or the dice can want the keys worked out again, with --shot.
 u_ow_foes() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
-        --splash quick --lbl build/ow-cpu.lbl --poke still=1 \
+        --splash quick --lbl build/ow-cpu.lbl --poke still=1 --poke flat=1 \
         --poke enc_always=2 \
         --keys "${ow_enter}aaaaaaaa$(printf 'j%.0s' $(seq 20))     eeeeeezzzz$(printf 'j%.0s' $(seq 20))" \
         --settle 30 --until-peek party+144=216 --until-peek sm_npc_x=0 \
@@ -681,6 +686,54 @@ u_ow_keeper() {
         result PASS openworld-keeper
     else
         result FAIL openworld-keeper "hand-off, quiet: ${got:-?}; not 65545 20 (\$010009, met)"
+    fi
+}
+
+# owdeep's stairs (src/owiso.c, ISO_DEEP): down the Hollow Crown's first
+# flight, as openworld-keeper's walk goes, to the second level on its way
+# up (28,19; owdeep's scratch byte 5 $D0 + the level, the game block's
+# depth 2), and back up it with -, onto the first level's way down (11,22).
+u_ow_deep() {
+    ow="dist/openworld.prg --disk dist/openworld.d81 --fastdisk --splash quick
+        --lbl build/ow-cpu.lbl --poke still=1"
+    down=$(tools/screendump.py $ow --keys "${ow_enter}aaaaaaaaaaaaaaaaaaaazssssssssss+" \
+        --stage 2 --settle 30 --until-peek '$CF05=210' --until-peek '$CF06=28' \
+        --peek '$CF05' --peek '$CF06' --peek '$CF07' --peek party+106 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    up=$(tools/screendump.py $ow --keys "${ow_enter}aaaaaaaaaaaaaaaaaaaazssssssssss+-" \
+        --stage 2 --settle 30 --until-peek '$CF05=209' --until-peek '$CF06=11' \
+        --peek '$CF05' --peek '$CF06' --peek '$CF07' --peek party+106 \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    if [ "$down" = "210 28 19 2 " ] && [ "$up" = "209 11 22 1 " ]; then
+        result PASS openworld-deep-stairs
+    else
+        result FAIL openworld-deep-stairs "down: ${down:-?} (not 210 28 19 2); up: ${up:-?} (not 209 11 22 1)"
+    fi
+}
+
+# Saved in owdeep (F1, on a copy of the disk): four steps west into the
+# Hollow Crown's first level (28,11), and the saved game (F3) brings the
+# party back there, through the engine's dungeon overlay, which hands it
+# to owdeep where they stood (OWB_BACK).
+u_ow_deep_save() {
+    base=$(mktemp "${TMPDIR:-/tmp}/q4kdeep.XXXXXX")
+    saves=$base.d81
+    cp dist/openworld.d81 "$saves"
+    ow="dist/openworld.prg --disk $saves --fastdisk --splash quick
+        --lbl build/ow-cpu.lbl --poke still=1"
+    saved=$(tools/screendump.py $ow --keys "${ow_enter}aaaa\x85y" \
+        --stage 2 --settle 40 --until 'The game is saved' \
+        --peek '$CF05' --peek '$CF06' --peek '$CF07' \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    back=$(tools/screendump.py $ow --keys '\x86y' \
+        --stage 2 --settle 60 --until-peek '$CF05=209' --until-peek '$CF06=28' \
+        --peek '$CF05' --peek '$CF06' --peek '$CF07' \
+        2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    rm -f "$saves" "$base"
+    if [ "$saved" = "209 28 11 " ] && [ "$back" = "209 28 11 " ]; then
+        result PASS openworld-deep-save
+    else
+        result FAIL openworld-deep-save "saved at ${saved:-?}, back at ${back:-?} (level and square: 209 28 11)"
     fi
 }
 
@@ -754,7 +807,7 @@ u_ow_cache() {
 # SPACE back, three west, RUN/STOP, and a step east: the party took that one
 # step and no other, and the map is the one a plain step east shows. Then
 # in the Hollow Crown: eight west and RUN/STOP, and a step west from where
-# the party stood.
+# the party stood (the engine's own dungeon, flat: owdeep has no L yet).
 u_ow_look() {
     ow="dist/openworld.prg --disk dist/openworld.d81 --fastdisk --splash quick
         --lbl build/ow-cpu.lbl --poke still=1 --poke wf_sync=1"
@@ -766,7 +819,8 @@ u_ow_look() {
         --settle 30 --until-peek steps=1 2>/dev/null | sed -n '/^ *0 |/,/^ *21 |/p')
     m2=$(tools/screendump.py $ow --keys "jjd" --settle 20 --until-peek steps=1 \
         2>/dev/null | sed -n '/^ *0 |/,/^ *21 |/p')
-    d=$(tools/screendump.py $ow --keys "${ow_enter}jjjjjjjjjjlaaaaaaaa\x03jjjjjjjjjja" \
+    d=$(tools/screendump.py $ow --poke flat=1 \
+        --keys "${ow_enter}jjjjjjjjjjlaaaaaaaa\x03jjjjjjjjjja" \
         --settle 40 --until-peek hx=63 --peek hx --peek hy --peek looking \
         2>&1 | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
     if [ "$a" = "1 148 0 " ] && [ "$m1" = "$m2" ] && [ -n "$m1" ] \
@@ -837,10 +891,13 @@ run_unit() {
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-keeper-talk|openworld-cache|openworld-roads|\
-        openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out)
+        openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-roam|openworld-roam-out|\
+        openworld-deep-stairs|openworld-deep-save)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
                 openworld-save) u_ow_save ;;
+                openworld-deep-stairs) u_ow_deep ;;
+                openworld-deep-save) u_ow_deep_save ;;
                 openworld-save-full) u_ow_save_full ;;
                 openworld-quaff) u_ow_quaff ;;
                 openworld-recolour) u_ow_recolour ;;
@@ -881,7 +938,7 @@ all_units() {
     echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
+    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv deep-painter
 }
 

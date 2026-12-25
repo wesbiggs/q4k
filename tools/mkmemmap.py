@@ -147,6 +147,7 @@ def blocks():
     town = read_map("owtown")
     talk = read_map("owtalk")
     iso = read_map("owiso")
+    deep = read_map("owdeep")
     fight = read_map("fight")
 
     B = lambda r, key, cat, label: [r[0], r[1], key, cat, label]
@@ -469,6 +470,42 @@ def blocks():
              B(seg(iso, "BSS"), "isobss", "tbss",
                "owiso BSS: the map, squares, masks and patches unpacked, "
                "the game's map of the town"),
+         ] + top},
+        {"id": "owdeep", "name": "Oblique dungeon",
+         "sub": "owdeep: a dungeon drawn at 45 degrees (src/owiso.c built "
+                "with ISO_DEEP), painted on the spot",
+         "blocks": low + loader + [
+             B(span(deep, 0x0801, 0x3FFB), "deepmain", "town",
+               "owdeep: main, the step's script and interrupt (isomux.s), "
+               "the window's copy (isodraw.s), the game's dungeon generator "
+               "(OVDCODE), the loader, the C library"),
+             [0x4000, 0x47FF, "isoscr", "video",
+              "Screens A and B, flipped a step's frames"],
+             [0x4800, 0x4D3F, "isotext", "video",
+              "The text window's letters and the party's names"],
+             B(span(deep, 0x4D40, 0x6BFF, skip=("ISOONCE",)), "deephigh",
+               "town",
+               "owdeep.hi: read-only data, the painter's table and "
+               "characters (deep_data.s), the code nothing times (the "
+               "keys, the stairs, saving, the text window, the painter: "
+               "deep.s), the names' drawing (stname.s, run once)"),
+             [0x6C00, 0x6FFF, "isospr", "video",
+              "Sprite blocks (over the end of owdeep.hi, ISOONCE: the "
+              "letters and the party's figures, packed, unpacked first)"],
+             [0x7000, 0x77FF, "isochars", "video",
+              "The dungeon's character set (the painter's)"],
+             [0x7800, 0x7FFF, "isofigs", "video",
+              "The party's strides, their figures facing each way, and "
+              "the map's rounded corners"],
+             [0x8000, 0x92D1, "deepmap", "town",
+              "The level's header and map, painted"],
+             [0x9800, 0x9FFF, "deeplocal", "town",
+              "local[]: the level as the game's generator builds it"],
+             B(seg(deep, "BSS"), "deepbss", "tbss",
+               "owdeep BSS: the squares' flags, the painter's rows"),
+             [0xC800, 0xCE34, "cstack", "town",
+              "C stack (down from the game block: main() moves it, "
+              "MAIN has no room; clear of OW-DATA, which ow_back() loads)"],
          ] + top},
         {"id": "fight", "name": "Fight",
          "sub": "owtown + the fight module over its high half",

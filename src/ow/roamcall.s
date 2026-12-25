@@ -16,6 +16,7 @@
         .export _roam
         .export _enc_always := $02F4    ; (engine.c: ow.h's OW_ENC, the tests')
         .export _still := $02F5         ; (and OW_STILL)
+        .export _flat := $02F6          ; (and OW_FLAT)
         .import rm_sig, rm_sig2, rm_run
         .import _sm_guard, vault_enter, vault_leave, _sm_npcs
         .import _ow_fight_with, _fetch, _hi_file, pusha

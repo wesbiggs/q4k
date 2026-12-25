@@ -140,6 +140,7 @@ ISOTOWNS  := millford castle wardlow ashcombe
 # too, every one, each into w.N.
 ISOMADE   := $(shell sed -n 's/^town \(made[0-9]*\) \*$$/\1/p' assets/towns.txt)
 ISO_NUM    = $(shell sed -n "s/^.define TOWN_$$(echo $(1) | tr a-z A-Z)  *\([0-9]*\).*/\1/p" include/q4k/town_data.h)
+GEN_DEEP  := src/iso/deep_data.s src/iso/deep_data.h src/iso/deep_data.inc
 GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h include/q4k/isotowns.h $(patsubst %,src/iso/t_%.s,$(ISOTOWNS) $(ISOMADE))
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
@@ -156,7 +157,7 @@ FONT_STYLE  ?= bold
 
 assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
         $(GEN_LOOT) $(GEN_MUSIC) $(GEN_TUNES) $(GEN_OW) $(GEN_FIGHT) \
-        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT) $(GEN_ISO)
+        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT) $(GEN_ISO) $(GEN_DEEP)
 
 # A generator that writes several files is a grouped target (&:): with a
 # plain `:`, make -j runs it once for each file it finds out of date, the
@@ -179,6 +180,11 @@ $(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
              assets/monsters.txt assets/isofigs.txt src/fight/corners.s assets/overworld.txt tools/mkiso.py \
              src/lib/font_data.c tools/mkowfont.py
 	tools/mkiso.py $(ISOTOWNS) $(ISOMADE)
+
+# What owdeep paints the dungeons' levels with: tools/mkdeep.py's table of
+# characters from assets/iso_deep.txt.
+$(GEN_DEEP) &: assets/iso_deep.txt tools/mkdeep.py tools/mkiso.py
+	tools/mkdeep.py --emit
 
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 	tools/mkmusic.py
@@ -310,6 +316,32 @@ $(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
 	$(CL65) $(LDFLAGS) -C cfg/c64-owiso.cfg -m $(BUILD)/owiso.map \
 	    -Wl -Ln,$(BUILD)/owiso.lbl -o $@ $(OWISO_OBJ) $(LIB)
 	@mv $@.hi $(DIST)/owiso.hi
+	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
+
+# owdeep, the dungeons in the oblique view: owiso.c again, with ISO_DEEP,
+# through a .s of its own in build/ (cl65 writes src/owiso.s for owiso's),
+# its own map (cfg/c64-owdeep.cfg), linked with the painter's table
+# (deep_data.s) and the game's generator, the engine's dungeon overlay's
+# compilation of it (ow_dungeon.o).
+$(BUILD)/owdeep.o: src/owiso.c src/iso/iso_data.h src/iso/deep_data.h
+	@mkdir -p $(dir $@)
+	cc65 $(CFLAGS) -DISO_DEEP --create-full-dep $(@:.o=.d) --dep-target $@ \
+	    -o $(@:.o=.s) $<
+	ca65 -t c64 -o $@ $(@:.o=.s)
+-include $(BUILD)/owdeep.d
+$(BUILD)/iso/deep.o: src/iso/deep_data.inc
+
+OWDEEP_OBJ := $(BUILD)/owdeep.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
+             $(BUILD)/iso/isodraw.o $(BUILD)/iso/follow.o $(BUILD)/iso/iso_sfx.o \
+             $(BUILD)/ow/stname.o $(BUILD)/iso/deep_data.o $(BUILD)/iso/deep.o \
+             $(BUILD)/ow/ow_dungeon.o
+
+$(DIST)/owdeep.hi: $(DIST)/owdeep.prg ;
+$(DIST)/owdeep.prg: $(OWDEEP_OBJ) $(LIB) cfg/c64-owdeep.cfg
+	@mkdir -p $(DIST)
+	$(CL65) $(LDFLAGS) -C cfg/c64-owdeep.cfg -m $(BUILD)/owdeep.map \
+	    -Wl -Ln,$(BUILD)/owdeep.lbl -o $@ $(OWDEEP_OBJ) $(LIB)
+	@mv $@.hi $(DIST)/owdeep.hi
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
 ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/o.$(call ISO_NUM,$(t))) \
@@ -501,7 +533,7 @@ $(DIST)/ow-save.prg: tools/mkowsave.py tools/isleref.py tools/mktowns.py
 # First, the fight modules must stop short of owtown's game (mkmemmap.py's
 # fit()): a module that reaches it loses the pay without a word.
 $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
-	    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) \
+	    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) $(DIST)/owdeep.prg $(DIST)/owdeep.hi \
 	    $(DIST)/owparty.prg $(DIST)/owseed.prg $(DIST)/owintro.prg \
 	    $(BUILD)/music/.stamp $(BUILD)/talk/.stamp $(DIST)/fight.prg $(DIST)/seafight.prg \
 	    $(BUILD)/fight/disk/.stamp $(OWSETS) tools/mkmemmap.py
@@ -515,6 +547,7 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 	    $(foreach f,$(OWOVL),-write $(f) $(notdir $(f))) \
 	    -write $(DIST)/owtown.prg owtown -write $(DIST)/owtalk.prg owtalk \
 	    -write $(DIST)/owiso.prg owiso -write $(DIST)/owiso.hi owiso.hi \
+	    -write $(DIST)/owdeep.prg owdeep -write $(DIST)/owdeep.hi owdeep.hi \
 	    $(foreach f,$(ISOFILES),-write $(f) $(notdir $(f))) \
 	    $$(for p in $(PORTRAITS); do n=$(call NPC_NUM,$$p); \
 	        for s in n p; do printf ' -write %s v.%s%s' $(BUILD)/portraits/$$p-$$s $$n $$s; done; done) \
@@ -548,14 +581,15 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
     $(foreach e,cpu reu,$(foreach o,hi tl world town dungeon,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
-    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/[ow].*' \
+    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi \
+    $(DIST)/owdeep.prg=owdeep $(DIST)/owdeep.hi=owdeep.hi --glob '$(BUILD)/iso/[ow].*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
     --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
     $(foreach t,12 13 14 15,--uncached $(t)) --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
 OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-roads.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
-    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) \
+    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) $(DIST)/owdeep.prg $(DIST)/owdeep.hi \
     $(DIST)/fight.prg $(DIST)/seafight.prg $(DIST)/owparty.prg $(OWSETS) $(BUILD)/music/.stamp \
     $(BUILD)/fight/disk/.stamp $(BUILD)/talk/.stamp tools/mkowcache.py include/q4k/owcache.inc
 
@@ -776,7 +810,7 @@ $(DIST)/owarena.d64: $(DIST)/owarena.prg $(DIST)/fight.prg $(DIST)/fightbot.prg 
 ifneq ($(MEMMAP),)
 $(MEMMAP): tools/mkmemmap.py tools/memmap-template.html \
 	    $(DIST)/openworld.prg $(DIST)/owparty.prg $(OWENG) $(DIST)/owtown.prg $(DIST)/owtalk.prg $(DIST)/owiso.prg \
-	    $(DIST)/fight.prg $(DIST)/ow-data.prg $(DIST)/splash-p.prg \
+	    $(DIST)/owdeep.prg $(DIST)/fight.prg $(DIST)/ow-data.prg $(DIST)/splash-p.prg \
 	    $(DIST)/splash-n.prg $(DIST)/theme.sid $(FIGHT_STAMP) \
 	    include/q4k/owgame.h src/lib/ow_data.s $(PORTRAIT_FILES)
 	tools/mkmemmap.py $@

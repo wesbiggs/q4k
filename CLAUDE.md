@@ -60,7 +60,7 @@ in that tag's history.
 | Memory map, every program | `docs/memmap.html` (drawn by `tools/mkmemmap.py`; `blocks()` there names each block), `cfg/*.cfg`, `build/*.map` |
 | Test harness | `tools/screendump.py`, `tools/test.sh`, `tests/golden/` |
 | Towns in the oblique (2.5D) view: owiso, loaded over the engine (every town; the made towns' pool: `tools/mktownpool.py`) | `docs/isotown.md`, `src/owiso.c`, `src/iso/`, `tools/mkiso.py`, `assets/iso.txt`, `assets/isofigs.txt` (the party facing each way) |
-| Dungeons and fights in that view, the plan; the dungeon painter's table | `docs/isotown.md` ("the plan"), `tools/mkdeep.py`, `assets/iso_deep.txt` |
+| Dungeons in that view: owdeep (owiso.c built with `ISO_DEEP`), its painter; fights in it, the plan | `docs/isotown.md` ("the plan"), `src/owiso.c` (head), `src/iso/deep.s`, `tools/mkdeep.py`, `assets/iso_deep.txt` |
 
 ## Conventions
 
@@ -140,6 +140,11 @@ by how much). Room is usually found by moving code to assembly, to
   drawing any glyph above `$91`.
 - **String literals go to RODATA (COMMON) whatever `#pragma rodata-name`
   says**: use `static const char[]` under the pragma.
+- **No program's C stack may be in `$8800-$9F4B`**: `ow_back(0)`, the way
+  back to the engine, loads OW-DATA there before it reads its argument,
+  which is on the C stack, and then loads whatever the overwritten
+  argument points to (owdeep's stack, moved out of MAIN, is at
+  `$C800-$CE34` for this).
 - **OW-CPU's MAIN must stop four bytes short of `$4000`**: cc65's startup
   pushes `main()`'s arguments there before `sm_stack()` moves the stack
   (`smooth.s` asserts it).
@@ -327,6 +332,11 @@ option). What to know before using it:
   buffer as it starts, so keys typed ahead of it are lost: type them with
   `--then` at a stage. Keys typed across loads from the emulated drive may
   want `--key-timeout`.
+- **So is a dungeon, owdeep** (the three; the sea caves and the castle's
+  are still the engine's), the same way. Wait for it with `--until-peek
+  '$CF05=209'` (owdeep's scratch byte 5 is `$D0` + the level). A test of
+  what only the engine's dungeon overlay does yet (monsters, `L`) pokes
+  `flat=1` (`ow.h`'s `OW_FLAT`, page 2) to keep it there.
 - `make playtown TOWN=id` (DEVELOPERS.md) starts a save inside one town;
   in a test wait for it with `--until-peek area=N`, not `--stage 2`.
 
