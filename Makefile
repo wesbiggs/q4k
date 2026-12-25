@@ -11,6 +11,7 @@
 #   make            build everything: dist/openworld.d81, dist/owarena.d64
 #   make run        launch PROG in VICE (default openworld; PROG=owarena)
 #   make playtown   play-test one town: TOWN=castle or made5 (AT=x,y), then F3
+#   make playdeep   play-test a dungeon: DUN=crown, stair or pit, then F3
 #   make test       headless run, diff every case against its golden
 #   make bless      accept current output as the new goldens
 #   make assets     regenerate the C and assembly built from assets/
@@ -100,7 +101,7 @@ ifneq ($(strip $(LIBOBJ)),)
 LIB      := $(BUILD)/q4k.lib
 endif
 
-.PHONY: all run playtown test bless clean dirs assets
+.PHONY: all run playtown playdeep test bless clean dirs assets
 .SECONDARY: $(BUILD)/$(PROG).o
 
 # The open world's memory map, a page drawn from the links below.
@@ -880,6 +881,17 @@ playtown: all
 	    -write $(BUILD)/playtown-save.prg ow-save >/dev/null
 	@echo "playtown: $(TOWN) -- press F3 at the title"
 	tools/run.sh $(BUILD)/playtown.d81
+
+# The same at the top of a dungeon's first level (tools/mkowsave.py
+# --dungeon): DUN=crown (the default), stair or pit.
+DUN ?= crown
+playdeep: all
+	cp $(DIST)/openworld.d81 $(BUILD)/playdeep.d81
+	tools/mkowsave.py $(BUILD)/playdeep-save.prg --dungeon $(DUN)
+	$(C1541) -attach $(BUILD)/playdeep.d81 -delete ow-save \
+	    -write $(BUILD)/playdeep-save.prg ow-save >/dev/null
+	@echo "playdeep: $(DUN) -- press F3 at the title"
+	tools/run.sh $(BUILD)/playdeep.d81
 
 # Compare each case's screen against tests/golden/<name>.txt, several at a
 # time. TESTARGS go to tools/test.sh: -j 1 for one at a time, --group

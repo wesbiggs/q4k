@@ -39,6 +39,8 @@ make run PROG=owarena the multicolour arena, from its disk
 make playtown TOWN=id play-test one town of assets/towns.txt (TOWN=made5
                       for a layout of the made towns' pool, TOWN=gen for
                       home's); AT=x,y to start on a square
+make playdeep DUN=id  play-test a dungeon from the top of its first level
+                      (DUN=crown, stair or pit)
 make test             every case against its golden, and the checks
 make bless            accept current output as the new goldens
 make assets           regenerate the C and assembly built from assets/
@@ -57,6 +59,12 @@ made town, whichever layout it is dealt (mkowsave says which). Leaving
 the town puts him on Keldmarch outside it (outside Millford, for a town
 across the sea, and outside home's made town for an island's), and F1
 saves to the copy, not to `dist/openworld.d81`.
+
+`make playdeep` does the same for a dungeon (`build/playdeep.d81`): the
+lone warrior at the top of the first level of the Hollow Crown
+(`DUN=crown`, the default), the Drowned Stair (`stair`) or Blackpit
+(`pit`). Going up out of it puts him on Keldmarch outside the Hollow
+Crown, whichever dungeon it was.
 
 `tools/isoreport.py` lists, town by town, what the oblique view hides
 from the player: doors on north and west walls, chests that do not show,

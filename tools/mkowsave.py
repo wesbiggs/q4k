@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The open world's saved game as the disk comes with it: dist/ow-save.prg.
 
-    tools/mkowsave.py OUT.prg [SEED] [--town ID [--at X,Y]]
+    tools/mkowsave.py OUT.prg [SEED] [--town ID [--at X,Y] | --dungeon D]
 
 A save is the open world's game block (OwGame, include/q4k/owgame.h) as it
 is in memory, loaded back to $CE35. The game writes its own over this one
@@ -20,6 +20,12 @@ owiso's deal() gives it that one. He stands where the map's `$` is, or at
 --at's square. Leaving puts him on home outside that town (Millford's
 square, for a town that is on a continent across the sea, and home's made
 town's for an island's: this is a test, not a game).
+
+--dungeon puts him at the top of a dungeon's first level instead (`make
+playdeep`): crown, stair or pit (the Hollow Crown, the Drowned Stair,
+Blackpit), or 0-2. The save says he is in it but at no square of it, so
+the engine goes in afresh as from the world (and hands it to owdeep).
+Leaving puts him on home outside its dungeon, whichever it was.
 """
 import argparse
 import os
@@ -42,6 +48,9 @@ Q_HEART = 9             # q4k/game.h
 KEYS = 0xBF             # IT_SIGIL ... IT_HEART and IT_SHIP: as the quick start
 AREA_HOME, AREA_TOWN, AREA_CASTLE, ISLE_HOME, GATE = 0, 1, 2, 4, 0xFF
 MILLFORD, HOME_TOWN = 0, 4  # home's places (isleref.HOME_PLACES' order)
+HOME_DUNGEON = 2
+AREA_DUNGEON = 3
+DUNGEONS = ["crown", "stair", "pit"]    # dungeon_names' order (dungeon.c)
 CALM = 4                # OWG_CALM: nothing wanders out (a test fixture)
 FOES = 4 * 6            # MAX_DEEP * OWG_FOES: the dungeons' monsters
 FOOD = 20               # OWG_FOOD_START
@@ -138,6 +147,20 @@ def where(seed, town, at):
     return [area, ISLE_HOME, index, 0, x, y], HOME_X + px, HOME_Y + py
 
 
+def dungeon(seed, which):
+    """The game block's "where" in dungeon `which`, at its top (OWG_GATE:
+    no square), and home's dungeon's square on the world."""
+    if which in DUNGEONS:
+        index = DUNGEONS.index(which)
+    elif which.isdigit() and int(which) < len(DUNGEONS):
+        index = int(which)
+    else:
+        sys.exit("mkowsave: no dungeon %r; there are %s (or 0-%d)"
+                 % (which, ", ".join(DUNGEONS), len(DUNGEONS) - 1))
+    px, py = isleref.build(seed, isleref.HOME).places[HOME_DUNGEON]
+    return [AREA_DUNGEON, ISLE_HOME, index, 1, GATE, 0], HOME_X + px, HOME_Y + py
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -146,13 +169,20 @@ def main():
                     "id, madeN, or gen)")
     ap.add_argument("--at", help="X,Y: the square in the town to start on "
                     "(default: the map's $)")
+    ap.add_argument("--dungeon", help="start at the top of this dungeon: "
+                    "crown, stair, pit, or 0-2")
     ap.add_argument("--world", help="X,Y: start on foot on this square of "
                     "the world, on the overworld (the tests': an island)")
     args = ap.parse_args()
     out = os.path.abspath(args.out)
     os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     seed = args.seed
-    place, wx, wy = where(seed, args.town, args.at)
+    if args.dungeon is not None:
+        if args.town is not None or args.at:
+            sys.exit("mkowsave: --dungeon, or --town (and --at)")
+        place, wx, wy = dungeon(seed, args.dungeon)
+    else:
+        place, wx, wy = where(seed, args.town, args.at)
     if args.world:
         wx, wy = (int(v) for v in args.world.split(","))
     b = actor("Alaric", 22, PRON_HE) + bytes(ACTOR * 3)
