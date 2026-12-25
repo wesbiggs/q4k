@@ -216,7 +216,8 @@ at a time).
    (`+drive8truedrive -trapdevice8`, line ~296). Add an option (say
    `--fastdisk`) and use it in most open-world `.cmd` files. **Keep true
    drive emulation** in the cases whose point is the drive: `openworld-talk`
-   (the RUN/STOP during LOAD that `nostop` and `ow_back()` work round),
+   (the RUN/STOP during LOAD that `nostop` and `ow_back()` work round; since
+   towns are owiso it has `--fastdisk` too, docs/isotown.md "Known issues"),
    `openworld-save`/`openworld-load`, `openworld-party` (F1 through the
    bootstrap), and one overlay switch each for `ow-cpu` and `ow-reu`. Also
    check that `cbm_save` and the scratch (`savegame.c`'s way) work under

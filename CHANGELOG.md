@@ -256,6 +256,12 @@ classic game's.
   draws them from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
+- Known issue: on an emulated 1581 (VICE's true drive emulation), about
+  one walk into a town in twelve hangs on a black screen as owiso loads
+  (`docs/isotown.md`, "Known issues"). A real 1581 may do the same. The
+  game is meant for virtual drives (a TeensyROM+'s TDrive, the C64
+  Ultimate's drive emulation, VICE without true drive emulation), where it
+  does not.
 
 ## 0.11.0 — 2026-11-06
 

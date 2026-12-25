@@ -508,6 +508,26 @@ work that way everywhere:
    the test settings a town's trip would lose (`enc_always`, `still`)
    are in page 2.
 
+## Known issues
+
+**A load into a town can hang on an emulated 1581.** With VICE's true
+drive emulation, about one walk into a town in twelve (and now and then
+the load after a talk) stops on a black screen with the disk icon: the
+engine loads the town's tune and then owiso straight after (`play_for()`,
+then `ow_leave()` in `src/ow/town.c`), and as owiso's name goes to the
+drive, UNLISTEN sends its last byte with EOI and the KERNAL waits at
+`$ED55` for the drive's acknowledgement, which it has missed (the stack:
+the stub's LOAD, `$F4CB`, the serial OPEN's `$F657`, UNLISTEN, LISTEN's
+`$ED1C`; `$94`/`$95` hold the waiting `o`). It is not the test harness
+(a run VICE was left alone through stalled the same way), nor the
+corners' NMI (`disk_on()` and `sm_quit()` leave none), and loads on
+`main`, the same stub and icon, never did; why this one misses it was not
+found. A real 1581 may do the same; the virtual drives the game is meant
+for (a TeensyROM+'s TDrive, the C64 Ultimate's, VICE's served loads) do
+not wait on the bus that way. So `openworld-talk`, which walked into
+Millford on the emulated drive to try RUN/STOP during a LOAD, runs with
+`--fastdisk`, as the other town tests do.
+
 ## Where things are
 
 | | |

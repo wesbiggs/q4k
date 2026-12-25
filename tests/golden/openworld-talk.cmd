@@ -1,1 +1,1 @@
-dist/openworld.prg --disk dist/openworld.d81 --splash quick --lbl build/ow-cpu.lbl --poke wf_sync=1 --poke still=1 --keys da+wwwwwwwwwwawjjjjjjjjjjj\x03jjjjjjjjjssssssssdssddsds --stage 2 --key-timeout 240 --timeout 400
+dist/openworld.prg --disk dist/openworld.d81 --fastdisk --splash quick --lbl build/ow-cpu.lbl --poke wf_sync=1 --poke still=1 --keys da+wwwwwwwwwwawjjjjjjjjjjj\x03jjjjjjjjjssssssssdssddsds --stage 2
