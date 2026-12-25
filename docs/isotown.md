@@ -406,6 +406,63 @@ pixels, as the game has them. The boulders and the trees stand up and
 can hide someone behind them, which the fight would have to show (the
 masks would do it, a square at a time).
 
+### Dungeons and fights in the game: the plan
+
+Both are to be drawn this way, leaving the overworld the only place the
+party walks that is not. Decided: the dungeons first; their levels
+painted on the C64 as the generator builds them (not a pool drawn
+ahead), so they stay as varied as they are; and the fields narrowed to
+15 squares by 9, which is what fits 40 columns (a rule change: less
+room to run and to shoot across).
+
+**The painter** (`tools/mkdeep.py`). A level is drawn as the scene's,
+at scale 1 and cut down to a level, so that no rock hides the floor
+behind it. Then every character is painted by three squares at most:
+the one whose ground its row is and two of its neighbours, which two
+depending on the character's parity (`(-1,0) (0,0) (0,1)` or
+`(0,0) (0,1) (1,1)`, x east and y south), and each face's art is tiled
+from the face, not the screen. So a character is a table's: for six
+glyphs (floor, rock, not yet seen, the way down, the way up, a chest)
+that is 2 × 6³ = 432 entries and 50 characters, and painting a 48 by 32
+level, 128 by 33 characters, is three loads and a lookup each. As the fog
+lifts off a square, the six characters it paints are painted again.
+`mkdeep.py --check N` paints N random levels by the table and compares
+them with `mkiso.py`'s drawing of the whole (the test suite's
+`deep-painter`). What has not been seen is a black block a level high
+(`?` in `assets/iso_deep.txt`), so it hides what is behind it as rock
+does, and shows nothing.
+
+Steps, each to be played and tested before the next:
+
+1. **Done**: the painter's table, checked (above).
+2. `owdeep`: a program of the open world, as `owiso` is, sharing its
+   scrolling, multiplexer and masks (`src/iso/`), that builds a level
+   with the game's generator (`dungeon_build()`), paints it from the
+   table (with the table and characters made by `mkdeep.py` at build
+   time) and lets the party walk it, smooth as in a town. The engine's
+   dungeon overlay hands over to it as the town overlay does to `owiso`
+   (`to_dungeon()`), and the way up from the first level goes back.
+3. The fog: the classic game's sight (as `dungeon.c` has it), kept in
+   the game block's `OWG_FOG`, each square seen painted again.
+4. The monsters: on the map as sprites, coming for the party as
+   `foes.s` has them; masked by what is nearer, the masks a table of
+   the same neighbours (`mkdeep.py` to make it); a fight goes to the
+   fight module and back (`OWB_BACK`, as `owiso` does for a talk).
+5. The rest of a dungeon: the stairs between levels, chests and their
+   loot, secret doors, the keeper, the sea caves, the Hollow Crown under
+   the castle (up its stair into `owiso`).
+6. Retire the engine's dungeon overlay.
+
+Then the fights:
+
+7. The fields at 15 by 9: `FW` in `fight.h`, `assets/fields.txt` and
+   `mkfields.py`, the way out and where each side starts, and the
+   balance looked at again (`tools/balance.py`).
+8. The fields drawn this way, offline, as the towns are (each field is
+   fixed), with a mask for every square; the fight module shows the
+   field as characters and `mux.s` masks the sprites. The fight module
+   is nearly full (CLAUDE.md, "Memory"), which is the step's real cost.
+
 ## What it would take to make it the game's
 
 The experiment draws each town **offline**, in Python. The game can't
@@ -540,5 +597,6 @@ Millford on the emulated drive to try RUN/STOP during a LOAD, runs with
 | The text window's lines | `say()`, `names()` and `party_lines()` in `owiso.c`; its letters, `text_set()` in `tools/mkiso.py` |
 | The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
+| The dungeon painter's table, and its check | `tools/mkdeep.py` (head), `assets/iso_deep.txt` |
 | The drawing, the roofs and their patches, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |
 | What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h`; a town's `src/iso/t_NAME.s` |

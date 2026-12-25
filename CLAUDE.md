@@ -60,6 +60,7 @@ in that tag's history.
 | Memory map, every program | `docs/memmap.html` (drawn by `tools/mkmemmap.py`; `blocks()` there names each block), `cfg/*.cfg`, `build/*.map` |
 | Test harness | `tools/screendump.py`, `tools/test.sh`, `tests/golden/` |
 | Towns in the oblique (2.5D) view: owiso, loaded over the engine (every town; the made towns' pool: `tools/mktownpool.py`) | `docs/isotown.md`, `src/owiso.c`, `src/iso/`, `tools/mkiso.py`, `assets/iso.txt`, `assets/isofigs.txt` (the party facing each way) |
+| Dungeons and fights in that view, the plan; the dungeon painter's table | `docs/isotown.md` ("the plan"), `tools/mkdeep.py`, `assets/iso_deep.txt` |
 
 ## Conventions
 

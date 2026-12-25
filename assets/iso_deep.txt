@@ -107,9 +107,23 @@ bbbbbbbb
 bbbbbbbb
 cccccccc
 
+# --- What the party has not seen -----------------------------------------------
+# Solid black, a level high, as the rock cut down: what is not seen hides
+# what is behind it as rock would, and shows nothing of itself.
+surface unseen black
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+
 # --- How each glyph stands up -------------------------------------------------
 
 column . 0 top=flags
+column ? 1 top=unseen front=unseen side=unseen
 column # 2 top=rocktop front=rockface side=rockside
 column offmap 2 top=rocktop front=rockface side=rockside
 column > 0 top=hole

@@ -814,9 +814,24 @@ u_ow_isle() {
 }
 
 # run_unit <name>: one unit, whatever it needs missing is a SKIP.
+# The oblique view's dungeons are painted on the C64 from a table of a
+# character's three nearest squares (tools/mkdeep.py): random levels painted
+# by the table must be mkiso.py's drawing of them, character for character.
+u_deep_painter() {
+    out=$(mktemp)
+    if tools/mkdeep.py --check 200 >"$out" 2>&1; then
+        result PASS deep-painter
+    else
+        result FAIL deep-painter
+        cat "$out"
+    fi
+    rm -f "$out"
+}
+
 run_unit() {
     case $1 in
         checkmap) u_checkmap ;;
+        deep-painter) u_deep_painter ;;
         saveconv) u_saveconv ;;
         checkisle) u_checkisle ;;
         owarena-arrow-ul) u_arrow ;;
@@ -867,7 +882,7 @@ all_units() {
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
     echo openworld-portrait openworld-board openworld-look openworld-isle openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-colour openworld-cache \
-        openworld-roads owarena-arrow-ul checkmap saveconv
+        openworld-roads owarena-arrow-ul checkmap saveconv deep-painter
 }
 
 # Which half of the suite a unit is in, for CI's two machines: the open
