@@ -449,8 +449,8 @@ Steps, each to be played and tested before the next:
    the same neighbours (`mkdeep.py` to make it); a fight goes to the
    fight module and back (`OWB_BACK`, as `owiso` does for a talk).
 5. The rest of a dungeon: the stairs between levels, chests and their
-   loot, secret doors, the keeper, the sea caves, the Hollow Crown under
-   the castle (up its stair into `owiso`).
+   loot, secret doors, the keeper, the sea caves, the castle's own dungeon
+   (up its stair into the castle, `owiso`).
 6. Retire the engine's dungeon overlay.
 
 Then the fights:
