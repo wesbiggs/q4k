@@ -16,7 +16,8 @@ the characters it uses, their colours and what can be walked on, laid out
 so that one LOAD at $4000 puts all of it where the VIC and the fight read
 it (include/q4k/fight.h has the addresses):
 
-    $4000  the screen: 18 rows of field, a row of solid black, 6 of spaces
+    $4000  the screen: 18 rows of field (the middle 30 columns, black either
+           side), a row of solid black, 6 of spaces
     $4400  the field's facts: FI_* in fight.h
     $4800  its characters, 88 at most (character 0 is the solid one): the
            fight draws the party's names in the last 40 of the 128, $58-$7F
@@ -68,7 +69,8 @@ GLYPH_SPRITES = [("T_RAT", "rat"), ("T_GOBLIN", "goblin"),
 NUM_DEFINES = [("FIGHT_SPR_BASE", "rat"), ("FIGHT_SPR_WASP", "wasp"),
                ("FIGHT_SPR_KEEPER", "keeper"), ("FIGHT_SPR_SEA", "serpent")]
 
-FW, FH = 20, 9
+FW, FH = 15, 9
+FX = (40 - 2 * FW) // 2         # the field's first column (fight.h's FIELD_X)
 SCREEN, INFO, CHARS, MONSPR = 0x4000, 0x4400, 0x4800, 0x5000
 MAXCHARS = 0x58         # the fight draws the party's names in $58-$7F
                         # (src/fight/names.s)
@@ -291,8 +293,8 @@ def compose(fd, tiles):
     check(fd, flags, hx, hy, mx, my)
 
     blob = bytearray(0x0C00)
-    for y in range(FH * 2):
-        blob[y * 40:y * 40 + 40] = bytes(screen[y])
+    for y in range(FH * 2):             # (either side of it, character 0)
+        blob[y * 40 + FX:y * 40 + FX + 2 * FW] = bytes(screen[y])
     for i in range(19 * 40, 1000):
         blob[i] = FONT_SPACE
     info = INFO - SCREEN
@@ -603,7 +605,7 @@ def preview(path, fields, tiles, sprites, order):
                     for k in range(4):
                         v = (g[r] >> (6 - 2 * k)) & 3
                         c = RGB[[pal[0], pal[1], pal[2], col & 7][v]]
-                        x, y = cx * 8 + k * 2, n * 152 + cy * 8 + r
+                        x, y = (FX + cx) * 8 + k * 2, n * 152 + cy * 8 + r
                         px[x, y] = px[x + 1, y] = c
         for k, name in enumerate(monsters(sprites, order)):
             size, frames = sprites[name]
@@ -611,7 +613,7 @@ def preview(path, fields, tiles, sprites, order):
                 sprite(frames[0], 8 + (k % 10) * 32, n * 152 + 16
                        + (k // 10) * 32, MONCOL.get(name, 1))
         for k, name in enumerate(STATIC):
-            sprite(sprites[name][1][0], (p["hx"] - 1 + k) * 16,
+            sprite(sprites[name][1][0], FX * 8 + (p["hx"] - 1 + k) * 16,
                    n * 152 + p["hy"] * 16, MONCOL[name])
     y0 = len(fields) * 152 + 8
     for k, name in enumerate(order):

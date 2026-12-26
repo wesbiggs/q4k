@@ -170,7 +170,8 @@ classic game's.
   bought or dropped goes to whoever it would be better for, and you are
   asked who when that is more than one of you; what they had goes on to
   whoever it would be better for in turn.
-- In a fight everyone stands on the field, fanned out, and takes a turn,
+- In a fight everyone stands on the field (15 squares by 9, in the middle
+  of the screen), fanned out, and takes a turn,
   walking and striking eight ways; monsters go for whoever they can reach
   soonest. `P` is a draught for whoever's turn it is, and `I` (the party
   screen) and `?` (the help screen) work as on the map, the fight carrying

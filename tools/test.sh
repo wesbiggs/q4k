@@ -167,15 +167,15 @@ u_ow_roads() {
 
 # The arrow is one sprite block, filled from fight_arrow[] for the nearest
 # of the eight ways to the foe it is aimed at (src/fight/fight.c's
-# arrow_to(), loose()): the dragon case's Alaric aims at Maldrath, up and
-# to the left of him (the only foe, so SPACE looses at once), and the block
+# arrow_to(), loose()): with auto_seed 2 Maldrath starts up and to the left
+# of Alaric, who aims at him (the only foe, so SPACE looses at once), and the block
 # holds that picture after. --peek prints the last byte first, so this is
 # the block's 48 bytes backwards.
 u_arrow() {
     [ -f dist/owarena.prg ] && [ -f dist/owarena.d64 ] \
         || { result SKIP owarena-arrow-ul "no dist/owarena.d64"; return; }
     got=$(tools/screendump.py dist/owarena.prg --disk dist/owarena.d64 \
-        --mux build/fight.lbl --poke auto_seed=7 --stage 3 --timeout 180 \
+        --mux build/fight.lbl --poke auto_seed=2 --stage 3 --timeout 180 \
         --keys '\x85\x85\x85\x85\x85\x85\x85\x85\x85owww\x5e\x20' \
         --peek '$5580:48' 2>&1 >/dev/null \
         | sed -n 's/.*(\$\([0-9A-F]*\)).*/\1/p')
@@ -338,7 +338,7 @@ u_ow_colour() {
 # above, then strikes up until it is over; any key leaves the screen
 # that says what came of it, and the engine is back. The dice come from
 # the game's turn, so it goes the same way every time: won, 4
-# experience, 6 marks, 4 health left. (Where it comes from follows the
+# experience, 6 marks, 6 health left. (Where it comes from follows the
 # dice and the field's scatter: a change to either can need the keys
 # worked out again, with --shot.) The j's are padding (no key in the
 # engine or the fight), while owtown and the module load.
@@ -346,14 +346,14 @@ u_ow_fight() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=1 \
         --keys "ddjjjjjjjjjjjjjjjjjjjj      $(printf 'w%.0s' $(seq 20))" \
-        --settle 30 --until-peek party+2=4 --until-peek party+88:2=4 \
+        --settle 30 --until-peek party+2=6 --until-peek party+88:2=4 \
         --until-peek party+90:2=15 \
         --peek party+2 --peek party+88:2 --peek party+90:2 \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "4 4 15 " ]; then
+    if [ "$got" = "6 4 15 " ]; then
         result PASS openworld-fight
     else
-        result FAIL openworld-fight "health, experience, gold: ${got:-?}; not 4 4 15"
+        result FAIL openworld-fight "health, experience, gold: ${got:-?}; not 6 4 15"
     fi
 }
 
@@ -383,7 +383,7 @@ u_ow_fall() {
 # and two more: each sets the fight aside (q4k/fight.h's FH_ASIDE) under
 # the KERNAL, goes to its screen (stage 5 while it waits for its key) and
 # comes back to the fight, which carries on where it was, with the same
-# dice to come: so it ends as openworld-fight does, 4 4 15, and nothing is
+# dice to come: so it ends as openworld-fight does, 6 4 15, and nothing is
 # left set aside (OW_ASIDE, $02F3, 0). Each key waits for the screen that
 # takes it, since owtown and owparty empty the keyboard as they start.
 u_ow_aside() {
@@ -392,22 +392,22 @@ u_ow_aside() {
         --keys dd --then '3:?' --then 5:j --then 3:i --then '5:\x03' \
         --then '3:    ' --then 3:i --then '5:\x03' --then '3:  w' \
         --then '3:?' --then 5:j --then "3:$(printf 'w%.0s' $(seq 19))" \
-        --settle 40 --until-peek party+2=4 --until-peek party+88:2=4 \
+        --settle 40 --until-peek party+2=6 --until-peek party+88:2=4 \
         --until-peek party+90:2=15 \
         --peek party+2 --peek party+88:2 --peek party+90:2 --peek '$02F3' \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "4 4 15 0 " ]; then
+    if [ "$got" = "6 4 15 0 " ]; then
         result PASS openworld-aside
     else
-        result FAIL openworld-aside "health, experience, gold, set aside: ${got:-?}; not 4 4 15 0"
+        result FAIL openworld-aside "health, experience, gold, set aside: ${got:-?}; not 6 4 15 0"
     fi
 }
 
 # The monsters about on the overworld (roam.s): enc_always=4 lets them
 # out in spite of OWG_CALM and makes every roll one, so the first steps
 # east bring four into view, one on each edge they show; a rat comes for
-# Alaric as he walks to and fro, and the fight is won (2 experience, 11
-# marks, 12 health). Back on the overworld the three he did not fight are
+# Alaric as he walks to and fro, he waits for it and strikes it down (2
+# experience, 11 marks, 9 health). Back on the overworld the three he did not fight are
 # still about (sm_npc_n 3: there is no ship in view). The walk is one
 # bufferful, so no wait of the harness's falls inside it (the monsters'
 # turns run a square a frame, and a step tried while one is coming is
@@ -418,14 +418,14 @@ u_ow_aside() {
 u_ow_roam() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=4 --poke wf_sync=1 \
-        --keys dddadadada --then '3:      esss' --then 4:j \
+        --keys dddadadada --then '3:      esssww' --then 4:j \
         --settle 40 --until-peek area=0 --until-peek party+88:2=2 \
         --peek party+2 --peek party+88:2 --peek party+90:2 --peek sm_npc_n \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "12 2 11 3 " ]; then
+    if [ "$got" = "9 2 11 3 " ]; then
         result PASS openworld-roam
     else
-        result FAIL openworld-roam "health, experience, gold, people: ${got:-?}; not 12 2 11 3"
+        result FAIL openworld-roam "health, experience, gold, people: ${got:-?}; not 9 2 11 3"
     fi
 }
 
@@ -457,7 +457,7 @@ u_ow_roam_out() {
 # anyone, so a lone warrior with nothing to shoot could not reach it):
 # Alaric is given a hunting bow and 20 arrows (party+16, party+95), steps
 # to the rail and shoots (^, SPACE) until it is over, "Nothing is in
-# reach." costing no turn; the engine is back with him still aboard: 17
+# reach." costing no turn; the engine is back with him still aboard: 14
 # health, 6 experience, 15 marks, boat 1. (The keys follow the dice and
 # where the shallows end: a change to the generator can need them worked
 # out again, with --vicshot.)
@@ -469,10 +469,10 @@ u_ow_seafight() {
         --settle 40 --until-peek area=0 --until-peek party+88:2=6 \
         --peek party+2 --peek party+88:2 --peek party+90:2 --peek boat \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "17 6 15 1 " ]; then
+    if [ "$got" = "14 6 15 1 " ]; then
         result PASS openworld-seafight
     else
-        result FAIL openworld-seafight "health, experience, gold, boat: ${got:-?}; not 17 6 15 1"
+        result FAIL openworld-seafight "health, experience, gold, boat: ${got:-?}; not 14 6 15 1"
     fi
 }
 

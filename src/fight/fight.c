@@ -6,7 +6,7 @@
  * party takes a turn and then the monsters do, a monster goes for whoever it
  * can reach soonest by a flood from every member at once, walking into
  * something is how it is struck, and the middle of each side is the way
- * out. What is new is where it happens. The field is 20 squares by 9 of
+ * out. What is new is where it happens. The field is 15 squares by 9 of
  * multicolour metatiles, drawn beforehand by tools/mkfields.py and loaded
  * as a picture; the party, the monsters and whatever flies between them
  * are sprites (mux.s shows more of them than the VIC has), so they glide
@@ -341,7 +341,7 @@ static unsigned char ground;    /* the game's tile for the field's ground */
 /* Sprite `v` on square (x,y). */
 static void v_put(unsigned char v, unsigned char x, unsigned char y)
 {
-    unsigned int px = 24 + ((unsigned int)x << 4);
+    unsigned int px = 24 + 8 * FIELD_X + ((unsigned int)x << 4);
 
     vs_x[v]  = (unsigned char)px;
     vs_xh[v] = (unsigned char)(px >> 8);
@@ -1599,7 +1599,7 @@ static void fly(unsigned char kind)
     }
     vs_col[V_SHOT] = shot_colour[kind];
     py = vs_y[V_SHOT];
-    px = 24 + ((unsigned int)ox << 4);
+    px = 24 + 8 * FIELD_X + ((unsigned int)ox << 4);
     n = path_n << 1;
     for (k = 1; k <= n; ++k) {
         at = px + dx * k / n;
@@ -1850,7 +1850,7 @@ static unsigned char rock5[5];
 
 static void put(unsigned char x, unsigned char y, const unsigned char *e)
 {
-    unsigned char *s = F_SCREEN + (unsigned int)y * 80 + (x << 1);
+    unsigned char *s = F_SCREEN + FIELD_X + (unsigned int)y * 80 + (x << 1);
 
     s[0]  = e[0];
     s[1]  = e[1];

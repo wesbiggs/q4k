@@ -1,8 +1,8 @@
 # Quest for the King -- the multicolour arena's battle fields (src/fight/).
 #
-# One for each kind of ground, as in assets/arenas.txt, but 20 squares by 9:
-# a square is a 2x2 metatile, so that is the screen's width and its top 18
-# rows. tools/mkfields.py draws each with its tile set, blended edges and
+# One for each kind of ground, as in assets/arenas.txt, but 15 squares by 9:
+# a square is a 2x2 metatile, so that is the middle 30 of the screen's 40
+# columns and its top 18 rows. tools/mkfields.py draws each with its tile set, blended edges and
 # all, and writes the picture to a file of its own (f.<name>), which the
 # fight loads when it is fought on.
 #
@@ -20,7 +20,7 @@
 # Each square costs a step 10 tenths (grass, forest, floors), 15 (sand) or
 # 20 (swamp, a puddle): the party's members lose a turn for every 10 owed, and the
 # monsters spend their pace on it (src/fight/fight.c).
-#   then 9 rows of 20 characters
+#   then 9 rows of 15 characters
 #
 # Map characters are the tile glyphs of assets/tiles.txt, plus:
 #   @  where the leader starts      m  where the monster starts
@@ -36,83 +36,83 @@
 # field where it is not, or where the monster could not reach the party.
 
 field grass field_tiles grass scatter=oak,puddle:20
-t.t.....t......t...t
-t..................t
-t.....o...m......t.t
-tt.................t
-....................
-t..o............o..t
-t............t.....t
-t.........@.......tt
-tt...t.............t
+t.....t.......t
+t.............t
+t...o...m.....t
+tt............t
+...............
+t.o.........o.t
+t.............t
+t.......@....tt
+tt.t..........t
 
 field forest field_tiles forest scatter=oak,puddle:20
-tFtFFtFFFFtFFFFtFFtt
-tFFFFFFtFFFFFFFFFFFt
-tF.FFFFFFFmFFFtFFF.t
-tFFFtFFFFFFFFFFFFFFt
-FFFFFFFF.FFFFFFtFFFF
-tFFFFFFFFFFFtFFFFFFt
-tFtFFF.FFFFFFFFFFFtt
-ttFFFFFFFF@FFFF.FFFt
-tttFFtFFFFFFFFtFFttt
+tFFFtFFFtFFFFtt
+tFFFFtFFFFFFFFt
+tFFFFFFFmFFtF.t
+tFFtFFFFFFFFFFt
+FFFFFF.FFFFFFFF
+tFFFFFFFFFtFFFt
+tFFFFFFFFFFFFtt
+ttFFFFFF@FFFFFt
+ttFFtFFFFFFtFtt
 
 field shore field_tiles shore scatter=puddle:20
-~~~~~~~~~~~~~~~~~~~~
-~~~,,,,~~~~~,,,,,~~~
-t,,,,,,,,,m,,,,,,,,t
-t,,,o,,,,,,,,,,,,,,t
-,,,,,,,,,,,,,,,,,,,,
-t,,,,,,,,,,,,,o,,,,t
-t,~~,,,,,,,,,,,,,..t
-t.,,,,,,,,@,,,,,...t
-t...,,,,,,,,,.....tt
+~~~~~~~~~~~~~~~
+~~,,,~~~~~,,,~~
+t,,,,,,,m,,,,,t
+t,,o,,,,,,,,,,t
+,,,,,,,,,,,,,,,
+t,,,,,,,,,,o,,t
+t,~,,,,,,,,,,.t
+t.,,,,,,@,,,..t
+t..,,,,,,,,..tt
 
 field swamp field_tiles swamp scatter=oak
-t%%%~~%%%%%%%%t%%%%t
-t%%%%%%%%%%%%%%%%%%t
-t%%%%%%%%%m%%%%~~%%t
-t%~~%%%%%%%%%%%%~%%t
-%%%%%%%%%%%%%%%%%%%%
-t%%%%%%t%%%%%%%%%%%t
-t%%%%%%%%%%%%~~%%%%t
-t%%%%%%%%%@%%%%%%%tt
-tt%%~~%%%%%%%%%%%ttt
+t%%~~%%%%%%t%%t
+t%%%%%%%%%%%%%t
+t%%%%%%%m%%%~%t
+t%~%%%%%%%%%~%t
+%%%%%%%%%%%%%%%
+t%%%%t%%%%%%%%t
+t%%%%%%%%%%~%%t
+t%%%%%%%@%%%%tt
+tt%~~%%%%%%%%tt
 
 # Maldrath's lair. It is two squares by two, and there is no way out.
 field lair dungeon_tiles floor size 2 shut
-####____________####
-##________________##
-#________m_________#
-#__________________#
-#__________________#
-#__________________#
-##________________##
-###______@_______###
-#####__________#####
+###_________###
+##___________##
+#______m______#
+#_____________#
+#_____________#
+#_____________#
+##___________##
+###____@____###
+####_______####
 
 # Underground: every fight in a deep place, keepers included.
 field floor dungeon_tiles floor
-###______________###
-#__________________#
-#___o____m_________#
-#__________________#
-____________________
-#______________o___#
-#__________________#
-##_______@________##
-####____________####
+##___________##
+#_____________#
+#__o__m_______#
+#_____________#
+_______________
+#__________o__#
+#_____________#
+##____@______##
+###_________###
 
 # The deck of the king's ship, in the deep sea (a fight at sea: ow_fight.c's
 # OWF_SEA): its boards are the bridge's, and whatever comes up out of the
 # water stays in it.
 field deck field_tiles bridge shut sea
-""""""""""""""""""""
-""""""""""m"""""""""
-"""""7==========9"""
-""""7=8======0===9""
-"""========8======="
-""""1=====@======3""
-"""""1==========3"""
-""""""""""""""""""""
-""""""""""""""""""""
+"""""""""""""""
+"""""""m"""""""
+""""7======9"""
+"""7=8===0==9""
+""======8====="
+"""1===@====3""
+""""1======3"""
+"""""""""""""""
+"""""""""""""""

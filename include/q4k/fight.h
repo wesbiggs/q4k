@@ -118,9 +118,11 @@ typedef struct {
 
 /* --- inside the module ---------------------------------------------------- */
 
-/* A field is 20 squares by 9, a square 2x2 characters. */
-#define FW           20
+/* A field is 15 squares by 9, a square 2x2 characters: the screen's
+   middle 30 columns from FIELD_X (black either side), its top 18 rows. */
+#define FW           15
 #define FH           9
+#define FIELD_X      5
 
 #define F_SCREEN     ((unsigned char *)0x4000)
 #define F_INFO       ((unsigned char *)0x4400)
