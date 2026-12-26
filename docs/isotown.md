@@ -459,12 +459,29 @@ Steps, each to be played and tested before the next:
    last view up and the music going. Checked on the Hollow Crown's
    levels: the map and the flags are, byte for byte, what `mkdeep.py`
    paints.
-   For now it has no fog, no monsters, no loot and no `L`; the sea
+   For now it has no monsters, no loot and no `L`; the sea
    caves and the castle's dungeon are the engine's still, and so are
    the three for the tests of what owdeep does not do yet (they poke
    `flat`, q4k/ow.h's `OW_FLAT`).
-3. The fog: the classic game's sight (as `dungeon.c` has it), kept in
-   the game block's `OWG_FOG`, each square seen painted again.
+3. **Done**: the fog. The classic game's sight, as the engine's
+   dungeon has it (round the hero, along the corridors, the room come
+   into), kept in the game block's `OWG_FOG`, so that what is seen stays
+   seen between owdeep and the engine; checked on a walk against the
+   engine's flat dungeon, bit for bit, and the map and flags against
+   `mkdeep.py`'s painting of what was seen. What is new is kept in a box
+   for each source (round the hero, each ray, the room), as `foes.s`
+   does, and drawn a row at a time: only what is round the hero as a
+   step sets out, so that its screens show it; the rays, the room and
+   their drawing while the step plays, a row at each turn of the main
+   loop, shown at the next step's screens, or the screen redrawn once
+   the party stands. A step's own share is some 10,000 cycles, a row
+   2,000-12,000. Over a 50-step walk through three rooms (the
+   `openworld-deep` golden's level, then west, south and east) the
+   frames a step stood waiting on its screen are as many as without
+   the fog, 4 on PAL, 7 on NTSC; the frames the party stood between
+   steps with a key typed, 5-6 against 4 on NTSC, 7-12 against 2 on
+   PAL, most of them a start from standing, the keys typed ten at a
+   time.
 4. The monsters: on the map as sprites, coming for the party as
    `foes.s` has them; masked by what is nearer, the masks a table of
    the same neighbours (`mkdeep.py` to make it); a fight goes to the

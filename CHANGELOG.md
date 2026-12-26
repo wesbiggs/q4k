@@ -261,10 +261,13 @@ classic game's.
   -- are drawn the same way, each level painted as it is built: the rock
   standing up round the rooms and corridors, the stairs and chests on the
   floor, the party walking it as in a town, smoothly and aslant, with the
-  rock in front of them hiding their feet. For now the whole of a level
-  is in sight, no monster roams it, its chests do not open and `L` does
-  not look about; its keeper stands in red where the way down would be,
-  to be walked into for the fight. The sea caves and the castle's own
+  rock in front of them hiding their feet. What the party has not seen is
+  dark, as before: they see round them, along the corridors and the
+  whole of a room as they come into it, and what they have seen stays
+  seen. For now no monster roams a level, its chests do not open and `L`
+  does not look about; its keeper stands in red where the way down would
+  be, to be walked into for the fight, and is hidden in the dark until
+  seen. The sea caves and the castle's own
   dungeon are as they were.
 - Known issue: on an emulated 1581 (VICE's true drive emulation), about
   one walk into a town in twelve hangs on a black screen as owiso loads

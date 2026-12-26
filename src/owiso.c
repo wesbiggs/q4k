@@ -123,8 +123,13 @@
  * follow.s and the scroll read) are made at ISO_AT. + goes down the
  * stairs and - up them (stair()), out of the first level to the world;
  * the keeper (a figure in red, for now) is walked into for a fight, the
- * fight module's, and back (talk_to()). For now there is no fog, no
- * monster about and no loot: dungeon.c's own until they are here too.
+ * fight module's, and back (talk_to()). What the party has not seen is
+ * dark, as the engine's dungeon has it (the game block's OWG_FOG, a bit a
+ * square): the hero sees round them, along the corridors and the room
+ * they come into (fov(), src/iso/deep.s), the step's screens drawn with
+ * what is round them, the rest drawn while the step plays and shown at
+ * the next. For now there is no monster about and no loot: dungeon.c's
+ * own until they are here too.
  * The C stack is moved first thing, out of MAIN, which has no room for
  * it (cfg/c64-owdeep.cfg's DSTACK).
  *
@@ -132,7 +137,8 @@
  * stage 2 is published whenever the hero stands still with nothing typed
  * left (1 while a step is under way), with his square, on the game's map,
  * in scratch bytes 6 and 7; owdeep's scratch byte 5 is then $D0 and the
- * level (owiso's, the jiffies a roof took).
+ * level (owiso's, the jiffies a roof took), once what they see is all
+ * drawn and shown.
  */
 
 #include <c64.h>
@@ -313,11 +319,21 @@ unsigned char has(unsigned char item)
 
 #pragma code-name (push, "ISOHI")      /* (a level's start: nothing times) */
 
-/* The level's squares' flags from local[], and its map painted from
-   them (src/iso/deep.s, which has DEEP_W, DEEP_H and DEEP_MAPW by
+/* The level's squares' flags from local[] and what has been seen of it,
+   and its map painted from them; what the party sees, and what is newly
+   seen drawn (src/iso/deep.s, which has DEEP_W, DEEP_H and DEEP_MAPW by
    number). */
 void deep_squares(void);
 void deep_paint(void);
+void deep_fogload(void);
+void deep_near(void);
+void deep_rays(void);
+void deep_room(void);
+void deep_light(void);
+unsigned char deep_lit(void);
+void deep_fix(void);
+extern unsigned char *deep_fogat;
+extern unsigned char deep_ox, deep_oy;
 typedef char deep_s_agrees[2 * (DEEP_W == 50) * (DEEP_H == 34)
                            * (DEEP_MAPW == 134) * ((unsigned)map == 0x8080) - 1];
 
@@ -591,6 +607,12 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
     }
 
 #ifdef ISO_DEEP
+    if (i >= ISO_PARTY) {               /* (the keeper: not in the dark) */
+        if (SQ_GLYPH(f) == DG_UNSEEN) {
+            memset(blk, 0, 48);
+            return 0;
+        }
+    }
     mask = deep_masks + 16 * SQ_MASK(f);    /* (never hidden: rock stands */
     hid = 0;                                /* a level) */
 #else
@@ -1398,6 +1420,50 @@ static void rebuild(unsigned char mode)
 }
 
 #ifdef ISO_DEEP
+/* What the hero sees from where they stand (wx[0], wy[0]), into the
+   level's fog (src/iso/deep.s), as the engine's dungeon.c's fov(): what
+   is round them (fov(), drawn as the step sets out, deep_fix(), so that
+   the step's screens show it); along the corridors, and the room they
+   stand in, walls and all, when they have just come into it (rays()).
+   Those the main loop does while it waits on the step playing (fog_more():
+   the rays, the room's squares seen a row at a time, and what they saw
+   drawn a row at a time), or the next step first, the rays, if they were
+   not done; what is drawn so shows at the next step's screens, or, once
+   all is done while they stand, the screen redrawn (fog_dirty). */
+static unsigned char rays_due, fog_dirty;
+static void rays(void)
+{
+    rays_due = 0;
+    deep_rays();
+    deep_room();
+}
+
+static void fov(void)
+{
+    if (rays_due) {
+        rays();                         /* (the last step's, not yet done) */
+    }
+    deep_ox = wx[0] - PAD;
+    deep_oy = wy[0] - PAD;
+    deep_near();
+    rays_due = 1;
+}
+
+/* While the main loop waits: the rays, then the room seen and what they
+   saw drawn, a row at a time; 0 if all is done. */
+static unsigned char fog_more(void)
+{
+    if (rays_due) {
+        rays();
+        return 1;
+    }
+    if (deep_lit()) {
+        fog_dirty = 1;
+        return 1;
+    }
+    return 0;
+}
+
 /* The party on (nx, ny), all of them (a level just painted, or back from
    another program), and the keeper where the way down would be, if it
    still lives (dungeon.c's T_MONSTER), in red: a person (ISO_PARTY), its
@@ -1427,19 +1493,26 @@ static void people(unsigned char nx, unsigned char ny)
     memset(seen, 0, sizeof seen);
     shown_b = 0xFF;                     /* (the keeper to be dressed) */
     party_ok = 0;
+    rays_due = 0;                       /* what they see from there, and */
+    fov();                              /* the level drawn so */
+    rays();
+    deep_light();
+    deep_squares();
+    deep_paint();
     at_square(nx, ny);
     camera(sx, sy);
     cam_x = cx;
     cam_y = cy;
 }
 
-/* Level G->depth of the dungeon, built and painted (its squares' flags
-   first, which the painter reads). */
+/* Level G->depth of the dungeon built, and what has been seen of it
+   (the game block's OWG_FOG, from the way in from the world on); people()
+   draws it, once the party is on it. */
 static void level(void)
 {
     dungeon_build(dun, G->depth);
-    deep_squares();
-    deep_paint();
+    deep_fogat = (unsigned char *)OWG_FOG + (G->depth - 1) * OWG_FOG_LEVEL;
+    deep_fogload();
 }
 
 /* + down the stairs and - up them, or out of the first level to the
@@ -1962,6 +2035,16 @@ int main(void)
 
     for (;;) {
         service();
+#ifdef ISO_DEEP
+        if (!bl_left) {                 /* (the room come into, lit a row */
+            if (fq_i == fq_n) {         /* at a time while the step plays, */
+                k = mx_cur ? 1 : 0;     /* and two frames of the one */
+                if (sc_f + 2 <= sc_n[k]) {  /* playing left, at least) */
+                    fog_more();
+                }
+            }
+        }
+#endif
         if (due) {
             continue;                   /* no next step yet, */
         }
@@ -1984,6 +2067,16 @@ int main(void)
             if (!idle()) {
                 continue;
             }
+#ifdef ISO_DEEP
+            if (fog_more()) {           /* (and while they stand, then */
+                continue;               /* what was drawn shown) */
+            }
+            if (fog_dirty) {
+                fog_dirty = 0;
+                walk(0, 1);
+                continue;
+            }
+#endif
             PROBE[6] = wx[0] - PAD;     /* (the hero's square, as the */
             PROBE[7] = wy[0] - PAD;     /* game's map has it) */
 #ifdef ISO_DEEP
@@ -2081,6 +2174,19 @@ int main(void)
             step(nx, ny);
             ++steps;
             sfx_step(tile_at(nx, ny));  /* a footstep, by the ground */
+#ifdef ISO_DEEP
+            fov();                      /* what they will see from there, */
+            deep_fix();                 /* drawn for the step's screens */
+            if (npeople > ISO_PARTY) {  /* (and the keeper, once seen: */
+                if (!seen[ISO_PARTY]) { /* walk() dresses it) */
+                    i = sq[wy[ISO_PARTY] * IT->w + wx[ISO_PARTY]];
+                    if (SQ_GLYPH(i) != DG_UNSEEN) {
+                        shown_b = 0xFF;
+                    }
+                }
+            }
+            fog_dirty = 0;              /* (all drawn so far: the step's */
+#endif                                  /* screens show it) */
             walk(STEPF, redraw);
             k = tile_at(nx, ny);
             if (k == T_EXIT) {
