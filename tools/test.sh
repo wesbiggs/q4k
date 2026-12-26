@@ -652,7 +652,7 @@ u_ow_foes() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke still=1 --poke flat=1 \
         --poke enc_always=2 \
-        --keys "${ow_enter}aaaaaaaa$(printf 'j%.0s' $(seq 20))     eeeeeezzzz$(printf 'j%.0s' $(seq 20))" \
+        --keys "${ow_enter}aaaaaaaa$(printf 'j%.0s' $(seq 20))     wwwwww$(printf 'j%.0s' $(seq 20))" \
         --settle 30 --until-peek party+144=216 --until-peek sm_npc_x=0 \
         --until-peek party+88:2=2 --until-peek '$B318=146' \
         --peek party+144 --peek sm_npc_x --peek party+88:2 --peek '$B318' \
