@@ -180,7 +180,7 @@ classic game's.
   asked who when that is more than one of you; what they had goes on to
   whoever it would be better for in turn.
 - In a fight everyone stands on the field (15 squares by 9, seen aslant as
-  the towns and dungeons are, the boulders, bushes and puddles scattered on
+  the towns and dungeons are, the trees, boulders and puddles scattered on
   it in different places every time, and anyone behind one of them hidden
   by it), fanned out, and takes a turn,
   walking and striking eight ways; monsters go for whoever they can reach

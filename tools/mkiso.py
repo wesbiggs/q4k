@@ -120,17 +120,51 @@ class Surface:
         return row[(px * 4 + x) % len(row)]
 
 
+def faces(name, colour, alt, rows):
+    """A block's picture (assets/iso.txt), 12 by 16, as the three faces of
+    a column a level high: <name> its top, <name>/front and <name>/side. A
+    pixel outside all three (the picture's top left and bottom right
+    corners, cut off by the diagonals) cannot be drawn: it must be a -."""
+    top, front, side = (Surface(name + s, colour, alt)
+                        for s in ("", "/front", "/side"))
+    for y in range(8):
+        a, b = rows[y], rows[y + 8]
+        lr = [2 * x + y >= 7 for x in range(4)]
+        for x in range(4):
+            if not lr[x] and a[x] != "-" or lr[x] and b[8 + x] != "-":
+                fail("block %s: row %d reaches past its corner"
+                     % (name, y if not lr[x] and a[x] != "-" else y + 8))
+        # the top's right end is its left character's other half, and the
+        # side's bottom end its top one's
+        top.rows.append("".join(a[x] if lr[x] else a[8 + x]
+                                for x in range(4)) + a[4:8])
+        front.rows.append(b[:8])
+        side.rows.append("".join(a[8 + x] if lr[x] else b[8 + x]
+                                 for x in range(4)))
+    return top, front, side
+
+
 def read_art(path, S):
     """The art at scale S: a surface named <name>:2 is <name> at scale 2,
     and nothing at scale 1."""
     palette, surfaces, columns = None, {}, {}
     own = set()                 # surfaces a :2 one has replaced
-    cur = None
+    cur = whole = None
     for n, raw in enumerate(open(path), 1):
         # (a column's glyph may be #, so its line keeps it)
         line = raw.rstrip() if raw.startswith("column") \
             else raw.split("#")[0].rstrip()
         f = line.split()
+        if whole is not None:           # a block's rows, 16 of 12
+            if len(f) != 1 or len(f[0]) != 12 or set(f[0]) - set(".abc-"):
+                fail("%s:%d: block %s wants 16 rows of 12 of .abc-"
+                     % (path, n, whole[0]))
+            whole[3].append(f[0])
+            if len(whole[3]) == 16:
+                for s in faces(*whole):
+                    surfaces[s.name] = s
+                whole = None
+            continue
         if cur is not None:             # a surface's rows, 8 or 16
             if len(f) == 1 and len(f[0]) in (4, 8, 16) \
                     and not set(f[0]) - set(".abc-") and len(cur.rows) < 16:
@@ -146,6 +180,8 @@ def read_art(path, S):
             columns["palette" + f[1]] = [COLOURS[c] for c in f[2:5]]
         elif f[0] == "palette":
             palette = [COLOURS[c] for c in f[1:4]]
+        elif f[0] == "block":
+            whole = (f[1], COLOURS.get(f[2]), f[4] if len(f) > 4 else "b", [])
         elif f[0] == "surface":
             colour = None if f[2] == "none" else COLOURS[f[2]]
             alt = "b"
@@ -168,6 +204,12 @@ def read_art(path, S):
                    "ground": None}
             for kv in f[3:]:
                 k, v = kv.split("=")
+                if k == "block":
+                    col.update(top=v, front=[v + "/front"],
+                               side=[v + "/side"])
+                    if v not in surfaces:
+                        fail("%s:%d: no block %s" % (path, n, v))
+                    continue
                 vals = [None if s == "-" else s for s in v.split(",")]
                 for s in vals:
                     if s is not None and s not in surfaces:

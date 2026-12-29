@@ -31,6 +31,13 @@
 #       in a character, the one with fewer pixels of it turns them to its
 #       alt pen (b unless given).
 #
+#   block <name> <colour|none> [alt <pen>]
+#       then 16 rows of 12 pixels: a thing a level high drawn whole, as
+#       it shows on the screen, for a column's block=<name>, which makes
+#       its three faces of it. The faces' corners bound it: nothing (-) in
+#       the top left and the bottom right, past the diagonals; and a - any-
+#       where shows what is behind it, or the ground it stands on.
+#
 #   column <glyph> <h> [top=<s>] [front=<s>,<s>...] [side=<s>,<s>...]
 #          [ground=<s>]
 #       How a map glyph stands up: h rows high, its top face, its front

@@ -332,6 +332,7 @@ unsigned char job_head, job_tail;     /* not static: tests peek them */
    and then the most that jobs() has measured. Small jobs, so that they fit
    what a frame has left. */
 unsigned char job_lines[8] = { 60, 60, 90, 90, 90, 90, 90, 90 };
+#define PATCH_LINES 80          /* and a few squares drawn (sm_patch()) */
 #define EQ_LINES 120            /* and a chunk of the edges of what it shows */
 static unsigned char wf_lines = 30;     /* what a row is given (w_idle()) */
 #define WF_LINES 30             /* the raster lines a row of the look wants
@@ -378,7 +379,8 @@ static void edges(unsigned char x, unsigned char y, unsigned char n,
    first time is drawn (its true tile into WORLD from where the world keeps
    it), its bit set, and the box of what changed grows round it (as offsets
    from the hero); then the edges of that box are worked out again, and
-   what of it is on the screen drawn (wf_paint()). */
+   it is marked to be drawn (sm_mark(), smooth.s), which w_idle() does a few
+   squares at a time, walking or standing. */
 #pragma codesize (push, 100)
 #define WF_X 12
 #define WF_Y 8
@@ -460,13 +462,7 @@ typedef char roam_floor[2 * (T_FLOOR == 0x6C) - 1];
 typedef char roam_deep[2 * (T_DEEP == 0x95) - 1];
 
 /* (x, y), from where the look started, into the box of what changed
-   (its edges to be worked out again) and, if it is within the screen of
-   it, the box to be drawn. */
-extern signed char wf_pbox[4];  /* and what to draw */
-#define wf_px0 wf_pbox[0]
-#define wf_px1 wf_pbox[1]
-#define wf_py0 wf_pbox[2]
-#define wf_py1 wf_pbox[3]
+   (its edges to be worked out again, and it to be drawn). */
 extern signed char gx, gy;      /* (wfog.s's) */
 
 /* Box b (x0, x1, y0, y1: x0 > x1 is none) grown round (gx, gy): wfog.s. */
@@ -476,7 +472,6 @@ static void __fastcall__ wf_grow(unsigned char t)
 {
     (void)t;
     box_grow(wf_box);           /* (the clouds' edges round it, and its own) */
-    box_grow(wf_pbox);          /* (wf_paint() keeps it to the screen) */
 }
 
 /* A square the look (wf_row(), wfog.s) has seen for the first time:
@@ -532,16 +527,13 @@ void __fastcall__ wf_row(unsigned char last);   /* (wfog.s) */
 /* Start again from where the hero is now. */
 static unsigned char wf_part = 15;     /* the quarters this look covers */
 
-/* (wfog.s) The look to start from engine square (hx, hy): what of the
-   last is still to be drawn moved to be from there too. */
-void __fastcall__ wf_from(unsigned int hxy);
-
 /* (Quarter q is bit q: bit 0 of q west, bit 1 north.) Walking, a look
    covers only the quarters the hero is going toward, whose squares are
    the new ones; standing, all four. */
 static void __fastcall__ wf_start(unsigned char part)
 {
-    wf_from(hx | (hy << 8));
+    wf_hx = hx;
+    wf_hy = hy;
     wf_part = part;
     wf_q = wf_dy = 0;
     lag = (lag >> 1) & LAG_WAS_NEW;     /* (the engine's: LAG_NEW, now the last
@@ -552,7 +544,8 @@ static void __fastcall__ wf_start(unsigned char part)
 
 /* The next row, if there is one. Returns 0 once it has all been seen. */
 /* The box's edges, to be worked out again (and a square round it, whose
-   edges it decides): a band of rows, one at a time (wf_band()), since
+   edges it decides), and all of it marked to be drawn (smooth.s's sm_mark():
+   w_idle() draws it once the edges are done): a band of rows, one at a time (wf_band()), since
    each costs three raster lines a square and a row of the look's land
    can want more of them than a frame has. Then no box. */
 static unsigned char eq[5];     /* (the band's, as one: wf_step() sets it
@@ -573,6 +566,11 @@ static void wf_queue(void)
     eq_n = wf_x1 - wf_x0 + 3;
     eq_y = (wf_hy + wf_y0 - 1) & 63;
     eq_left = wf_y1 - wf_y0 + 3;
+    sm_mk_x0 = (wf_hx + wf_x0 - 1) & 127;
+    sm_mk_x1 = (wf_hx + wf_x1 + 1) & 127;
+    sm_mk_y = eq_y;
+    sm_mk_n = eq_left;
+    sm_mark();
     wf_x0 = 1;                  /* (none, from here) */
     wf_x1 = 0;
 }
@@ -635,40 +633,17 @@ static unsigned char wf_next(void)
     return 1;
 }
 
-/* What the look has shown on the screen, drawn into the screen on show
-   (wfog.s's wf_draw()): only ever with the hero standing, at the end of a step or after.
-   Then no box. */
-void wf_draw(void);
+/* The next few squares of what the look has shown, drawn (smooth.s's
+   sm_patch()): over any shift made for the next step, if it is into the
+   screen on show. */
 static void wf_paint(void)
 {
-    static signed char c0, c1, r0, r1;
-
-    if (wf_px0 > wf_px1) {
+    if (moving) {
+        sm_patch(1);
         return;
     }
-    /* On the screen: from the look's square's first character (wf_hx: the
-       hero may have moved on since), a square more each way. */
-    c0 = (signed char)(wf_hx * 2 - sm_ox);
-    r0 = (signed char)(wf_hy * 2 - sm_oy);
-    c1 = c0 + 2 * wf_px1 + 3;
-    r1 = r0 + 2 * wf_py1 + 3;
-    c0 += 2 * wf_px0 - 2;
-    r0 += 2 * wf_py0 - 2;
-    wf_px0 = 1;
-    wf_px1 = 0;
-    if (c0 < 0) c0 = 0;
-    if (r0 < 0) r0 = 0;
-    if (c1 > 39) c1 = 39;
-    if (r1 >= (signed char)sm_rows) r1 = sm_rows - 1;
-    if (c0 > c1 || r0 > r1) {
-        return;                 /* none of it on the screen */
-    }
-    sm_box_c0 = c0;
-    sm_box_c1 = c1;
-    sm_box_r0 = r0;
-    sm_box_r1 = r1;
-    wf_draw();                  /* into the screen on show, there and then */
-    pre_dir = NONE;             /* (over any shift made for the next step) */
+    pre_dir = NONE;
+    sm_patch(0);
 }
 
 /* All of it at once, from where the hero is (the screen is about to be
@@ -679,8 +654,7 @@ static void wf_all(void)
     while (wf_next()) {
         wf_flush();
     }
-    wf_px0 = 1;
-    wf_px1 = 0;
+    sm_unmark();
 }
 
 /* For tests: each step's look done all round at its end, and drawn, so
@@ -712,7 +686,7 @@ static void wf_ahead(void)
 
 /* The end of a step: the squares round the hero seen there and then (a
    step into a forest shows the trees about it), and what of the look so
-   far is on the screen drawn; the look goes on in the frames after
+   far is on the screen marked; the look goes on in the frames after
    (w_idle()), and once it is done the next starts from where the hero is
    then. So a long walk is looked at a few steps late, which the two
    squares the look reaches past the screen make up for. */
@@ -720,7 +694,6 @@ static void wf_step(void)
 {
     static unsigned char q, d, ohx, ohy, owy, s, eqs[5], y, x, *r;
     static unsigned int owx;
-    static signed char pb[4];
 
     /* Nothing more at all unless a square round the hero is still dark:
        the frame a step ends in has nothing to spare (on NTSC, nor PAL
@@ -733,7 +706,9 @@ static void wf_step(void)
         while (wf_next()) {
             wf_flush();
         }
-        wf_paint();
+        while (sm_marked) {
+            wf_paint();
+        }
         return;
     }
     for (y = hy - 1, s = 0; y != (unsigned char)(hy + 2); ++y) {
@@ -758,9 +733,6 @@ static void wf_step(void)
     wf_hy = hy;
     wf_wx = wx;
     wf_wy = wy;
-    memcpy(pb, wf_pbox, 4);     /* (the look's, drawn once the hero stops) */
-    wf_px0 = 1;
-    wf_px1 = 0;
     memcpy(eqs, eq, 5);         /* (the look's band waits) */
     eq_left = eq_done = 0;
     for (wf_q = 0; wf_q < 4; ++wf_q) {
@@ -768,11 +740,8 @@ static void wf_step(void)
             wf_row(1);
         }
     }
-    wf_queue();                 /* the near squares' edges, now, and drawn:
-                                   both from the hero's square, which is
-                                   what their boxes were grown from */
-    wf_flush();
-    wf_paint();
+    wf_queue();                 /* the near squares' edges, now; they are */
+    wf_flush();                 /* drawn in the frames after */
     memcpy(eq, eqs, 5);
     wf_q = q;
     wf_dy = d;
@@ -780,7 +749,6 @@ static void wf_step(void)
     wf_hy = ohy;
     wf_wx = owx;
     wf_wy = owy;
-    memcpy(wf_pbox, pb, 4);
 }
 
 #pragma codesize (pop)
@@ -863,6 +831,19 @@ void w_idle(void)
             job_lines[k] = (unsigned char)t;
         }
     }
+    /* What has changed on the screen, a few squares at a time: into the
+       back screen, for the next flip, or with the hero standing the one on
+       show; its edges must be done (below). */
+    if (!eq_left && (back_up || !moving)) {
+        while (sm_marked) {
+            r = VIC.rasterline | ((VIC.ctrl1 & 0x80) << 1);
+            t = r <= 252 ? 252 - r : 252 + n - r;
+            if (sm_frame != frame || t < PATCH_LINES) {
+                return;
+            }
+            wf_paint();
+        }
+    }
     if (looking) {
         return;                 /* (L shows what has been seen, no more) */
     }
@@ -894,9 +875,6 @@ void w_idle(void)
         wf_start(15);           /* standing: all round, from here (the last
                                    look may have been from a square the
                                    hero has since walked on from) */
-    }
-    if (!moving && !eq_left && wf_px0 <= wf_px1 && sm_frame == frame) {
-        wf_paint();
     }
 }
 

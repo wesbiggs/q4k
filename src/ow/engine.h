@@ -64,7 +64,12 @@ void sm_npcs(void);
 void sm_shores_rect(void);
 void sm_stack(void);
 extern unsigned char sm_sh_x0, sm_sh_y0, sm_sh_x1, sm_sh_y1;
-extern unsigned char sm_box_c0, sm_box_c1, sm_box_r0, sm_box_r1;
+/* Squares of the window that have changed since they were drawn (what the
+   hero sees as they walk), marked and then drawn a few at a time: smooth.s. */
+extern unsigned char sm_mk_x0, sm_mk_x1, sm_mk_y, sm_mk_n, sm_marked;
+void sm_mark(void);
+void sm_unmark(void);
+void __fastcall__ sm_patch(unsigned char back);
 /* The text window: two lines under the map (smooth.s). sm_say() moves the
    bottom one up and writes s (PETSCII, up to 40) under it in sm_ink (0-7),
    taking the window from the party's status (stlow.s) until the next step;
@@ -111,7 +116,7 @@ extern const signed char dirdx[8], dirdy[8];
 extern const unsigned char facing[8];
 
 extern unsigned char hx, hy;    /* the hero's square, as the engine has it */
-extern unsigned char dir, stride, pre_dir, frame, after;
+extern unsigned char dir, stride, pre_dir, back_up, frame, after;
 extern unsigned char moving;    /* a step is under way (dir) */
 extern unsigned char phase;     /* the back screen's build: PHASE_BUILT
                                    once it is ready for the next flip */

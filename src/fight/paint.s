@@ -9,7 +9,7 @@
 ; the one whose ground the row is, that one and the one in front of it; for
 ; an odd one, that one, the one in front and the one in front and east --
 ; and a table, by the three squares' classes, gives the character. A field
-; has up to six classes (what a square looks like: grass, a bush, a
+; has up to six classes (what a square looks like: grass, a tree, a
 ; boulder, the black beyond the field), so each table is 216 entries, the
 ; classes a number in base G (their count) by FI_MGG and FI_MG. Everything
 ; but the code is the field's file's (tools/mkfields.py, which paints the

@@ -535,11 +535,11 @@ Then the fights:
    and draughts as before, give or take one, so the rules stand).
 8. **Done**: the fields drawn this way, painted on the C64 as a
    dungeon's level is, so that what the fight scatters on them
-   (boulders, bushes, puddles) is still in a different place every
+   (boulders, trees, puddles) is still in a different place every
    time. `mkfields.py` writes into each field's file what it is made of
    (each square's class, what it looks like: six at most, the black
    beyond it one), the characters, the painter's table and the masks,
-   from `assets/iso_fields.txt` (a bush, a boulder, a wall cut down to a
+   from `assets/iso_fields.txt` (a tree, a boulder, a wall cut down to a
    level, and the ground); the fight scatters on the classes and
    `src/fight/paint.s` paints the picture, 39 characters by 10 (its
    `paint()` in `mkfields.py`, checked against `mkiso.py`'s drawing of

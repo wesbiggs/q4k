@@ -212,6 +212,8 @@ unsigned int  walked;           /* ... over this many frames */
 unsigned char moving;
 static unsigned char moved;
 unsigned char dir, stride;
+unsigned char back_up;           /* the back screen is this step's next one,
+                                   to be flipped to: w_idle() may draw in it */
 unsigned char pre_dir = 0xFF;   /* the back screen is shifted that way */
 unsigned char frame;            /* the last frame the main loop handled */
 /* The step that ended last frame, + 1, until what it brings is seen to (the
@@ -261,7 +263,7 @@ unsigned char phase;
 static void build_some(void)
 {
     switch (phase) {
-    case SHIFT: sm_shift(dir);    phase = ROW;   break;
+    case SHIFT: sm_shift(dir);    phase = ROW;   back_up = 1;  break;
     case ROW:   sm_edge_row(dir); phase = COL;   break;
     case COL:   sm_edge_col(dir); phase = BUILT; break;
     }
@@ -754,16 +756,24 @@ static void __fastcall__ load_failed(const char *name, unsigned char up)
 /* One of the engine's files to its own address (the screen is off): the
    overlay, the tile set, the roaming monsters (roamcall.s). The game's disk
    is needed: load_failed() says what the drive said, and it is tried again
-   after a key. */
+   after a key. The music, if it was going, goes on after the disk, as after
+   a save: left paused, the next effect's volume brings back the note it was
+   on, held. */
 void __fastcall__ fetch(const char *name)
 {
-    unsigned char s = disk_on(name);
+    static unsigned char s, n;
+
+    n = song_now;
+    s = disk_on(name);
 
     while (!load3(name)) {
         load_failed(name, 1);
     }
     VIC.bordercolor = COLOR_BLACK;
     disk_off(s);
+    if (n != NONE) {
+        play_for(scene_now);
+    }
 }
 
 #if DUN_CASTLE != NUM_DUNGEONS + ISL_CELLS
@@ -843,17 +853,11 @@ void __fastcall__ into_dungeon(unsigned char index)
 /* --- The overworld shown ------------------------------------------------ */
 
 /* Its tile set in (the screen is off): the file into SHORE, and unpacked
-   from there. The music, if it was going, goes on after the disk, as after
-   a save. */
+   from there. */
 void tileset(void)
 {
-    unsigned char n = song_now;
-
     fetch(ts_overworld);
     sm_tileset(SHORE);
-    if (n != NONE) {
-        play_for(scene_now);
-    }
 }
 
 /* The camera on the hero at engine square (x, y), the window's edges worked
@@ -1255,6 +1259,7 @@ int main(void)
             flipped = glide();
             if (flipped) {
                 pre_dir = NONE;     /* the back screen is the old front */
+                back_up = 0;
             }
             if (sm_npc_n) {
                 sm_npcs();      /* the people move with the map */
@@ -1349,6 +1354,7 @@ int main(void)
                     camy0 = (unsigned int)sm_oy * 8 + sm_fy;
                     if (dir == pre_dir) {
                         phase = ROW;    /* shifted already */
+                        back_up = 1;
                     } else {
                         phase = SHIFT;
                         build_some();   /* the edges in the next frames */

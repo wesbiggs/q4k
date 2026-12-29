@@ -34,7 +34,9 @@ src/iso/deep.s) deep_data.inc.
 """
 
 import argparse
+import functools
 import itertools
+import operator
 import os
 import random
 import sys
@@ -238,12 +240,13 @@ def tall(columns, g):
     return columns[g]["h"] > 0
 
 
-def masks(columns, surfaces):
+def masks(columns, surfaces, mixed=False):
     """The squares in front of a sprite's that can hide part of it, and
     for each combination of them standing up or not (bit 1 the first,
     bit 0 the second), its mask: checked on a level of floor with every
     other glyph on every other square in turn, and with each tall glyph
-    on those two."""
+    on those two. All the tall glyphs must hide the same, or, mixed, a mask
+    is all that any of them hides."""
     W = H = 9
     plain = [["."] * W for _ in range(H)]
     pic, y0 = drawn(plain, columns, surfaces)
@@ -273,6 +276,9 @@ def masks(columns, surfaces):
                 grid[5][4], grid[5][5] = ga, gb
                 p, _ = drawn(grid, columns, surfaces)
                 seen.add(mkiso.mask_of(p, 4, 4, H, y0))
+        if mixed:
+            seen = {tuple(functools.reduce(operator.or_, b)
+                          for b in zip(*seen))}
         if len(seen) != 1:
             sys.exit("mkdeep: the tall glyphs hide a sprite differently")
         out.append(seen.pop())

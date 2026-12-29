@@ -69,7 +69,8 @@
         .import vault_enter, vault_leave
         .import ow_tune_irq, gen_on, gen_preempt
         .export _sm_sh_x0, _sm_sh_y0, _sm_sh_x1, _sm_sh_y1
-        .export _sm_box_c0, _sm_box_c1, _sm_box_r0, _sm_box_r1
+        .export _sm_mk_x0, _sm_mk_x1, _sm_mk_y, _sm_mk_n, _sm_marked
+        .export _sm_mark, _sm_unmark, _sm_patch
         .export _sm_ox, _sm_oy, _sm_fx, _sm_fy, _sm_front, _sm_frame
         .export _sm_colend, _sm_irqline, _sm_irqend, _sm_splitline
         .export _sm_say_raw, _sm_ink, _sm_text_clear, _sm_guard, sm_guard
@@ -85,9 +86,6 @@
         .export _sm_mxwant
         .importzp ptr1, ptr2, ptr3, ptr4, sp, sreg, tmp1, tmp2, tmp3, tmp4
         .export _sm_stack
-        .export sm_char_at, sm_cx, sm_cy, ow_chcol  ; (wfog.s: the fog)
-        .export sm_fromreu      ; (and 0: the next flip coloured from the
-                                ; screen, as after sm_redraw)
 
 SCRA     = $4000
 SCRB     = $4400
@@ -253,10 +251,23 @@ _vc_dst:    .res 2
 _vc_n:      .res 1
 _vc_sstep:  .res 1
 _vc_dstep:  .res 1
-_sm_box_c0: .res 1              ; wfog.s's wf_draw's characters, on the screen
-_sm_box_c1: .res 1
-_sm_box_r0: .res 1
-_sm_box_r1: .res 1
+_sm_mk_x0:  .res 1              ; sm_mark's squares
+_sm_mk_x1:  .res 1
+_sm_mk_y:   .res 1
+_sm_mk_n:   .res 1
+_sm_marked: .res 1              ; how many rows have squares marked
+mk_lo:      .res 64             ; each of the window's rows' marked squares,
+mk_hi:      .res 64             ; from one to another ($FF: none)
+mk_row:     .res 1              ; the row sm_patch did last
+pt_r:       .res 1              ; its workings: the character row,
+pt_c0:      .res 1              ; the columns,
+pt_c1:      .res 1
+pt_n:       .res 1              ; how many squares,
+pt_ox:      .res 1              ; the screen's top left,
+pt_oy:      .res 1
+pt_back:    .res 1              ; and which screen (sm_patch's argument)
+pt_two:     .res 1
+pt_col:     .res 40             ; a row's colours, for the back screen
 above:      .res 66             ; sm_shores' rows of flags
 cur:        .res 66
 below:      .res 66
@@ -1086,6 +1097,267 @@ _sm_draw_all:
         jmp     colour_a
 :       jmp     colour_b
 .endif
+
+; --- Squares changed since they were drawn -------------------------------------
+;
+; What the hero sees as they walk comes out of the fog in the middle of the
+; screen, where the scroll only copies what was there. So the squares it
+; changes (and those round them, whose edges it changes) are marked, a run
+; a row of the window, and sm_patch draws them, a few at a time, in what is
+; left of a frame (world.c's w_idle()): into the back screen once it has
+; been shifted, so that the flip shows them whole and the next shift copies
+; them on; or, with the hero standing, into the one on show.
+
+; void sm_unmark(void) -- none (the screen is to be drawn whole).
+_sm_unmark:
+        ldx     #63
+        lda     #$FF
+:       sta     mk_lo,x
+        dex
+        bpl     :-
+        inx
+        stx     _sm_marked
+        rts
+
+; void sm_mark(void) -- squares sm_mk_x0 to sm_mk_x1 (the engine's, 0-127,
+; wrapping) of sm_mk_n rows from sm_mk_y. A row has one run, grown to take
+; in both; they are never more than a screen or so apart.
+_sm_mark:
+        lda     _sm_mk_y
+        and     #63
+        tax
+        inc     _sm_mk_y
+        lda     mk_lo,x
+        bpl     @grow
+        inc     _sm_marked
+        lda     _sm_mk_x0
+        sta     mk_lo,x
+        bpl     @hi             ; (always)
+@grow:  lda     _sm_mk_x0
+        sec
+        sbc     mk_lo,x
+        and     #64             ; (less, the short way round)
+        beq     :+
+        lda     _sm_mk_x0
+        sta     mk_lo,x
+:       lda     _sm_mk_x1
+        sec
+        sbc     mk_hi,x
+        and     #64
+        bne     @next
+@hi:    lda     _sm_mk_x1
+        sta     mk_hi,x
+@next:  dec     _sm_mk_n
+        bne     _sm_mark
+        rts
+
+; void __fastcall__ sm_patch(unsigned char back) -- the next of what is
+; marked: up to four squares of a row, into the back screen (built for
+; `built_dir` and not yet flipped to) or, with 0, the one on show, with
+; their colour. Or a row found to be off the screen, forgotten: it is drawn
+; when it comes on. Only when sm_marked says there are any.
+PATCH   = 4
+_sm_patch:
+        sta     pt_back
+        lda     _sm_ox
+        sta     pt_ox
+        lda     _sm_oy
+        sta     pt_oy
+        lda     pt_back
+        beq     :+
+        ldx     built_dir       ; the back screen's top left
+        lda     pt_ox
+        clc
+        adc     dirdx,x
+        sta     pt_ox
+        lda     pt_oy
+        clc
+        adc     dirdy,x
+        sta     pt_oy
+:       ldx     mk_row
+@scan:  inx
+        txa
+        and     #63
+        tax
+        lda     mk_lo,x
+        bmi     @scan
+        stx     mk_row
+        txa                     ; its first character row on the screen
+        asl     a
+        sec
+        sbc     pt_oy
+        and     #127
+        cmp     #127            ; (its second is the screen's first)
+        beq     :+
+        cmp     _sm_rows
+        bcs     @drop1
+:       sta     pt_r
+        lda     mk_lo,x         ; and column
+        asl     a
+        sec
+        sbc     pt_ox
+        bpl     @col
+        eor     #$FF            ; off the left: the squares that are
+        clc                     ; wholly so left out
+        adc     #1
+        lsr     a
+        clc
+        adc     mk_lo,x
+        and     #127
+        sta     mk_lo,x
+        lda     mk_hi,x         ; (all of them?)
+        sec
+        sbc     mk_lo,x
+        and     #64
+        bne     @drop1
+        lda     mk_lo,x
+        asl     a
+        sec
+        sbc     pt_ox           ; (0, or $FF: half of it)
+        jmp     @col
+@drop1: jmp     @drop
+@col:   sta     pt_c0
+        cmp     #$FF
+        beq     :+
+        cmp     #40
+        bcs     @drop1
+:       lda     mk_hi,x         ; how many
+        sec
+        sbc     mk_lo,x
+        and     #127
+        clc
+        adc     #1
+        cmp     #PATCH
+        bcc     :+
+        lda     #PATCH
+:       sta     pt_n
+        asl     a
+        clc
+        adc     pt_c0           ; the last column
+        sec
+        sbc     #1
+        cmp     #40
+        bcc     :+
+        lda     #39
+:       sta     pt_c1
+        lda     pt_c0
+        bpl     :+
+        inc     pt_c0
+:       lda     #2
+        sta     pt_two
+@row:   lda     pt_r
+        cmp     _sm_rows        ; (127, above the screen, is past it too)
+        bcs     :+
+        jsr     patch_row
+:       inc     pt_r
+        lda     pt_r
+        and     #127
+        sta     pt_r
+        dec     pt_two
+        bne     @row
+        ldx     mk_row          ; the run less those; none left?
+        lda     mk_lo,x
+        clc
+        adc     pt_n
+        and     #127
+        sta     mk_lo,x
+        lda     mk_hi,x
+        sec
+        sbc     mk_lo,x
+        and     #64
+        bne     @drop
+        rts
+@drop:  lda     #$FF
+        sta     mk_lo,x
+        dec     _sm_marked
+        rts
+
+; Characters pt_c0 to pt_c1 of row pt_r.
+patch_row:
+        ldy     pt_r
+        lda     rowlo40,y
+        sta     ptr1
+        sta     ptr3
+        lda     _sm_front
+        eor     pt_back
+        beq     :+
+        lda     #>(SCRB - SCRA)
+:       clc
+        adc     #>SCRA
+        adc     rowhi40,y
+        sta     ptr1+1
+        lda     rowhi40,y       ; the colours: straight to where they show,
+        adc     #>$D800
+        sta     ptr3+1
+        lda     pt_back         ; or into pt_col
+        beq     :+
+        lda     #<pt_col
+        sta     ptr3
+        lda     #>pt_col
+        sta     ptr3+1
+:       tya
+        clc
+        adc     pt_oy
+        sta     cy
+        ldy     pt_c0
+@col:   sty     cnt
+        tya
+        clc
+        adc     pt_ox
+        sta     cx
+        jsr     char_at         ; (keeps ptr1 and ptr3)
+        ldy     cnt
+        sta     (ptr1),y
+        tax
+        lda     ow_chcol,x
+        sta     (ptr3),y
+        cpy     pt_c1           ; (carry set at the last)
+        iny
+        bcc     @col
+.if OW_REU
+        lda     pt_back         ; a flip coloured from the REU: into the
+        beq     @done           ; colours kept there, which are the front's
+        lda     built_reu       ; and come back shifted
+        beq     @done
+        jsr     sm_guard
+        sei
+        lda     pt_c0
+        clc
+        adc     #<pt_col
+        sta     r_c64
+        lda     #>pt_col
+        adc     #0
+        sta     r_c64+1
+        ldx     built_dir
+        ldy     pt_r
+        lda     rowlo40,y
+        clc
+        adc     offlo,x
+        sta     r_addr
+        lda     rowhi40,y
+        adc     offhi,x
+        sta     r_addr+1
+        lda     r_addr
+        clc
+        adc     pt_c0
+        sta     r_addr
+        lda     r_addr+1
+        adc     #>REU_COLOUR
+        sta     r_addr+1
+        lda     pt_c1
+        sec
+        sbc     pt_c0
+        sta     r_len
+        inc     r_len
+        lda     #0
+        sta     r_len+1
+        lda     #STASH
+        jsr     reu_go
+        cli
+@done:
+.endif
+        rts
+        .assert <REU_COLOUR = 0, error, "patch_row adds its page alone"
 
 ; The map's rows from the map into the screen whose page is in A.
 draw_page:

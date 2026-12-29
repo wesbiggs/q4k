@@ -3,16 +3,16 @@
   1 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
   2 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
   3 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
-  4 |@@@@@@@@@[zwzwzv@@@@@@@@@@@@@@@@@[zwzwzv|
-  5 |@@@@@@@@[zwzvkkmadadadadadada@a@aklzwzvn|
-  6 |@@@@@@@[zvkkmadadadadadadadadadadaklzvn@|
-  7 |@@@@@@[zvmadadadadadadadadadadadadczvn@@|
-  8 |@@@@@[zvmadadadadada@adadadadadadczvn@@@|
-  9 |@@@@[zvmadadada@adadadadadadadadczvn@@@@|
- 10 |@@@[zwzvdadadadadadada@adadadczwzvn@@@@@|
- 11 |@@[zwzwzvdadadadadadadadadczwzwzvn@@@@@@|
- 12 |@[zwzwzwzvdadadadadadadczwzwzwzvn@@@@@@@|
- 13 |@kkkkkkkkmadadadadadadakkkkkkkkn@@@@@@@@|
+  4 |@@@@@@@@@,*(*(*'@@@@@@@@@@@@@@@@@,*(*(*'|
+  5 |@@@@@@@@,*(*'yy£adadadadadada@a@ay[*(*']|
+  6 |@@@@@@@,*'yy£adadadadadadadadadaday[*']@|
+  7 |@@@@@@,*'£adadadadadadadadadadadadc*']@@|
+  8 |@@@@@,*'£adadadadada@adadadadadadc*']@@@|
+  9 |@@@@,*'£adadada@adadadadadadadadc*']@@@@|
+ 10 |@@@,*(*'dadadadadadada@adadadc*(*']@@@@@|
+ 11 |@@,*(*(*'dadadadadadadadadc*(*(*']@@@@@@|
+ 12 |@,*(*(*(*'dadadadadadadc*(*(*(*']@@@@@@@|
+ 13 |@yyyyyyyy£adadadadadadayyyyyyyy]@@@@@@@@|
  14 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
  15 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
  16 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|

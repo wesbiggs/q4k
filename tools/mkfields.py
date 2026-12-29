@@ -287,6 +287,13 @@ def iso(fd, tiles, scatters=8):
     for g in gl:
         if g not in cols:
             die("%s: no column %r in %s" % (name, g, ISO_ART))
+    # What is drawn whole (a block) stands on the field's own ground, which
+    # shows round it.
+    under = next(cols[ch]["top"] for ch, t in tiles.items()
+                 if t[0] == fd["ground"] and ch in cols)
+    for g in gl:
+        if cols[g]["front"] and cols[g]["front"][0].endswith("/front"):
+            cols[g] = dict(cols[g], ground=under)
     mkdeep.GLYPHS = gl
     offs = mkdeep.neighbours(cols, surfaces)
     if offs != {0: [(-1, 0), (0, 0), (0, 1)], 1: [(0, 0), (0, 1), (1, 1)]}:
@@ -339,8 +346,9 @@ def iso(fd, tiles, scatters=8):
             g[rng.randrange(FH)][rng.randrange(FW)] = rng.choice(gl[1:])
         check(g, "scattered (%d)" % k)
 
-    # The masks: as mkdeep.py's, on this field's tall glyphs.
-    msk = mkdeep.masks(cols, surfaces) if tall else [(0,) * 16] * 4
+    # The masks: as mkdeep.py's, on this field's tall glyphs. (A boulder
+    # beside a dungeon's rock hides as much as the rock does.)
+    msk = mkdeep.masks(cols, surfaces, mixed=True) if tall else [(0,) * 16] * 4
     tallbits = sum(1 << i for i, g in enumerate(gl) if cols[g]["h"] > 0)
     return {"palette": palette, "gl": gl, "cls": cls, "chars": chars,
             "tab0": tab0, "tab1": tab1, "masks": msk, "tall": tallbits}

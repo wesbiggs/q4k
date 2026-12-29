@@ -50,9 +50,9 @@ tt.t..........t
 field forest outdoors forest scatter=oak,puddle:20
 tFFFtFFFtFFFFtt
 tFFFFtFFFFFFFFt
-tFFFFFFFmFFtF.t
+tFFFFFFFmFFtFFt
 tFFtFFFFFFFFFFt
-FFFFFF.FFFFFFFF
+FFFFFFFFFFFFFFF
 tFFFFFFFFFtFFFt
 tFFFFFFFFFFFFtt
 ttFFFFFF@FFFFFt
@@ -65,9 +65,9 @@ t,,,,,,,m,,,,,t
 t,,o,,,,,,,,,,t
 ,,,,,,,,,,,,,,,
 t,,,,,,,,,,o,,t
-t,~,,,,,,,,,,.t
-t.,,,,,,@,,,..t
-t..,,,,,,,,..tt
+t,~,,,,,,,,,,,t
+t,,,,,,,@,,,,,t
+t,,,,,,,,,,,,tt
 
 field swamp outdoors swamp scatter=oak
 t%%~~%%%%%%t%%t

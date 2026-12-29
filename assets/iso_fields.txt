@@ -13,6 +13,7 @@
 # look's fields or that field alone, the field's own first.
 
 palette green lightgreen blue
+palette @shore green gray3 blue
 palette @underground gray1 gray2 brown
 palette @deck blue brown lightblue
 
@@ -120,97 +121,105 @@ cccccccc
 
 # --- What stands up, a level high --------------------------------------------
 
-# A bush: a crown, cut down to a level.
-surface leaves black
-..c.....
-.c..c..c
-....c...
-c......c
-..c..c..
-.....c..
-.c.c....
-c......c
+# Drawn whole (assets/iso.txt's block), so that they are not boxes. All of
+# them have one outline in their top 8 rows, which is what hides a sprite
+# behind them: the field has one set of masks (mkfields.py).
 
-surface leavesfront black
-.c..c.c.
-c.c...cc
-.c.cc.c.
-c...c..c
-.cc..c.c
-c..c.c..
-.c..c..c
-cccccccc
+# A tree: a round crown, lit from the top left, on a short trunk.
+block tree black
+------cc----
+-----caacc--
+----caa.a.c-
+---ca.a...cc
+---caa.a.c.c
+--ca.a..c.cc
+--c.a.a..c.c
+--caa..c.ccc
+--c.a.c..cc-
+--cc..c.cc--
+---cc.cccc--
+----cccccc--
+-----cc-----
+-----cc-----
+---cccc-----
+------------
 
-surface leavesside black
-c.cc.c.c
-.c.cc.cc
-cc.c.c.c
-.cc.cc.c
-c.c.c.cc
-cc.cc.c.
-.c.c.cc.
-cccccccc
+# A boulder: pale stone, its east side and its foot in shadow.
+block stone white
+------cc----
+-----cccca--
+----ccccccb-
+---ccccccaab
+---cccaccaab
+--cccccacaab
+--ccccccaaab
+--caccccaaab
+-acccccaaaab
+-accacaaaab-
+-aacacaaabb-
+-aaaaaaabb--
+-baaaaabbb--
+--bbbbbbb---
+------------
+------------
 
-# A boulder: pale stone, its faces in shadow.
-surface stonetop white
-ccccccca
-cccccccc
-ccaccccc
-cccccccc
-cccccacc
-cccccccc
-accccccc
-cccccccc
+# On the shore the sand has the characters' own colour, so the stone is of
+# the shared ones: the second is a grey there, and its trees do without
+# their lit side.
+block stone@shore none
+------aa----
+-----aaaaa--
+----aaaaaab-
+---aaaaaaabb
+---aaabaabab
+--aaaaaaaabb
+--aaaaaababb
+--abaaaaabab
+-aaaaaaababb
+-aaabaaabab-
+-aaaaababbb-
+-abaaabbbb--
+-babababbb--
+--bbbbbbb---
+------------
+------------
 
-surface stone white
-cacacaca
-acacacac
-cacacaca
-acacacac
-cacacaca
-acacacac
-cacacaca
-aaaaaaaa
+block tree@shore black
+------cc----
+-----c..cc--
+----c.....c-
+---c......cc
+---c....c.cc
+--c....c.ccc
+--c.....c.cc
+--c...c.cccc
+--c....c.cc-
+--cc..c.cc--
+---cc.cccc--
+----cccccc--
+-----cc-----
+-----cc-----
+---cccc-----
+------------
 
-surface stoneside white
-aaaaaaaa
-aaaaaaaa
-aacaaaaa
-aaaaaaaa
-aaaaacaa
-aaaaaaaa
-aaaaaaaa
-aaaaaaaa
-
-surface stonetop@underground black
-aaaaaaa.
-aaaaaaaa
-aacaaaaa
-aaaaaaaa
-aaaaacaa
-aaaaaaaa
-.aaaaaaa
-aaaaaaaa
-
-surface stone@underground black
-bbbbbbbb
-bcbbbcbb
-bbbbbbbb
-bbbcbbbb
-bbbbbbbb
-bbbbbbcb
-bcbbbbbb
-cccccccc
-
-surface stoneside@underground black
-bbbbbbbb
-bbbbbbbb
-bbcbbbbb
-bbbbbbbb
-bbbbbcbb
-bbbbbbbb
-bbbbbbbb
-cccccccc
+# Underground: the dungeon's grey, brown in the shadow.
+block stone@underground black
+------aa----
+-----aaaab--
+----aaaaaac-
+---aaaaaabbc
+---aaabaabbc
+--aaaaaababc
+--aaaaaabbbc
+--abaaaabbbc
+-baaaaabbbbc
+-baababbbbc-
+-bbabbbbbcc-
+-bbbbbbbcc--
+-cbbbbbccc--
+--ccccccc---
+------------
+------------
 
 # The dungeon's rock (assets/iso_deep.txt's).
 surface rocktop black
@@ -306,9 +315,11 @@ column = 0 top=boards
 column 8 0 top=hatch
 column _ 0 top=flags
 column off 0 top=black
-column t 1 top=leaves front=leavesfront side=leavesside
-column o 1 top=stonetop front=stone side=stoneside
-column o @underground 1 top=stonetop@underground front=stone@underground side=stoneside@underground
+column t 1 block=tree
+column t @shore 1 block=tree@shore
+column o 1 block=stone
+column o @shore 1 block=stone@shore
+column o @underground 1 block=stone@underground
 column # 1 top=rocktop front=rockface side=rockside
 column r 1 top=railtop front=railfront side=railside
 column 0 1 top=masttop front=mastfront side=railside

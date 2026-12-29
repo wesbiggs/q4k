@@ -342,6 +342,33 @@ u_ow_colour() {
 # dice and the field's scatter: a change to either can need the keys
 # worked out again, with --shot.) The j's are padding (no key in the
 # engine or the fight), while owtown and the module load.
+# The overworld's tune goes on once the engine has all its files in: the
+# first way out of a town (a save in Millford, and out by its gate) and a
+# game that starts on the map. The roaming monsters' files are loaded then,
+# after the tune has started; a load pauses it, and it was left paused, which
+# the first footstep's volume turned into one held note.
+u_ow_music() {
+    tmp=$(mktemp -d)
+    tools/mkowsave.py "$tmp/s.prg" --town millford
+    cp dist/openworld.d81 "$tmp/s.d81"
+    c1541 -attach "$tmp/s.d81" -delete ow-save -write "$tmp/s.prg" ow-save \
+        >/dev/null 2>&1
+    ow="dist/openworld.prg --fastdisk --lbl build/ow-cpu.lbl --stage 2"
+    ow="$ow --until-peek ow_tune_on=1 --settle 15 --peek ow_tune_on --peek party+103"
+    got=$(tools/screendump.py $ow --disk "$tmp/s.d81" --splash f3 \
+            --then 2:ddsds --until-peek party+103=0 2>&1 >/dev/null \
+            | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    got=$got$(tools/screendump.py $ow --disk dist/openworld.d81 --splash quick \
+            --keys d 2>&1 >/dev/null \
+            | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
+    rm -rf "$tmp"
+    if [ "$got" = "1 0 1 0 " ]; then
+        result PASS openworld-music
+    else
+        result FAIL openworld-music "playing, area, out of Millford and from the start: ${got:-?}; not 1 0 1 0"
+    fi
+}
+
 u_ow_fight() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=1 \
@@ -989,7 +1016,7 @@ run_unit() {
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-band|openworld-keeper-met|openworld-keeper-talk|openworld-cache|openworld-roads|\
-        openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-roam|openworld-roam-out|\
+        openworld-music|openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-roam|openworld-roam-out|\
         openworld-deep-stairs|openworld-deep-save)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -1015,6 +1042,7 @@ run_unit() {
                 openworld-keeper-talk) u_ow_keeper_talk ;;
                 openworld-cache) u_ow_cache ;;
                 openworld-roads) u_ow_roads ;;
+                openworld-music) u_ow_music ;;
                 openworld-portrait) u_ow_portrait ;;
                 openworld-seafight) u_ow_seafight ;;
                 openworld-board) u_ow_board ;;
@@ -1040,7 +1068,7 @@ all_units() {
     echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-portrait openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
+    echo openworld-music openworld-portrait openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv deep-painter
 }
 
