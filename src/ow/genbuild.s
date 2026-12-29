@@ -6,9 +6,9 @@
 ;
 ; This half is the world's overlay's (OVWCODE), with the land generator
 ; (the Makefile's ow_isle.o, isle_gen.s assembled into the overlay): only
-; the overworld builds a continent, and a build is dropped on the way into a
-; place (world.c's w_leave()). The thread starts at ovl.s's ov_gen, the
-; jump table's way into whichever overlay is in, so the core never calls
+; the overworld builds a continent, and a build is lost on the way into a
+; place, whose program is loaded over the engine. The thread starts at ovl.s's ov_gen, the
+; jump table's way into the overlay, so the core never calls
 ; into the world's code by name (tools/owslots.py).
 
         .export _w_gen

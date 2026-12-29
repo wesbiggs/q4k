@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the smooth-scrolling prototype's tile sets.
+"""Build the overworld's tile set.
 
-Each set is an asset file -- assets/overworld.txt (which has the format, and
-the hero's sprite), and the places' sets, assets/town_tiles.txt,
-castle_tiles.txt and dungeon_tiles.txt -- and comes out in src/lib/ow_data.s
-as one blob, a file of its own on the disk (`--sets DIR` writes them:
-t.overworld, t.town, t.castle, t.dungeon), which the engine loads into SHORE
-($A000, the file's address) and unpacks (src/ow/smooth.s, sm_tileset) into
-its tables when you go somewhere that uses it: the multicolour character set, a
+The set is an asset file, assets/overworld.txt (which has the format, and
+the hero's sprite), and comes out as one blob, a file of its own on the disk
+(`--sets DIR` writes it, t.overworld; what is not in it is
+src/lib/ow_data.s), which the engine loads into SHORE ($A000, the file's
+address) and unpacks (src/ow/smooth.s, sm_tileset) into its tables as it
+starts: the multicolour character set, a
 colour for each character, the metatiles, their edges, and the water
 characters it animates. Identical characters (same pixels, same colour) are
 stored once in a set.
@@ -25,14 +24,13 @@ import figures
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "overworld.txt")
 TILES = os.path.join(ROOT, "assets", "tiles.txt")
-# The sets, in the order the engine numbers them (openworld.c's TS_*).
-SETS = ["overworld", "town", "castle", "dungeon"]
+# The sets: the overworld's is the only one (the places are owiso's and
+# owdeep's, tools/mkiso.py).
+SETS = ["overworld"]
 FONT = 0xA0             # smooth.s's: the text window's characters
-SET_FILE = {"overworld": "overworld.txt", "town": "town_tiles.txt",
-            "castle": "castle_tiles.txt", "dungeon": "dungeon_tiles.txt"}
+SET_FILE = {"overworld": "overworld.txt"}
 OUT = os.path.join(ROOT, "src", "lib", "ow_data.s")
 OUT_FIGS = os.path.join(ROOT, "src", "lib", "ow_figs.s")
-OUT_TOWN = os.path.join(ROOT, "src", "ow", "town_art.s")
 
 COLOURS = {
     "black": 0, "white": 1, "red": 2, "cyan": 3, "purple": 4, "green": 5,
@@ -94,7 +92,7 @@ def parse(path):
     shades, drops, receives = {}, {}, {}
     own_codes, own_pass, uncoded = {}, set(), set()
     tiles, sprites = [], []
-    offmap = fallback = None
+    fallback = None
     rise, single = None, set()
     i = 0
     while i < len(lines):
@@ -147,8 +145,6 @@ def parse(path):
                 if len(r) != 8 or set(r) - set(".ab"):
                     fail(lineno + 1 + n, "want 8 of '.ab', got %r" % r)
             GROUND = rows
-        elif f[0] == "offmap":
-            offmap = f[1]               # what lies beyond the map's edges
         elif f[0] == "fallback":
             fallback = f[1]             # what a tile with no art is drawn as
         elif f[0] == "spritecolors":
@@ -358,7 +354,6 @@ def parse(path):
         done.append((name, cols, rows, lineno))
     return (palette, sprcols, done, sprites, shore,
             (fringes, opens, drawn, also, joins, shades, drops, receives),
-            offmap,
             fallback,
             own_codes, own_pass, uncoded, rise, single)
 
@@ -525,7 +520,7 @@ def build(setname):
     """One set: its blob's bytes, its name for each metatile, and what is
     worth printing about it."""
     path = os.path.join(ROOT, "assets", SET_FILE[setname])
-    (palette, sprcols, tiles, sprites, shore, fringe, offmap,
+    (palette, sprcols, tiles, sprites, shore, fringe,
      fallback, own_codes, own_pass, uncoded, rise, single) = parse(path)
     codes = tile_codes()
     for n in uncoded:
@@ -746,14 +741,11 @@ def build(setname):
         v = by_name.get(name, by_name[fallback])
         mt0.append(v[0])
         mt1.append(v[-1])
-    offmap = offmap or fallback
-    if offmap not in codes:
-        sys.exit("mkoverworld: %s: offmap %r is no tile" % (setname, offmap))
 
     # The blob, in the order sm_tileset reads it.
     nmt = len(metatiles)
     blob = [palette[0], palette[1], palette[2], len(chars) & 255,
-            len(water), codes[offmap], nmt]
+            len(water), nmt]
     blob += [c for pair in water for c in pair]
     blob += [8 | c for _, c in chars]
     blob += mt0 + mt1 + nflag + bsel + binv
@@ -805,40 +797,8 @@ def write_figs(hero):
     open(OUT_FIGS, "w").write("\n".join(out))
 
 
-def write_town_art(sets):
-    """The town's and the castle's own sprites (the king), in the town
-    overlay (OVTART, on a sprite block's boundary in the engine's VIC
-    bank), with a byte each saying its first frame's sprite pointer."""
-    spr = sets["town"]["sprites"] + sets["castle"]["sprites"]
-    out = ["; GENERATED from assets/town_tiles.txt and castle_tiles.txt by "
-           "tools/mkoverworld.py -- do not edit.",
-           "",
-           "; The places' own people (src/ow/town.c): 64 bytes a frame, in the",
-           "; town overlay, which is in the engine's VIC bank 1",
-           "; (cfg/c64-openworld.cfg's OVTART, aligned to a block), and the",
-           "; sprite pointer of each one's first frame.",
-           ""]
-    names = [n for n, _ in spr if not n.endswith(" bobbing")]
-    for n in names:
-        out.append("        .export _%s_frame" % n)
-    out += ['        .segment "OVTCODE"']
-    for n in names:
-        k = [m for m, _ in spr].index(n)
-        out.append("_%s_frame: .byte <((town_art - $4000) / 64 + %d)" % (n, k))
-    out += ['        .segment "OVTART"', "town_art:"]
-    for name, rows in spr:
-        out.append("        .byte " + ",".join(
-            "$%02X" % x for x in figures.block(rows)) + "   ; " + name)
-    out += ["",
-            "; The hero's skin's blocks are at $7E80, the corners' at $7F00.",
-            "        .assert * <= $7E80, lderror, "
-            "\"town_art: over the skin's and the corners' sprites\"",
-            ""]
-    open(OUT_TOWN, "w").write("\n".join(out))
-
-
-# Where a set's file loads: SHORE (src/ow/smooth.s), which every way into
-# an area builds afresh after sm_tileset() has read the set.
+# Where a set's file loads: SHORE (src/ow/smooth.s), which the engine
+# builds after sm_tileset() has read the set.
 SET_ADDR = 0xA000
 SET_ROOM = 0x1000
 
@@ -846,7 +806,7 @@ SET_ROOM = 0x1000
 def write_sets(sets, where):
     """Each set as sm_tileset reads it, a PRG file at SET_ADDR: the three
     shared colours, the numbers of characters (0 is 256), water pairs and
-    metatiles, what is off the map, the water pairs, each character's colour
+    metatiles, the water pairs, each character's colour
     RAM value, the metatiles of each tile code and of its variant, each tile
     code's neighbour flags, edge selection and inversion, the metatiles'
     characters a quarter at a time, their edges, and the characters."""
@@ -881,8 +841,7 @@ def main():
     skins = figures.skins()
     codes = tile_codes()
 
-    # Which tiles can be walked onto, from assets/tiles.txt: the same in
-    # every set.
+    # Which tiles can be walked onto, from assets/tiles.txt ...
     flags = {}
     for line in open(TILES):
         f = line.split()
@@ -890,15 +849,9 @@ def main():
             flags[int(f[3], 16)] = f[4]
     passable = [1 if flags.get(TILE_BASE + slot) in ("pass", "enter") else 0
                 for slot in range(TILE_SLOTS)]
-    # ... and the sets' own that say so: the same code in another set must
-    # not be a different thing, since this table is every set's.
+    # ... and the set's own that say so.
     for name in SETS:
         for code in sets[name]["own_pass"]:
-            for other in SETS:
-                if code in sets[other]["codes"].values() and \
-                        code not in sets[other]["own_pass"]:
-                    sys.exit("mkoverworld: $%02X is walked on in %s but "
-                             "not in %s" % (code, name, other))
             passable[code - TILE_BASE] = 1
 
     rnd = random.Random(0x0C64)
@@ -906,7 +859,7 @@ def main():
 
     out = []
     w = out.append
-    w("; GENERATED from assets/*tiles.txt and overworld.txt by "
+    w("; GENERATED from assets/tiles.txt and overworld.txt by "
       "tools/mkoverworld.py -- do not edit.")
     w("")
     w('        .export _ow_spr1, _ow_spr2, _ow_pass')
@@ -939,7 +892,7 @@ def main():
     for n in range(0, 256, 16):
         w("        .byte " + ",".join("$%02X" % b for b in hashes[n:n + 16]))
     w("")
-    w("; (The tile sets are files of their own: mkoverworld.py --sets.)")
+    w("; (The tile set is a file of its own: mkoverworld.py --sets.)")
     w("")
     w("; The sprites, 64 bytes a frame from block 64 (smooth.s's SPRITES): the")
     w("; hero as each class, two frames each (assets/monsters.txt, as the fight")
@@ -958,7 +911,6 @@ def main():
 
     open(OUT, "w").write("\n".join(out))
     write_figs(hero + skins)
-    write_town_art(sets)
     for name in SETS:
         st = sets[name]
         print("mkoverworld: %-9s %3d characters, %2d metatiles, %5d bytes"

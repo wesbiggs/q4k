@@ -8,18 +8,16 @@
  * (assets/overworld.txt, 16 by 16 pixels a square) on a double-buffered
  * screen, with colour RAM rewritten ahead of the beam. smooth.s explains how.
  *
- * Step onto Millford, the castle, the Hollow Crown or a town to go in: each
- * has a tile set of its own (assets/town_tiles.txt and the rest), its people
- * are sprites, and its walls have faces. Walk into someone with something to
- * say and they say it (src/owtown.c).
+ * The overworld is all it shows. Step onto a town, the castle or a dungeon
+ * to go in: each is a program of its own, in the oblique view, loaded over
+ * this one -- owiso (src/owiso.c) and owdeep (the same, ISO_DEEP), which
+ * into_town() and into_dungeon() hand over to -- and it loads this back on
+ * the way out.
  *
- * This is the core: the main loop, the music, and what every area does. The
- * overworld and the dungeons (world.c) and the towns (town.c) are overlays
- * that take turns in one slot of memory, loaded from the disk as the hero
- * goes in and out: engine.h.
+ * This is the core: the main loop, the music, the keys. The overworld
+ * itself (world.c) is an overlay, loaded over the start-up code (engine.h).
  *
- * Built twice, as OW-REU (OW_REU: the REU shifts the screens and keeps the
- * overworld while you are in a place) and OW-CPU (the CPU does it all), and
+ * Built twice, as OW-REU (OW_REU: the REU shifts the screens) and OW-CPU (the CPU does it all), and
  * loaded by the bootstrap, src/openworld.c, which builds the lands first and
  * leaves the rest of what it found in the hand-off block (q4k/ow.h). The
  * game itself is untouched: this is where the ideas are tried before they go
@@ -42,15 +40,13 @@
  *                                                works, red if it would not
  *   F3                                           the saved game (back through
  *                                                the bootstrap, for its world)
- *   + (or the stick's button)                    into the place underfoot,
- *                                                or down a dungeon's stairs
- *   - (or the button)                            up them (out from the first)
+ *   + (or the stick's button)                    into the place underfoot
  *   L                                            look about the map: the
  *                                                keys move the view, SPACE
  *                                                back to the party, RUN/STOP
- *                                                done (the overlays' OVU_*)
- *   + on nothing else                            loot: a chest, the town's
- *                                                hidden gold, or the dead
+ *                                                done (the overlay's OVU_*)
+ *   + on nothing else                            dig: what a treasure map
+ *                                                shows, or the dead
  *   ?                                            the keys, and the quest
  *   RUN/STOP                                     quit, to the title (Y or N)
  *   N                                            the next seed's world (back
@@ -63,8 +59,8 @@
  * stage 2 is published whenever the hero stands still with nothing typed
  * left (a key typed puts it back to 1 before it is read, so a test that
  * types and then waits for 2 waits for its keys; and as the engine is
- * loaded again out of a town, owiso, it is published there too), and --poke freeze_at=N stops the world N pixels into a step (the
- * first, or the one after freeze_after steps), at stage 3, so a
+ * loaded again out of a town, owiso, it is published there too), and
+ * --poke freeze_at=N stops the world N pixels into a step (the first, or the one after freeze_after steps), at stage 3, so a
  * half-scrolled screen can be looked at.
  */
 
@@ -82,9 +78,9 @@
 #include <q4k/dungeon.h>
 #include <q4k/game.h>
 #include <q4k/isle.h>
-#include <q4k/loot_data.h>
 #include <q4k/music.h>
 #include <q4k/music_map.h>
+#include <q4k/isles.h>
 #include <q4k/ow.h>
 #include <q4k/owsave.h>
 #include <q4k/town_data.h>
@@ -94,67 +90,47 @@
 
 #include "engine.h"
 
-/* Where you are: the overworld, or a place, each in its own tile set. A
-   place is built the game's way (town_data.c's maps, town_gen(), and
-   dungeon_build()) into local[], and copied into WORLD for the engine; the
-   overworld is put away while you are in one -- in the REU (OW-REU), or
-   else built again from the vault on the way out (OW-CPU). */
+/* Where you are, for the game block: the overworld, or the place its
+   program is about to be loaded for. */
 unsigned char area;             /* (and game.c's depth: a dungeon's level) */
-unsigned char area_w = 64, area_h = 64;
 
 unsigned int  out_wx;           /* where you went into a place */
-unsigned char out_wy;
+unsigned char out_wy;           /* (or started: world.c's w_enter()) */
 unsigned int  ship_x[SHIPS];
 unsigned char ship_y[SHIPS];
 unsigned char boat;             /* 1 + the ship you are in, or 0 */
 
-unsigned char town_index;       /* the town to go into, or that you are in */
-unsigned char resuming, resume_x, resume_y;     /* back from a talk */
-unsigned char dun_index;        /* the dungeon to go into, or that you are in */
-const char *entering;           /* the place just gone into (engine.h) */
+/* The place being gone into, a town or a dungeon (game block's `place`);
+   and, back into one (from a talk or a fight, or a saved game's), where
+   they stood in it, or (resuming 2) that it is the castle's stair. */
+static unsigned char place_index;
+static unsigned char resuming, resume_x, resume_y;
 
-/* The overlays (engine.h): the files, by the engine's name, since each
-   engine has its own set. In DATA, not RODATA, which is OW-DATA and must
-   be the same bytes in both engines. */
+/* The overlay (engine.h) and the rest of the engine's files, by its name,
+   since each engine has its own set. In DATA, not RODATA, which is OW-DATA
+   and must be the same bytes in both engines. */
 #ifdef OW_REU
 static char world_file[]   = "ow-reu.world";
-static char town_file[]    = "ow-reu.town";
-static char dungeon_file[] = "ow-reu.dungeon";
 char hi_file[]             = "ow-reu.hi";
 #else
 static char world_file[]   = "ow-cpu.world";
-static char town_file[]    = "ow-cpu.town";
-static char dungeon_file[] = "ow-cpu.dungeon";
 char hi_file[]             = "ow-cpu.hi";
 #endif
-unsigned char ov_want, ov_have;
 
-/* The tile sets' files, the same in both engines (so in OW-DATA). Each
-   loads into SHORE ($A000), its own address, which every way into an area
-   builds afresh after sm_tileset() has read it (show_area()'s sm_shores(),
-   or the REU's copy of the overworld's). */
-const char ts_overworld[] = "t.overworld";
-const char ts_town[]      = "t.town";
-const char ts_castle[]    = "t.castle";
-const char ts_dungeon[]   = "t.dungeon";
+/* The tile set's file, the same in both engines (so in OW-DATA). It loads
+   into SHORE ($A000), its own address, which show_area()'s sm_shores()
+   builds after sm_tileset() has read it. */
+static const char ts_overworld[] = "t.overworld";
 
-/* What the game's own modules here (the town and dungeon generators, the
-   vault) read and write of game.c's, actor.c's and the land generator's:
-   defined here instead, so that none is linked, nor the view, the sprite
-   and the arms they bring with them -- about 6K the prototype has no room
-   for. (The land generator is linked: its own variables are its own.) */
+/* What the game's own modules here (the vault, the land generator's
+   caller) read and write of game.c's and actor.c's: defined here instead,
+   so that neither is linked, nor the view, the sprite and the arms they
+   bring with them, about 6K there is no room for. (The land generator is
+   linked: its own variables are its own.) */
 unsigned char depth, land, local_w, local_h, quest_stage, lore_seed;
 unsigned char items, looted[LOOTED_BYTES];
 unsigned char home_fx[HOME_SPOTS], home_fy[HOME_SPOTS];
 unsigned char home_biome;
-const TownEnt *here_ents;
-unsigned char  here_n, here_ex, here_ey;
-const unsigned char dungeon_deep[NUM_DUNGEONS] = { 3, 3, 4 };
-const unsigned char dungeon_prize[NUM_DUNGEONS] = { IT_EMBER, IT_TEAR, IT_HEART };
-unsigned char has(unsigned char item)
-{
-    return items & item;
-}
 /* (party[] is the game block's: cfg/c64-openworld.cfg names it.) */
 typedef char owgame_is_what_mkowsave_writes[2 * (sizeof(OwGame) == OWG_SIZE) - 1];
 typedef char owgame_fits_below_the_probe[2 * (OWG_ADDR + OWG_SIZE <= 0xCF00) - 1];
@@ -173,14 +149,8 @@ typedef char st_hp[2 * (offsetof(Actor, hp) == 2) - 1];
 typedef char st_name[2 * (offsetof(Actor, name) == 4) - 1];
 typedef char st_mp[2 * (offsetof(Actor, mp) == 17) - 1];
 typedef char st_mpmax[2 * (offsetof(Actor, mp_max) == 18) - 1];
-typedef char st_chest[2 * (T_CHEST == 0x70) - 1];
-typedef char st_monster[2 * (T_MONSTER == 0x8E) - 1];
-typedef char st_dungeon[2 * (AREA_DUNGEON == 3) - 1];
 typedef char st_hide[2 * (OWG_HIDE == 8) - 1];
 typedef char st_owbload[2 * (OWB_LOAD == 8) - 1];
-typedef char st_dunloot[2 * (DUN_LOOT == 36) - 1];
-typedef char st_numloot[2 * (NUM_LOOT == 2) - 1];
-typedef char st_lootsize[2 * (sizeof(Loot) == 6) - 1];
 
 /* A line made up to be said: in the BASIC input buffer, which nothing uses
    while the engine runs (and below the hand-off blocks at $02A7). */
@@ -222,23 +192,19 @@ unsigned char freeze_after = 0; /* ... once this many steps are done */
 /* enc_always, the tests' (engine.h), is OW_ENC in page 2 (roamcall.s
    names it): it lasts while a town's owiso is loaded over the engine and
    the engine loaded again, and a reset clears it. 1, every roll is a
-   fight (and L finds the dead), and a dungeon has its monsters, calm or
-   not; 2, only that; 3, every roll in the deep sea; 4, monsters roam the
-   overworld, calm or not, and every roll there is one (roam.s), and a
+   fight (and + finds the dead), and a dungeon (owdeep) has its monsters,
+   calm or not; 2, only that; 3, every roll in the deep sea; 4, monsters
+   roam the overworld, calm or not, and every roll there is one (roam.s), and a
    dungeon has its own. */
-unsigned char whole     = 0;    /* 1: a roof change redraws everything, for
-                                   checking that the box it does is enough */
 unsigned char loot_always = 0;  /* for tests: OWF_LOOT (128), a fight won
                                    leaves whatever it can (ow_fight.c) */
 
 /* What the screen is doing, for --peek. */
 unsigned char hx, hy;           /* the hero's square, as the engine has it:
-                                   biased by BIAS in a place, the world's
-                                   round 128 on the overworld */
+                                   the world's round 128 (going into a
+                                   place, its own, biased by BIAS) */
 unsigned char late;             /* frames the main loop missed */
 unsigned char shore_time;       /* jiffies sm_shores() took */
-unsigned char switch_time;      /* jiffies the last way in or out took */
-unsigned char roof_time;        /* jiffies the last roof change took */
 unsigned int  steps;
 unsigned long idle;             /* turns of the waiting loop while walking */
 unsigned int  walked;           /* ... over this many frames */
@@ -277,8 +243,7 @@ unsigned char looking;              /* L: the view moves, not the party */
    the streaming) and puts its window back (OVU_HOME, OVU_END); the rest is
    look.s's, in TAIL (a file of its own, ow-cpu.tl, past BSS). */
 const char look_how[] = "Looking. SPACE: the party; STOP: done.";
-unsigned char __fastcall__ look_can(unsigned char d);   /* (look.s) */
-void look_start(void);
+void look_start(void);          /* (look.s) */
 void look_step(void);
 void look_after(void);
 void __fastcall__ look_key(unsigned char k);
@@ -333,35 +298,14 @@ void place_camera(void)
     sm_fy = 8 - (HERO_PY & 7);
 }
 
-/* What is really at a square: in a place, local[], where it was built
-   (WORLD has its roofs drawn over it); on the overworld, the window, with
-   the land's level taken off. */
+/* What is at a square of the window, the land's level taken off. */
 unsigned char tile_at(unsigned char x, unsigned char y)
 {
-    if (area != AREA_HOME) {
-        return local[LOCAL_AT(x - BIAS, y - BIAS)];
-    }
     x = WORLD[((unsigned int)(y & 63) << 6) | (x & 63)];
     if (x >= 0xA0) {           /* a level's (src/lib/elev.s): the tile */
         x = (x & 0x1F) | 0x60;
     }
     return x;
-}
-
-unsigned char passable(unsigned char x, unsigned char y)
-{
-    unsigned char i;
-
-    if ((unsigned char)(x - BIAS) >= area_w ||
-        (unsigned char)(y - BIAS) >= area_h) {
-        return 0;
-    }
-    for (i = 0; i < sm_npc_n; ++i) {
-        if (sm_npc_x[i] == x && sm_npc_y[i] == y) {
-            return 0;           /* someone is standing there */
-        }
-    }
-    return ow_pass[(tile_at(x, y) - 0x60) & 63];
 }
 
 /* A direction held down: the stick, or a key still down in the matrix.
@@ -421,8 +365,7 @@ static void hush(void)
    works, or it plays its last one for as long as that takes: CLAUDE.md),
    and the sprites, which take cycles the serial bus needs. Returns the
    sprites to put back. A file the REU has comes with no drive, so the
-   music plays on through it: pausing round every load, two going into a
-   town, stuttered. */
+   music plays on through it: pausing round every load stuttered. */
 static unsigned char __fastcall__ disk_on(const char *name)
 {
     unsigned char i;
@@ -557,7 +500,7 @@ static void icon_die(void)
 /* A fight: owtown (src/lib/ow_fight.c) calls the fight module, and the
    engine comes back to where it was, or to Millford. Never returns. While
    it loads, the icon is the monster, if the caller has set it to someone
-   (a monster seen in a dungeon, the keeper), or else the die. */
+   (a monster seen roaming), or else the die. */
 void __fastcall__ ow_fight_with(unsigned char kind, unsigned char arg)
 {
     if (OW_ICON_MODE == OW_ICON_DISK) {
@@ -571,27 +514,6 @@ void __fastcall__ ow_fight_with(unsigned char kind, unsigned char arg)
 
 
 #pragma code-name (pop)
-
-/* "Entering NAME.", for the place just gone into: not with the window
-   hidden, which a message would bring back, to stay. (In MAIN, its
-   words in COMMON: HIGH is full.) */
-static const char s_entering[] = "Entering ";
-
-void say_entering(void)
-{
-    unsigned char n;
-
-    if (!(G->quiet & OWG_HIDE)) {
-        strcpy(said, s_entering);
-        strcat(said, entering);
-        n = strlen(said);
-        said[n] = '.';
-        said[n + 1] = 0;
-        sm_ink = COLOR_WHITE;
-        sm_say(said);
-    }
-    entering = 0;
-}
 
 static void __fastcall__ say_what(const char *s);
 
@@ -667,18 +589,17 @@ void hunger(void)
     sm_say(s_nofood);
 }
 
-/* L where nothing is: one time in grave_odds the dead rise from the
-   ground (none in a town, where `ground` is NONE, nor with OWG_CALM), as
-   the game's look() has it. Poke-able: 0 is never (and enc_always, the
-   tests', is always). */
+/* + where nothing is: one time in grave_odds the dead rise from the
+   ground (not with OWG_CALM), as the game's look() has it. Poke-able: 0 is
+   never (and enc_always, the tests', is always). */
 unsigned char grave_odds = 5;
 
 void __fastcall__ look_nothing(unsigned char ground)
 {
     unsigned char i;
 
-    if (ground != NONE && (enc_always || (grave_odds &&
-        !(G->quiet & OWG_CALM) && !(rand() % grave_odds)))) {
+    if (enc_always || (grave_odds &&
+        !(G->quiet & OWG_CALM) && !(rand() % grave_odds))) {
         sm_ink = COLOR_RED;
         sm_say(s_dead);
         for (i = 0; i < 60; ++i) {
@@ -830,11 +751,10 @@ static void __fastcall__ load_failed(const char *name, unsigned char up)
     }
 }
 
-/* The overlay ov_want asks for, into the slot (the screen is off), and
-   started. The game's disk is needed: load_failed() says what the drive
-   said, and it is tried again after a key.
-   An overlay's ov_enter() may ask for the other in turn. The world's
-   overlay loads the roaming monsters' file with it too (roamcall.s). */
+/* One of the engine's files to its own address (the screen is off): the
+   overlay, the tile set, the roaming monsters (roamcall.s). The game's disk
+   is needed: load_failed() says what the drive said, and it is tried again
+   after a key. */
 void __fastcall__ fetch(const char *name)
 {
     unsigned char s = disk_on(name);
@@ -846,60 +766,103 @@ void __fastcall__ fetch(const char *name)
     disk_off(s);
 }
 
-static void ov_switch(void)
-{
-    while (ov_want != ov_have) {
-        fetch(ov_want == OV_TOWN ? town_file :
-              ov_want == OV_DUNGEON ? dungeon_file : world_file);
-        ov_have = ov_want;
-        lag = 0;
-        ov_enter();
-    }
-}
+#if DUN_CASTLE != NUM_DUNGEONS + ISL_CELLS
+#error DUN_CASTLE (q4k/game.h) must come after the sea caves
+#endif
 
-/* --- Going in and out of places --------------------------------------- */
+/* Into a place (the overlay's w_use(), which has put the monsters away; or
+   main(), before there is an overlay, when that is where the party was):
+   the screen off, and its program over the engine, with its tune going.
+   Neither returns.
 
-/* The screen off. (The world's overlay puts the overworld away too.) */
-void leave_area(void)
+   A town, or the castle: owiso (src/owiso.c), at the gate, or up the
+   castle's stair (resuming 2) on it, or where they stood, as the game
+   block says. */
+static const char owiso[] = "owiso";
+
+static void screen_off(void)
 {
-    switch_time = PEEK(0xA2);
     sm_blank(1);
     next_frame();               /* the blank has reached the screen */
 }
 
-/* A tile set in (the screen is off): its file into SHORE, and unpacked
-   from there, unless it is the one in already (a dungeon's next level: no
-   set animates its characters but the overworld's). The music, if it was
-   going, goes on after the disk, as after a save. */
-static const char *set_have;
-
-void __fastcall__ tileset(const char *set)
+void __fastcall__ into_town(unsigned char index)
 {
-    unsigned char n;
+    screen_off();
+    place_index = index;
+    area = AREA_TOWN;
+    if (index == TOWN_CASTLE) {
+        area = AREA_CASTLE;
+    }
+    play_for(area == AREA_CASTLE ? MUSIC_CASTLE : MUSIC_TOWN);
+    OWB->mode = OWB_ISO;
+    OWB->arg = resuming == 2;
+    hx = hy = BIAS + OWG_GATE;
+    if (resuming == 1) {
+        OWB->mode = OWB_BACK;
+        hx = resume_x + BIAS;
+        hy = resume_y + BIAS;
+    }
+    ow_leave(owiso);
+}
 
-    if (set != set_have) {
-        n = song_now;
-        fetch(set);
-        set_have = set;
-        sm_tileset(SHORE);
-        if (n != NONE) {
-            play_for(scene_now);
-        }
+/* Dungeon `index`, or back into it (resuming):
+   owdeep (src/owiso.c, ISO_DEEP). It starts at the top of the first level,
+   all of it unseen and its monsters to be placed anew, or where they stood (back from a fight, or a
+   saved game's), as the game block says; a sea cave's level is marked, if
+   it was not yet. It loads the engine back on the way out, which lets a
+   sea cave fall in, or puts the party on the castle's stair (take_block():
+   OWG_FELL, OWG_STAIR). */
+static const char owdeep[] = "owdeep";
+
+void __fastcall__ into_dungeon(unsigned char index)
+{
+    unsigned char c = index - NUM_DUNGEONS;
+
+    screen_off();
+    place_index = index;
+    area = AREA_DUNGEON;
+    if (c < ISL_CELLS) {
+        isl_mark(c);
+    }
+    play_for(MUSIC_DUNGEON);
+    OWB->mode = OWB_DEEP;
+    hx = hy = BIAS + OWG_GATE;
+    if (resuming) {
+        OWB->mode = OWB_BACK;
+        hx = resume_x + BIAS;
+        hy = resume_y + BIAS;
+    } else {
+        G->foe_made = G->fled = 0;
+        memset((void *)OWG_FOG, 0, OWG_FOG_SIZE);
+        depth = 1;
+    }
+    ow_leave(owdeep);
+}
+
+/* --- The overworld shown ------------------------------------------------ */
+
+/* Its tile set in (the screen is off): the file into SHORE, and unpacked
+   from there. The music, if it was going, goes on after the disk, as after
+   a save. */
+void tileset(void)
+{
+    unsigned char n = song_now;
+
+    fetch(ts_overworld);
+    sm_tileset(SHORE);
+    if (n != NONE) {
+        play_for(scene_now);
     }
 }
 
-/* The camera on the hero at engine square (x, y) of the new area, drawn,
-   and on. */
+/* The camera on the hero at engine square (x, y), the window's edges worked
+   out, drawn, and on. */
 void __fastcall__ show_area(unsigned char x, unsigned char y)
 {
-#ifdef OW_REU
-    if (area != AREA_HOME)      /* (the REU kept the overworld's) */
-#endif
-    {
-        shore_time = PEEK(0xA2);
-        sm_shores();
-        shore_time = PEEK(0xA2) - shore_time;
-    }
+    shore_time = PEEK(0xA2);
+    sm_shores();
+    shore_time = PEEK(0xA2) - shore_time;
     hx = x;
     hy = y;
     pre_dir = NONE;
@@ -907,7 +870,6 @@ void __fastcall__ show_area(unsigned char x, unsigned char y)
     sm_draw_all();
     sm_npcs();
     sm_blank(0);
-    switch_time = PEEK(0xA2) - switch_time;
     frame = sm_frame;           /* that took frames, which were not missed */
 }
 
@@ -957,8 +919,8 @@ static unsigned char typed(void)
     case 'l':                   /* look about the map */
         look_start();
         break;
-    case '+':                   /* in, down the stairs, or loot */
-    case '-':                   /* up them */
+    case '+':                   /* in, or dig */
+    case '-':                   /* (nothing: a dungeon's, owdeep's) */
         wanted = k;
         break;
     case ' ':                   /* the party's status, hidden or shown */
@@ -999,8 +961,8 @@ static void publish(void)
 }
 
 /* Standing still: + or - typed (typed()), or the fire button pressed, in
-   to the place underfoot or up or down the stairs (the overlay's ov_use()),
-   and then whatever the end of a step does after the overlay's part. */
+   to the place underfoot (the overlay's ov_use(), which then does not
+   return) or, where there is none, a dig. */
 #pragma code-name (push, "HICODE")    /* (MAIN is full) */
 static void use(void)
 {
@@ -1013,13 +975,9 @@ static void use(void)
     if (wanted) {
         st_step();              /* the status over what was said */
         if (!ov_use(wanted) && wanted != '-') {
-            st_look();          /* + on nothing else: dig, a chest, gold */
+            ov_look();
         }
         wanted = 0;
-        ov_switch();
-        if (entering) {
-            say_entering();
-        }
         publish();
     }
 }
@@ -1075,7 +1033,7 @@ static unsigned char glide(void)
 /* What runs once as the engine starts (take_block() and start(), and
    smooth.s's sm_init()) is OWSTART: in the .hi file, past HIGH, at the
    start of the slot ($5A00), which nothing reads or writes until main()
-   loads the first overlay over it (ov_switch(), after start() returns).
+   loads the overlay over it (after start() returns).
    So nothing here may be called after that, nor write the slot; and the
    .hi file is loaded only by main(), never while the engine runs.
    tools/owslots.py fails a link in which any module but this one calls
@@ -1083,7 +1041,7 @@ static unsigned char glide(void)
 #pragma code-name (push, "OWSTART")
 
 /* The game block (owgame.h), which the bootstrap, the party's making or
-   another program left: the game, and where it is. The overlays take the
+   another program left: the game, and where it is. The overlay takes the
    rest of the bootstrap's hand-off (ow.h). */
 static void take_block(void)
 {
@@ -1115,24 +1073,22 @@ static void take_block(void)
     out_wx = G->wx;
     out_wy = G->wy;
     depth  = G->depth;
+    if (G->x == OWG_FELL) {     /* out of a sea cave by owdeep: it falls */
+        isl_mark(G->place - NUM_DUNGEONS);      /* in behind them */
+        isl_gone();
+        G->x = OWG_GATE;
+    }
+    if (G->x == OWG_STAIR) {    /* up from the castle's dungeon by owdeep: */
+        G->x = OWG_GATE;        /* on the castle's stair (into_town()) */
+        resuming = 2;
+    }
     if (G->x != OWG_GATE) {
         resuming = 1;
         resume_x = G->x;
         resume_y = G->y;
     }
-    switch (G->area) {
-    case AREA_HOME:
-        ov_want = OV_WORLD;
-        break;
-    case AREA_DUNGEON:
-        dun_index = G->place;
-        ov_want = OV_DUNGEON;
-        break;
-    default:
-        town_index = G->place;
-        ov_want = OV_TOWN;
-        break;
-    }
+    area = G->area;
+    place_index = G->place;
     if (G->quiet & 1) {
         music = 0;
     }
@@ -1161,7 +1117,7 @@ void owg_where(void)
     G->area  = area;
     G->land  = land;
     G->depth = depth;
-    G->place = area == AREA_DUNGEON ? dun_index : town_index;
+    G->place = place_index;
     G->boat  = boat;
     G->ships = 1;
     memcpy(G->ship_x, ship_x, sizeof ship_x);
@@ -1201,9 +1157,9 @@ void __fastcall__ ow_leave(const char *name)
 #pragma code-name (push, "OWSTART")  /* (above: run once, then loaded over) */
 /* The rest of the start, once the .hi file is in: the file past BSS, the
    game block, and the interrupt going, with the screen off, before the
-   first overlay (the disk waits for frames; the overlay draws its area and
-   turns the screen on). Returns to main(), whose ov_switch() then loads
-   that overlay over this. */
+   overlay (the disk waits for frames; the overlay draws the overworld and
+   turns the screen on). Returns to main(), which then loads the overlay
+   over this. */
 static void start(void)
 {
     hi_file[7] = 't';           /* past BSS (TAIL): ow-cpu.tl (and then
@@ -1248,16 +1204,16 @@ int main(void)
         load_failed(hi_file, 0);
     }
     start();
-    /* (Nothing is in OWLOW now, the code run at $0400 that was copied out of
-       screen A's space here: the roofs' flood and drawing were, and are in
-       the town's overlay. Put some there and the copy has to come back.) */
-
-    ov_switch();                /* (over start()'s code) */
-    st_start();
-    if (entering) {
-        say_entering();         /* (after the greeting, or the party) */
+    if (area == AREA_DUNGEON) { /* back into a place: its program */
+        into_dungeon(place_index);
     }
-    say_new_task();             /* (and after that: it matters more) */
+    if (area != AREA_HOME) {
+        into_town(place_index);
+    }
+    fetch(world_file);          /* the overlay, over start()'s code */
+    ov_enter();
+    st_start();
+    say_new_task();             /* (after the greeting, or the party) */
 
     POKE(0xC6, 0);              /* the keyboard's buffer emptied */
     publish();
@@ -1332,20 +1288,11 @@ int main(void)
             }
             if (moved == 16) {
                 moving = 0;
-                if (area != AREA_HOME) {
-                    hx += dirdx[dir];
-                    hy += dirdy[dir];
-                }
                 if (looking) {
                     look_step();    /* (the view's: no time passes) */
                 } else {
                     ++steps;
-                    ov_arrived();   /* (the overworld's step is the world's) */
-                    st_arrived();   /* a chest underfoot is opened */
-                    ov_switch();    /* into a town or a dungeon, or out */
-                    if (entering) {
-                        say_entering();
-                    }
+                    ov_arrived();
                 }
                 publish();
             }
@@ -1357,7 +1304,6 @@ int main(void)
                the bob moves, and when it is taken is the harness's. */
             sm_sprite(hero_frame(dir, stride ^= 1));
             sm_animate();
-            st_bob();           /* and the keeper with them */
         }
         if (sm_mxwant && !moving && (frame & 3) == 2) {
             sm_npcs();          /* a crowd on a line: the next left out */
@@ -1375,9 +1321,10 @@ int main(void)
             }
             if (d != NONE) {
                 sm_sprite(hero_frame(d, stride));
-                /* (Not a ?: of the two calls: cc65 then tested the flags
-                   ov_can_step()'s C left, not what it returned.) */
-                f = looking ? look_can(d) : ov_can_step(d);
+                f = 1;          /* (L's view goes anywhere: it wraps) */
+                if (!looking) {
+                    f = ov_can_step(d);
+                }
                 if (f) {
                     if (!looking) {
                         st_step();  /* the status over what was said */
@@ -1412,8 +1359,8 @@ int main(void)
                     }
                     bumped = 0;
                 } else if (bumped != d + 1 && !looking) {
-                    /* Into a person (a talk, in a town), or a way not open
-                       yet: once a press, not every frame it is held. */
+                    /* A way not open yet: once a press, not every frame
+                       it is held. */
                     bumped = d + 1;
                     ov_bump(d);
                 }
@@ -1425,8 +1372,7 @@ int main(void)
                 }
             }
         }
-        /* What is left of the frame: the window's next job (the world's),
-           the people idling (a town's), the monsters (the dungeon's). */
+        /* What is left of the frame: the window's next job. */
         ov_idle();
         flipped = 0;
     }

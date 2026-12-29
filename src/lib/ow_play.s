@@ -7,8 +7,8 @@
 ; song in the hand-off block (OWB->song, 1 + the song, q4k/ow.h). The tune
 ; keeps its place in its own memory, under the KERNAL, so this carries on
 ; with it -- the same play routine, called from the KERNAL's interrupt -- and
-; pauses it again, where it is, before the engine is loaded back, which then
-; carries on in turn. So the theme plays on through a talk instead of
+; pauses it again, where it is, before the engine (or owiso, or owdeep) is
+; loaded back, which then carries on in turn. So the theme plays on through a talk instead of
 ; stopping on a held note and starting again from the top.
 ;
 ; The KERNAL's interrupt is 60 Hz on PAL and NTSC alike (music.s has the
@@ -27,6 +27,8 @@
         .export _owt_music_off, _owt_music_frame, _owt_nowait
         .export owt_state
 
+SID_CTRL = $D404                ; voice 1's control register
+SID_V2C  = $D40B                ; voice 2's
 SID_VOL  = $D418
 PALFLAG  = $02A6
 TUNE_HDR = $E7C0
@@ -35,6 +37,7 @@ HDR_VOL  = TUNE_HDR + 5
 HDR_CIA  = TUNE_HDR + 6
 NO_KERNAL = $35
 OWB_SONG = $02F0                ; OWB->song (ow.h: OWB is at $02ED)
+G_QUIET  = $CEBF                ; G->quiet (owgame.h; ow_next.c checks)
 
         .segment "BSS"
 state:  .res 1                  ; 0 off, 1 playing, 2 paused
@@ -48,11 +51,14 @@ _owt_nowait: .res 1             ; nonzero: no wait (the REU, not the drive)
 
         .segment "CODE"
 
-; void owt_music_on(void): carry on with the song OWB->song names, if any.
+; void owt_music_on(void): carry on with the song OWB->song names, if any;
+; with the music off (M: the game block's quiet, bit 0), paused, its two
+; voices cut and the volume up for the effects, for owt_music_resume.
 _owt_music_on:
         ldx     OWB_SONG
-        beq     @no
-        dex                     ; the song, from 0
+        bne     :+
+        rts
+:       dex                     ; the song, from 0
         sei
         lda     #<owt_nmi       ; written while the KERNAL is in, so that
         sta     $FFFA           ; no NMI reads half of it (ow_cache.s's
@@ -97,8 +103,15 @@ _owt_music_on:
         sta     $0315
         lda     vol
         sta     SID_VOL
-        lda     #1
-        sta     state
+        lda     G_QUIET
+        and     #1
+        beq     :+
+        ldx     #0
+        stx     SID_CTRL
+        stx     SID_V2C
+:       tax
+        inx                     ; 1, or 2: paused
+        stx     state
         cli
 @no:    rts
 

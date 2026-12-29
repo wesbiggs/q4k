@@ -71,14 +71,14 @@ tile book j 0x7E block cyan
 tile exit x 0x97 pass gray1
 
 # A town's own wall round it: a wall, but not a house's, so a set may draw it
-# as stone where its houses are thatch. Not a barrier to town.c's flood, so
+# as stone where its houses are thatch. Not a barrier to mkiso.py's flood, so
 # it is never under a roof. In $92-$9F with exit, for the same reason.
 tile townwall I 0x98 block gray2
 
 # A town's well, and the signs that stand outside its shops, one for each
 # kind of trade (towns.txt's `shop` kinds, and the inn): solid, like the
-# furniture. Only the towns' set draws them (town_tiles.txt); in $92-$9F
-# with exit, which leaves the sets' own codes $92-$96.
+# furniture. Only the towns' view draws them (iso.txt); in $92-$9F with
+# exit, which leaves the overworld's own codes $92-$96.
 tile well u 0x99 block blue
 tile signinn i 0x9A block yellow
 tile signweapon X 0x9B block blue

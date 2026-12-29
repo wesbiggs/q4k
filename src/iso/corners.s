@@ -1,7 +1,9 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; Quest for the King -- the multicolour fight's rounded corners: the four
-; sprite blocks at $5700-$57FF (SPR_CORNER in include/q4k/fight.h), hi-res,
-; for sprites 0 and 1 doubled both ways (src/fight/mux.s puts them up). The
+; Quest for the King -- the oblique view's rounded corners: four sprite
+; blocks, hi-res, for two sprites doubled both ways, which tools/mkiso.py
+; reads from here (W0-W20) and draws into owiso's figures (isomux.s puts
+; them up). The fight had them too until its fields were seen aslant; this
+; still assembles to them (a segment FIGHTCNR), and nothing links it. The
 ; same quarter circle as the open world's (src/ow/smooth.s, mx_w, which
 ; draws them at run time): in each row of the top left one, the first W of
 ; its 24 pixels are set, those whose middles are more than 48 pixels, three

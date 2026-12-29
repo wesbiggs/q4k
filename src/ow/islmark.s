@@ -25,7 +25,7 @@
 ; Crown's and the Drowned Stair's fourth levels, which they do not have,
 ; and the two past the towns'): one cave at a time is ever open, since it
 ; falls in as the party leaves it, and the bits are cleared as it does.
-; Each level's first bit is stlow.s's isl_base; level 3's first is the
+; Each level's first bit is owiso.c's isl_base; level 3's first is the
 ; chest at the end (ISL_END_BIT, q4k/isles.h).
 
         .export _isl_mark, _isl_gone, _isl_fell

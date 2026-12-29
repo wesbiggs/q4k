@@ -3,10 +3,11 @@
  * Quest for the King -- the towns in the oblique view (owiso).
  *
  * A program of the open world, loaded over the engine (q4k/ow.h) when the
- * party goes into a town that has been drawn this way (q4k/isotowns.h):
- * the engine's town overlay hands over as it starts (src/ow/town.c's
- * t_enter()), at the gate (OWB_ISO) or, back from a talk, a shop or an inn
- * or a saved game, where they stood (OWB_BACK, the game block's x and y).
+ * party goes into a town, any town: the engine hands over (src/ow/engine.c's
+ * into_town()), at the gate (OWB_ISO) or, into a saved game, where they
+ * stood (OWB_BACK, the game block's x and y). Back from a talk, a shop, an
+ * inn or a fight it is loaded straight (ow_back()), each of the party where
+ * they stood (stood()).
  * It carries on from the game block (owgame.h) and leaves through it: out
  * by a way out, the block says the overworld, where the party went in,
  * and the engine is loaded back (leave()).
@@ -25,8 +26,8 @@
  * out; its people, as town_data.c has them); a square of the game's map
  * is ISO_PAD squares in and down on the drawing's.
  *
- * The castle's chests are opened by stepping on them (arrived()), as in
- * the engine, and a taken one is drawn open: the town's file has a small
+ * The castle's chests are opened by stepping on them (arrived()),
+ * and a taken one is drawn open: the town's file has a small
  * patch for each (mkiso.py draws the town again with it open), laid over
  * the map as the town is unpacked, as its building opens, or as it is
  * emptied (open_chests()); its stair goes down to the dungeon below (stair()), and a
@@ -35,11 +36,10 @@
  * Every town the game makes (TOWN_PROC on: one to a land, the islands',
  * home's ports) is one of a pool of layouts, assets/towns.txt's madeN,
  * each drawn into w.N: deal() picks it from the seed and the town, the
- * same all game, and town_name() names it as the engine did. Home's is
+ * same all game, and town_name() names it. Home's is
  * one with an item shop, which there sells magic (talk_to()).
  *
- * Roofs come off as in the engine's towns: only the building you step
- * into. For each building mkiso.py draws the town again with that one open
+ * Roofs come off as you go in: only the building you step into. For each building mkiso.py draws the town again with that one open
  * (its roof off, its walls cut down to a level, so its floor shows), and
  * keeps the rectangle of characters that changed, a patch. Stepping in
  * unpacks its patch into patch[], keeps what it covers in saved[] and
@@ -56,7 +56,7 @@
  * The sprite is copied with those pixels cleared, and the town's own
  * pixels show through: a head over a hedge, a body through a tree, a
  * shoulder out from behind a wall. People in a building that is roofed
- * are not shown, as in the engine. Where too little of the hero would
+ * are not shown. Where too little of the hero would
  * show (ISO_HID_*), a marker is shown instead, a white arrow pointing down
  * at him, blinking so that it is not taken for part of the town. The
  * party's blocks are masked for the squares they step from until half
@@ -108,14 +108,53 @@
  * the bootstrap, which finds OW-DATA where the engine would have left it.
  * What nothing times is in owiso.hi (ISOHI, from go() to main()).
  *
+ * owdeep is this program built again with ISO_DEEP: the dungeons in the
+ * same view (docs/isotown.md, "the plan"), every one: the three, the
+ * sea caves and the castle's. The engine hands over (src/ow/engine.c's
+ * into_dungeon(): OWB_DEEP, at the top of the first level, or OWB_BACK,
+ * where they stood on G->depth). A level is built by the game's own
+ * generator (src/lib/dungeon.c, into local[], at $9800 here) and painted on the spot (src/iso/deep.s), each
+ * character from a table by the glyphs of the three squares that draw it
+ * (tools/mkdeep.py, src/iso/deep_data.s), at a square of rock round the
+ * level (PAD 1); a square's flags (sq[]) are its glyph, whether it can be
+ * walked on and which of the four masks hides a sprite there (only the
+ * two squares in front of it stand in the way), so there are no roofs,
+ * no buildings and no mr[]. The map and a header for it (IsoTown's, which
+ * follow.s and the scroll read) are made at ISO_AT. + goes down the
+ * stairs and - up them (stair()), out of the first level to the world
+ * (out of a sea cave, which falls in behind them, and out of the
+ * castle's onto the castle's stair: leave()); a chest is taken by
+ * stepping onto it (chest()), and left there open, the one at a sea
+ * cave's end owtown's to give, the castle's the Sigil; the keeper is walked into for a fight (owtown's talk with it first, the
+ * first time), the fight module's, and back (talk_to()); once met, it
+ * starts the fight itself when the hero is close and in its sight
+ * (mon_step()). Its fight is a placed one, fought on the squares round
+ * where they meet (hand_off(): their rock and everyone's square, left for
+ * owtown and the module, q4k/ow.h's OW_PLACED). The level's monsters, in
+ * groups, show and come for the party once in sight of the hero, and
+ * fight them the same way (crowd(), src/iso/deepfoe.s). What the party has not seen is
+ * dark, as the engine's dungeon has it (the game block's OWG_FOG, a bit a
+ * square): the hero sees round them, along the corridors (all three
+ * squares of their width, and their walls) and the room they come into
+ * (fov(), src/iso/deep.s), the step's screens drawn with
+ * what is round them, the rest drawn while the step plays and shown at
+ * the next. For now there is no L.
+ * The C stack is moved first thing, out of MAIN, which has no room for
+ * it (cfg/c64-owdeep.cfg's DSTACK). What neither MAIN nor HIGH has room
+ * for, and nothing times, is in a third file, owdeep.lo (LOW, at $B300,
+ * loaded after owdeep.hi): the game's generator and the hand-off.
+ *
  * For tests (tools/screendump.py), as the engine: steps can be typed, and
  * stage 2 is published whenever the hero stands still with nothing typed
  * left (1 while a step is under way), with his square, on the game's map,
- * in scratch bytes 6 and 7.
+ * in scratch bytes 6 and 7; owdeep's scratch byte 5 is then $D0 and the
+ * level (owiso's, the jiffies a roof took), once what they see is all
+ * drawn and shown.
  */
 
 #include <c64.h>
 #include <cbm.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <peekpoke.h>
@@ -126,16 +165,23 @@
 #include <q4k/battle.h>
 #include <q4k/owgame.h>
 #include <q4k/owsave.h>
-#include <q4k/rle.h>
 #include <q4k/tiles.h>
 #include <q4k/town_data.h>
 #include <q4k/loot_data.h>
 #include <q4k/isle.h>
 #include <q4k/isles.h>
 #include <q4k/isotowns.h>
+#include <q4k/fight.h>
 #include <q4k/music.h>
 #include <q4k/names_data.h>
 #include "iso/iso_data.h"
+#ifdef ISO_DEEP
+#include <q4k/dungeon.h>
+#include "iso/deep_data.h"
+#define PAD 1                   /* squares of rock round the level */
+#else
+#define PAD ISO_PAD
+#endif
 
 #if ISO_S != 1
 #error "isotown scrolls a step a character: scale 1 only"
@@ -203,12 +249,39 @@ static unsigned char sb, mb, sn;
 
 unsigned char iso_ccol[256];            /* the characters' own colours */
 
+#ifdef ISO_DEEP
+/* The level, a square of rock round it: its squares and its map, at
+   ISO_AT after a header as a town's file has it (IT), made by main(). */
+#define DEEP_W    (DUN_W + 2 * PAD)
+#define DEEP_H    (DUN_H + 2 * PAD)
+#define DEEP_MAPW (2 * (DEEP_W - 1) + (DEEP_H - 1) + 3)
+#define DEEP_MAPH (DEEP_H + 1)
+#define DEEP_Y0   (DEEP_MAPH - 1)
+#define map ((unsigned char *)ISO_AT + 0x80)
+void deep_stack(void);                  /* (src/iso/deep.s: the C stack
+                                           to cfg/c64-owdeep.cfg's DSTACK) */
+typedef char deep_map_fits[2 * (0x80 + DEEP_MAPW * DEEP_MAPH
+                                <= 0x9800 - ISO_AT) - 1];   /* (local[]) */
+/* A square's flags: ISO_WALK; which mask hides a sprite on it (SQ_MASK);
+   its glyph (SQ_GLYPH, DG_*) */
+#define SQ_MASK(f)  (((f) >> 1) & 3)
+#define SQ_GLYPH(f) ((f) >> 4)
+unsigned char sq[DEEP_W * DEEP_H];      /* (follow.s reads these) */
+#define open_b 0                        /* (no buildings) */
+/* The people past the party: whose they are (crowd(), the monsters) */
+#define MG_FREE  0xFF                   /* mg[]: nobody */
+#define MG_KEEPER 0xFE                  /* the keeper (crowd()) */
+#define MON_SHAPE 0x80                  /* shape[]: a picture of deep_foes.s */
+extern unsigned char mg[];
+extern const unsigned char deep_foe_art[];      /* (src/iso/deep_foes.s) */
+#else
 static unsigned char map[ISO_MAPBUF];
 unsigned char sq[ISO_SQBUF];            /* (follow.s reads these) */
 static void open_chests(unsigned char b);
 static unsigned char mr[ISO_SQBUF], mo[ISO_SQBUF];
 static unsigned char patch[ISO_PATCHBUF], saved[ISO_PATCHBUF];
 static unsigned char open_b;            /* the building open, 0 none */
+#endif
 /* The people: 0 the hero, 1 to np - 1 the rest of the party, then the town's from ISO_PARTY; their squares, sprites
    (iso_spr[64 * n]) and colours; and which of here_ents each of the
    town's is. */
@@ -233,6 +306,85 @@ static void unpack(const unsigned char *src, unsigned char *dst,
     iso_unpack();
 }
 
+#ifdef ISO_DEEP
+/* The dungeon (DUN_*: the game block's place, a sea cave's past the
+   three), and the game's tile at a square of the drawing's (rock off the
+   level). A sea cave's level (q4k/isles.h's ISL_LEVEL: the party's when
+   they found it, which the engine's isl_mark() keeps), 0 in the three;
+   and the level its monsters are for, the cave's or the party's (lv):
+   chests(). */
+static unsigned char dun, cave, lv;
+#define T_CHESTOPEN 0x95                /* (a chest taken: src/ow/stlow.s's) */
+
+static unsigned char tile_at(unsigned char x, unsigned char y)
+{
+    x -= PAD;
+    y -= PAD;
+    if (x >= DUN_W) {
+        return T_WALL;
+    }
+    if (y >= DUN_H) {
+        return T_WALL;
+    }
+    return local[LOCAL_AT(x, y)];
+}
+
+/* What the generator reads and writes of the game's (the engine has
+   these too). */
+unsigned char lore_seed, local_w, local_h;
+const unsigned char dungeon_deep[NUM_DUNGEONS] = { 3, 3, 4 };
+const unsigned char dungeon_prize[NUM_DUNGEONS] = { IT_EMBER, IT_TEAR, IT_HEART };
+
+unsigned char has(unsigned char item)
+{
+    return G->items & item;
+}
+
+#pragma code-name (push, "ISOHI")      /* (a level's start: nothing times) */
+
+/* The level's squares' flags from local[] and what has been seen of it,
+   and its map painted from them; what the party sees, and what is newly
+   seen drawn (src/iso/deep.s, which has DEEP_W, DEEP_H and DEEP_MAPW by
+   number). */
+void deep_squares(void);
+void deep_paint(void);
+void deep_fogload(void);
+void deep_near(void);
+void __fastcall__ deep_ray(unsigned char ray);
+void deep_room(void);
+void deep_light(void);
+unsigned char deep_lit(void);
+void deep_fix(void);
+void deep_redo(void);                   /* (the hero's square again) */
+unsigned char __fastcall__ isl_peek(unsigned char c);   /* (deepfoe.s) */
+extern unsigned char *deep_fogat;
+extern unsigned char deep_ox, deep_oy;
+typedef char deep_s_agrees[2 * (DEEP_W == 50) * (DEEP_H == 34)
+                           * (DEEP_MAPW == 134) * ((unsigned)map == 0x8080) - 1];
+
+/* The header a town's file has (IT), for this level, which follow.s and
+   the scroll read too; the characters and their colours. */
+static void header(void)
+{
+    IsoTown *t = (IsoTown *)ISO_AT;
+
+    t->pal[0] = DEEP_PAL0;
+    t->pal[1] = DEEP_PAL1;
+    t->pal[2] = DEEP_PAL2;
+    t->mapw = DEEP_MAPW;
+    t->maph = DEEP_MAPH;
+    t->w = DEEP_W;
+    t->h = DEEP_H;
+    t->y0 = DEEP_Y0;
+    t->masks = deep_masks;
+    memset(CHARS, 0, 0x800);
+    memcpy(CHARS, deep_chars, sizeof deep_chars);
+    memcpy(iso_ccol, deep_ccol, sizeof deep_ccol);
+}
+
+#pragma code-name (pop)
+
+#else
 /* The town's file (at ISO_AT): a drawn town's o.N (TOWN_*), a made
    town's w.N, the layout of the pool (assets/towns.txt's madeN) it is
    dealt; and from it its character set and their colours, its map, its
@@ -294,7 +446,7 @@ static void load_town(void)
     open_chests(0);
 }
 
-/* A made town's name, as the engine's (town_gen.c, world.c): a port's
+/* A made town's name, as town_gen.c and world.c have them: a port's
    own, or one of the names, by the seed and its land (an island's is a
    land of its own). */
 static const char *const gen_names[TOWN_COUNT] = TOWN_NAMES;
@@ -337,6 +489,9 @@ static unsigned char tile_at(unsigned char x, unsigned char y)
     return tiles[y * tw + x];
 }
 
+#endif
+
+#ifndef ISO_DEEP
 /* Building b's patch over the map (swap 1: saved[] keeps what it covers),
    or what it covered back (0). */
 static void patch_rows(unsigned char b, unsigned char swap)
@@ -377,6 +532,7 @@ static void open_building(unsigned char b)
     open_b = b;
     PROBE[5] = JIFFY - t;
 }
+#endif
 
 /* Where square (x, y) is, in the map's pixels: the left of its ground
    (sx) and the character row of its ground (sy). */
@@ -447,7 +603,9 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
 {
     unsigned int at = y * IT->w + x;
     unsigned char f = sq[at];
+#ifndef ISO_DEEP
     unsigned char b = ISO_BLD(f);
+#endif
     const unsigned char *src = iso_spr + 64 * shape[i];
     const unsigned char *mask;
     unsigned char *blk = SPRITES + 64 * i;
@@ -455,9 +613,17 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
 
     mk_dst2 = 0;
     if (i >= ISO_PARTY) {
+#ifdef ISO_DEEP
+        if (mg[i] == MG_FREE) {
+            memset(blk, 0, 48);
+            return 0;
+        }
+        src = deep_foe_art + 48 * (shape[i] & 0x7F);    /* (MON_SHAPE) */
+#else
         if (bob) {
             src += 64 * ISO_BOB;
         }
+#endif
     } else {                            /* the party's: the way it faces, */
         k = face[i];                    /* and its stride too */
         dface[i] = k;
@@ -473,6 +639,16 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
         }
     }
 
+#ifdef ISO_DEEP
+    if (i >= ISO_PARTY) {               /* (monsters: not in the dark) */
+        if (SQ_GLYPH(f) == DG_UNSEEN) {
+            memset(blk, 0, 48);
+            return 0;
+        }
+    }
+    mask = deep_masks + 16 * SQ_MASK(f);    /* (never hidden: rock stands */
+    hid = 0;                                /* a level) */
+#else
     if (b == 0) {
         mask = IT->masks + 16 * mr[at];
         hid = f & ISO_HID_ROOFED;
@@ -484,6 +660,7 @@ static unsigned char dress(unsigned char i, unsigned char x, unsigned char y)
         mk_dst2 = 0;
         return 0;
     }
+#endif
     if (i == 0) {
         marked = 0;
         if (hid) {
@@ -938,9 +1115,10 @@ static void turn(void)
 }
 #pragma code-name (pop)
 
+#define FAR 15
 static void step(unsigned char x, unsigned char y)
 {
-    unsigned char j, swapped = 0;
+    unsigned char j, k, swapped = 0;
 
     rnd ^= JIFFY;
     if (!rnd) {
@@ -958,6 +1136,12 @@ static void step(unsigned char x, unsigned char y)
         }
     }
     for (fk = 1; fk < np; ++fk) {
+        j = wx[fk] - x + FAR;           /* left far behind (by a fight, and */
+        k = wy[fk] - y + FAR;           /* rock in the way since: not on the */
+        if (j > 2 * FAR || k > 2 * FAR) {   /* screen): with the hero again */
+            wx[fk] = ox[fk] = ox[0];
+            wy[fk] = oy[fk] = oy[0];
+        }
         if (fk != swapped) {
             if (follow() == 1) {        /* behind: a second square, */
                 follow();               /* hurrying */
@@ -989,8 +1173,8 @@ static unsigned char held(void)
     return 0;
 }
 
-/* The people's robes, as the engine's town (town.c's robes[], by who they
-   are, so it stays theirs); the king's gold. */
+/* The people's robes, by who they are, so each stays theirs; the king's
+   gold. */
 static const unsigned char robes[7] = {
     COLOR_CYAN, COLOR_YELLOW, COLOR_PURPLE, COLOR_BLUE, COLOR_ORANGE,
     COLOR_LIGHTBLUE, COLOR_WHITE
@@ -1011,7 +1195,12 @@ static unsigned int steps;
    again, on the CIA's timer (the music's pause counts its jiffies), the
    screen off (the load is over the town) and the music paused where it
    is, for the next to carry on with (OWB->song is the engine's still).
-   Never returns. */
+   Where each of the party stands is left for this program's next start
+   (OW_STOOD: stood()), or, for a placed fight, its squares' corner, which
+   owtown makes everyone's square of at its end. Never returns. */
+#ifdef ISO_DEEP
+static unsigned char px0, py0;          /* a placed fight's squares' corner */
+#endif
 static const char ow_data[] = "ow-data";
 static const char s_boot[] = "openworld";
 
@@ -1020,6 +1209,19 @@ static void go(const char *next)
     finish();
     G->game_turn += steps;
     steps = 0;
+    memset(OW_STOOD, 0, 4);
+    if (next) {
+        if (next != s_boot) {
+            memcpy(OW_STOOD, wx, ISO_PARTY);
+            memcpy(OW_STOOD + 4, wy, ISO_PARTY);
+#ifdef ISO_DEEP
+            if (OW_PLACED) {
+                OW_STOOD[0] = px0;
+                OW_STOOD[4] = py0;
+            }
+#endif
+        }
+    }
     owt_nowait = ow_cached(next ? next : ow_data);  /* (no drive: no wait) */
     asm("sei");
     VIC.imr = 0;
@@ -1044,26 +1246,643 @@ static void leave(void)
 {
     G->area = AREA_HOME;
     G->x = OWG_GATE;
+#ifdef ISO_DEEP
+    if (cave) {                         /* (which falls in behind them: */
+        G->x = OWG_FELL;                /* the engine's take_block()) */
+    }
+    if (dun == DUN_CASTLE) {            /* up into the castle, on its */
+        G->area = AREA_CASTLE;          /* stair */
+        G->place = TOWN_CASTLE;
+        G->x = OWG_STAIR;
+    }
+#endif
     go(0);
 }
 
+#pragma code-name (push, "CODE")
 /* Where the party stands, into the game block, for whatever comes next
    (and comes back here: OWB_BACK). */
 static void where(void)
 {
-    G->x = wx[0] - ISO_PAD;
-    G->y = wy[0] - ISO_PAD;
+    G->x = wx[0] - PAD;
+    G->y = wy[0] - PAD;
+}
+#pragma code-name (pop)
+
+/* The party at a start: each where they stood (OW_STOOD: back from
+   another program, and from a fight where it left them), read once; or,
+   the hero, on (x, y), and the rest where he is. */
+static void stood(unsigned char x, unsigned char y)
+{
+    unsigned char i, a, b, t;
+
+    for (i = 0; i < np; ++i) {
+        a = OW_STOOD[i];
+        b = OW_STOOD[4 + i];
+        OW_STOOD[i] = 0;
+        t = 0;
+        if (a) {
+#ifdef ISO_DEEP
+            if (tile_at(a, b) != T_WALL) {
+                t = 1;
+            }
+#else
+            if (a < IT->w) {
+                if (b < IT->h) {
+                    t = sq[b * IT->w + a] & ISO_WALK;
+                }
+            }
+#endif
+        }
+        if (!t) {
+            a = x;
+            b = y;
+        }
+        if (!i) {
+            x = a;
+            y = b;
+        }
+        wx[i] = ox[i] = a;
+        wy[i] = oy[i] = b;
+        place(i, a, b);
+    }
 }
 
 /* A step into person n (of the town's: ISO_PARTY on): a conversation
-   (owtalk), a shop or an inn (owtown), as the engine's town has it
-   (town.c's talk_to()); a villager is a wall. Back from it, ow_back()
-   brings the engine, whose town overlay brings this program again with
-   the party where it stood (OWB_BACK). While it loads, the loader's icon
+   (owtalk), a shop or an inn (owtown); a villager is a wall. Back from
+   it, ow_back() brings this program again with the party where it stood
+   (OWB_BACK, stood()). While it loads, the loader's icon
    is the person, doubled, flashing in their colour (q4k/ow.h). */
 static const char owtalk[] = "owtalk";
 static const char owtown[] = "owtown";
 
+#ifdef ISO_DEEP
+#pragma code-name (push, "DEEPCODE")
+#pragma rodata-name (push, "DEEPDATA")
+
+/* A fight where the party stands (q4k/ow.h's OW_PLACED, fight.h's
+   FH_PLACED): the 15 by 9 squares round the party and the foes, which the
+   fight is fought on, their rock and everyone's square on them, left under
+   the KERNAL for owtown and the module: all of them, seen or not (a
+   fight shows the ground it is on, and all who are on it). The squares
+   are the middle of the
+   box round them all, the hero always on them, as far as the level goes;
+   a foe is where it stands, or not in the fight if that is off them (the
+   caller sees that few are), a member of the party too, or failing that
+   (off the squares, on rock, or where someone is) the nearest free square
+   round the hero. */
+#define PW 15                           /* fight.h's FW and FH */
+#define PH 9
+#define FOES_MAX 6                      /* battle.h's MAX_FOES */
+/* (Beside the names, as BSS is full: not cleared at the start.) */
+#pragma bss-name (push, "NAMEBSS")
+static unsigned char pl[OW_PLACE];      /* x[10], y[10], how many foes */
+static unsigned char walls[OW_WALLS];
+#pragma bss-name (pop)
+
+/* Whether (x, y) of the squares is rock. */
+static unsigned char rock_at(unsigned char x, unsigned char y)
+{
+    unsigned char i = y * PW + x, b = i >> 3;
+
+    return walls[b] & (1 << (i & 7));
+}
+
+/* Whether someone placed so far has (x, y): members 0 to m - 1, any foe. */
+static unsigned char taken(unsigned char x, unsigned char y, unsigned char m)
+{
+    unsigned char i;
+
+    for (i = 0; i < 10; ++i) {
+        if (i == m) {
+            i = ISO_PARTY;
+        }
+        if (pl[i] == x) {
+            if (pl[10 + i] == y) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static unsigned char lo(unsigned char a, unsigned char b)
+{
+    return a < b ? a : b;
+}
+
+static unsigned char hi(unsigned char a, unsigned char b)
+{
+    return a > b ? a : b;
+}
+
+/* The foes, nf of them at fx, fy (this program's squares). */
+static void hand_off(const unsigned char *fx, const unsigned char *fy,
+                     unsigned char nf)
+{
+    unsigned char x0 = wx[0], x1 = wx[0], y0 = wy[0], y1 = wy[0];
+    unsigned char i, x, y, k, b, hx, hy;
+    const unsigned char *row;
+
+    for (i = 1; i < np; ++i) {          /* the box round them all */
+        x0 = lo(x0, wx[i]);
+        x1 = hi(x1, wx[i]);
+        y0 = lo(y0, wy[i]);
+        y1 = hi(y1, wy[i]);
+    }
+    for (i = 0; i < nf; ++i) {
+        x0 = lo(x0, fx[i]);
+        x1 = hi(x1, fx[i]);
+        y0 = lo(y0, fy[i]);
+        y1 = hi(y1, fy[i]);
+    }
+    x = (unsigned char)((x0 + x1 + 1) >> 1);
+    y = (unsigned char)((y0 + y1 + 1) >> 1);
+    px0 = x < PW / 2 ? 0 : x - PW / 2;
+    py0 = y < PH / 2 ? 0 : y - PH / 2;
+    x = wx[0];                          /* (the hero on them) */
+    if (px0 > x) {
+        px0 = x;
+    }
+    if ((unsigned char)(x - px0) >= PW) {
+        px0 = x - (PW - 1);
+    }
+    y = wy[0];
+    if (py0 > y) {
+        py0 = y;
+    }
+    if ((unsigned char)(y - py0) >= PH) {
+        py0 = y - (PH - 1);
+    }
+    if (px0 > DEEP_W - PW) {
+        px0 = DEEP_W - PW;
+    }
+    if (py0 > DEEP_H - PH) {
+        py0 = DEEP_H - PH;
+    }
+
+    memset(walls, 0, sizeof walls);     /* the rock */
+    i = 0;
+    for (y = 0; y < PH; ++y) {
+        row = sq + (py0 + y) * DEEP_W + px0;
+        for (x = 0; x < PW; ++x) {
+            if (!(row[x] & ISO_WALK)) {
+                b = i >> 3;
+                walls[b] |= 1 << (i & 7);
+            }
+            ++i;
+        }
+    }
+
+    memset(pl, 0xFF, 20);               /* the foes, where they stand */
+    hx = ISO_PARTY;
+    for (i = 0; i < nf; ++i) {
+        x = fx[i] - px0;
+        y = fy[i] - py0;
+        if (x >= PW) {
+            continue;
+        }
+        if (y >= PH) {
+            continue;
+        }
+        pl[hx] = x;
+        pl[10 + hx] = y;
+        ++hx;
+        k = y * PW + x;                 /* (open under them) */
+        b = k >> 3;
+        walls[b] &= ~(1 << (k & 7));
+    }
+    pl[20] = hx - ISO_PARTY;
+
+    hx = wx[0] - px0;                   /* the party */
+    hy = wy[0] - py0;
+    for (i = 0; i < np; ++i) {
+        x = wx[i] - px0;
+        y = wy[i] - py0;
+        for (k = 0; k < 49; ++k) {
+            if (x < PW) {
+                if (y < PH) {
+                    if (!rock_at(x, y)) {
+                        if (!taken(x, y, i)) {
+                            break;
+                        }
+                    }
+                }
+            }
+            x = hx + (k % 7) - 3;       /* (round the hero, 7 by 7) */
+            y = hy + (k / 7) - 3;
+        }
+        pl[i] = x;
+        pl[10 + i] = y;
+    }
+
+    memcpy((void *)OW_PLACE_AT, pl, OW_PLACE);  /* (a write reaches the */
+    memcpy((void *)OW_WALLS_AT, walls, OW_WALLS);   /* RAM under it) */
+    OW_PLACED = FH_PLACED;
+}
+
+/* The keeper, walked into: a fight (the fight module's, by way of
+   owtown), on the squares where
+   they meet (hand_off()), back here where it left them after it
+   (OWB_BACK, stood()). The loader's icon is the keeper's figure,
+   flashing red. */
+static void talk_to(unsigned char n)
+{
+    hand_off(wx + n, wy + n, 1);
+    OWB->mode = OWB_FIGHT;
+    OWB->arg = OWF_KEEPER;
+    OWB->npc = dun;
+    OW_ICON_SRC = (unsigned int)(SPRITES + 64 * n);
+    OW_ICON_COL = COLOR_RED;
+    OW_ICON_MODE = OW_ICON_FLASH;
+    where();
+    go(owtown);
+}
+
+/* The level's monsters: the game block's OWG_FOES a level (owgame.h's
+   foe_a, foe_b), each a group of one kind, placed the first time the
+   level is seen since the way in (spawn(): none with OWG_CALM, the
+   tests', unless OW_ENC says otherwise), and kept, where they wandered to, until then. What the
+   game block keeps of a group is its leader's square and its kind; how
+   many it is, it is told each time (g_size(): as many as battle_wander()
+   would roll at most for the party, one of them by the group's place in
+   the list; or, the group last fled from, as many as were left).
+
+   A group whose leader sees the hero wakes (mon_wake(): its members
+   people, from ISO_PARTY + 1 on, round the leader's square, each a sprite
+   of its kind's picture, deep_foes.s, in its colour), and one out of
+   sight sleeps again (mon_doze()), the leader's square kept: what the
+   party cannot see is not on the map, and does not move. Each takes a
+   turn at each of the party's steps, while the step plays (mon_more(), a
+   group at a call: src/iso/deepfoe.s's foe_go() is the turn, and says
+   what it is): in sight, it comes for them, and the fight begins
+   (fight_due) as soon as all of it is within the squares a fight round
+   them is on: on those squares (hand_off()), as it does if the hero
+   walks into one of them (bump()). What moved is shown at the
+   next step's screens, or, while the party stands, at once (mon_dirty).
+   A group just fled from leaves the party alone for CALM steps, but not
+   if it is walked into.
+
+   A member's sprite is dressed for its square when it moves: from then
+   till the next plan is shown, it stands where it was with its new
+   square's mask, which only a wall in front of it shows. */
+#define FOES     OWG_FOES
+/* (deepfoe.s has the game block's monsters at these.) */
+typedef char deepfoe_s_has_foe_a_at_cec5[
+    2 * (OWG_ADDR + offsetof(OwGame, foe_a) == 0xCEC5) - 1];
+typedef char deepfoe_s_has_foe_b_after[
+    2 * (offsetof(OwGame, foe_b) == offsetof(OwGame, foe_a) + 24) - 1];
+#define A_KEEPER 9                      /* (its picture) */
+#define APART    5                      /* placed no nearer either stairs */
+#define CALM     6
+#define WANDERERS 11                    /* (bestiary.c's wanderers[]) */
+#define NATIVES  10                     /* (and natives[]: two a biome) */
+
+/* bestiary.c's wanderers[]: each one's `from`; and what the map shows of
+   each, then of its natives[] (as src/ow/roam.s's k_art and k_colour) */
+static const unsigned char w_from[WANDERERS] = {
+    1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 7
+};
+static const unsigned char k_art[WANDERERS + NATIVES] = {
+    0, 1, 2, 3, 4, 4, 5, 5, 6, 7, 8,
+    1, 4, 6, 7, 0, 7, 8, 9, 6, 9
+};
+static const unsigned char k_colour[WANDERERS + NATIVES] = {
+    8, 3, 15, 7, 2, 10, 1, 15, 14, 4, 2,
+    7, 9, 5, 7, 9, 5, 7, 8, 12, 3
+};
+
+unsigned char mg[NV];                   /* each person's group, or MG_* */
+unsigned char g_n[FOES];                /* each group's members awake */
+unsigned char mon_base;                 /* the level's first, in foe_a */
+static unsigned char mt = FOES;         /* the next group to take a turn */
+static unsigned char mon_dirty;         /* moved since the plan was made */
+static unsigned char fight_due;         /* 1 + a group that has come */
+static unsigned char calm;              /* steps the fled group waits */
+static unsigned char gg, gk;            /* (the group, its kind, */
+static unsigned char gk_art, gk_col;    /* its picture and colour) */
+
+/* src/iso/deepfoe.s */
+extern unsigned char fg_x, fg_y, foe_calm;
+unsigned char foe_free(void);
+void __fastcall__ foe_mark(unsigned char g);
+unsigned char __fastcall__ foe_go(unsigned char g);
+unsigned char foe_sees(void);
+
+/* Person i, moved: its sprite's place, dressed for its square. */
+unsigned char __fastcall__ mon_show(unsigned char i)
+{
+    place(i, wx[i], wy[i]);
+    mon_dirty = 1;
+    return seen[i] = dress(i, wx[i], wy[i]);
+}
+
+static unsigned char span(signed char d)
+{
+    return d < 0 ? -d : d;
+}
+
+/* How many group gg (of kind gk) is. */
+static unsigned char g_size(void)
+{
+    unsigned char most;
+
+    if ((G->fled & OWG_FLED_WHO) == mon_base + gg + 1) {
+        return G->fled >> 5;
+    }
+    most = 2;                           /* (a native: one or two) */
+    if (gk < OWG_NATIVE) {
+        most = (unsigned char)((lv + G->depth + np - 2) / w_from[gk]);
+        if (!most) {
+            most = 1;
+        }
+        if (most > FOES_MAX) {
+            most = FOES_MAX;
+        }
+    }
+    return 1 + (unsigned char)(gg * 5 + G->depth * 3 + gk) % most;
+}
+
+/* Group g awake: its members round the leader's square, the leader on it
+   if it can be, as many as there are people free and squares. */
+void __fastcall__ mon_wake(unsigned char g)
+{
+    unsigned char i, n, k = 0, j = mon_base + g, cx, cy;
+    signed char dx, dy;
+
+    gg = g;
+    gk = OWG_FOE_KIND(G->foe_a[j], G->foe_b[j]);
+    n = g_size();
+    cx = gk;                            /* (the natives' after the */
+    if (cx >= OWG_NATIVE) {             /* wanderers') */
+        cx -= OWG_NATIVE - WANDERERS;
+    }
+    gk_art = MON_SHAPE + k_art[cx];
+    gk_col = k_colour[cx];
+    cx = (G->foe_a[j] & 63) + PAD;
+    cy = (G->foe_b[j] & 31) + PAD;
+    for (i = ISO_PARTY + 1; i < NV; ++i) {
+        if (k >= n) {
+            break;
+        }
+        if (mg[i] != MG_FREE) {
+            continue;
+        }
+        fg_x = cx;
+        fg_y = cy;
+        if (!foe_free()) {
+            for (dy = -2; dy <= 2; ++dy) {
+                for (dx = -2; dx <= 2; ++dx) {
+                    fg_x = cx + dx;
+                    fg_y = cy + dy;
+                    if (foe_free()) {
+                        goto found;
+                    }
+                }
+            }
+            break;
+        }
+found:
+        if (!k) {
+            foe_mark(g);
+        }
+        mg[i] = g;
+        shape[i] = gk_art;
+        wcol[i] = gk_col;
+        wx[i] = fg_x;
+        wy[i] = fg_y;
+        mon_show(i);
+        ++k;
+    }
+    g_n[g] = k;
+}
+
+void __fastcall__ mon_doze(unsigned char g)
+{
+    unsigned char i;
+
+    for (i = ISO_PARTY + 1; i < NV; ++i) {
+        if (mg[i] == g) {
+            mg[i] = MG_FREE;
+            seen[i] = 0;
+            wx[i] = wy[i] = 0;
+        }
+    }
+    g_n[g] = 0;
+    mon_dirty = 1;
+}
+
+
+/* The first of the level: the level's monsters, the first time. */
+static void spawn(void)
+{
+    unsigned char g, h, j, t, x, y, k, top, nat = 0;
+
+    if (G->land != ISLE_HOME) {         /* (over the sea, a quarter of */
+        nat = OWG_NATIVE + OW->ibiome[G->land] * 2;     /* them the */
+    }                                   /* land's own, as the engine's) */
+    k = lv + G->depth - 1;
+    for (top = 1; top < WANDERERS; ++top) {
+        if (w_from[top] > k) {
+            break;
+        }
+    }
+    for (g = 0; g < FOES; ++g) {
+        j = mon_base + g;
+        G->foe_a[j] = G->foe_b[j] = 0;
+        if (G->quiet & OWG_CALM) {
+            if (!OW_ENC) {
+                continue;
+            }
+        }
+        for (t = 255; t; --t) {
+            x = rand() & 63;
+            if (x >= DUN_W) {
+                continue;
+            }
+            y = rand() & 31;
+            if (local[LOCAL_AT(x, y)] != T_FLOOR) {
+                continue;
+            }
+            if (span(x - dun_up_x) < APART) {
+                if (span(y - dun_up_y) < APART) {
+                    continue;
+                }
+            }
+            if (span(x - dun_dn_x) < APART) {
+                if (span(y - dun_dn_y) < APART) {
+                    continue;
+                }
+            }
+            for (h = mon_base; h < j; ++h) {
+                if ((G->foe_a[h] & 63) == x) {
+                    if ((G->foe_b[h] & 31) == y) {
+                        break;
+                    }
+                }
+            }
+            if (h == j) {
+                break;
+            }
+        }
+        if (!t) {
+            continue;
+        }
+        if (nat && !(rand() & 3)) {
+            k = nat | (rand() & 1);
+        } else {
+            do {
+                k = rand() & 15;
+            } while (k >= top);
+        }
+        G->foe_a[j] = x | (k << 6);
+        G->foe_b[j] = y | ((k >> 2) << 5);
+    }
+}
+
+#pragma code-name (push, "ISOHI")
+
+/* A group's turn, while a step plays: 1 if there are more to take. */
+static unsigned char mon_more(void)
+{
+    if (mt >= FOES) {
+        return 0;
+    }
+    foe_calm = 0;
+    if (calm) {
+        if ((G->fled & OWG_FLED_WHO) == mon_base + mt + 1) {
+            foe_calm = 1;
+        }
+    }
+    if (foe_go(mt)) {
+        fight_due = mt + 1;
+    }
+    ++mt;
+    return 1;
+}
+
+#pragma code-name (push, "CODE")
+
+/* A step taken: the groups' turns to come, those of the last step's not
+   taken first; and the keeper, once the party has met it (owtown.c's
+   meet(): the talk, the first time it is walked into), as hostile as
+   they are, a fight once the hero is close and in its sight (FOES in
+   fight_due). */
+static void mon_step(void)
+{
+    while (mon_more()) {
+    }
+    mt = 0;
+    if (calm) {
+        --calm;
+    }
+    if (mg[ISO_PARTY] == MG_KEEPER) {
+        if (G->quiet & OWG_MET(dun)) {
+            fg_x = wx[ISO_PARTY];
+            fg_y = wy[ISO_PARTY];
+            if (foe_sees()) {
+                fight_due = FOES + 1;
+            }
+        }
+    }
+}
+
+#pragma code-name (pop)
+#pragma code-name (pop)
+
+/* A fight with group g, where it stands (hand_off()), back here after it
+   (by way of owtown: OWF_FOE). The loader's
+   icon is its leader, flashing in its colour. */
+static void fight(unsigned char g)
+{
+    unsigned char i, n = 0, f = 0;
+    unsigned char fx[FOES_MAX], fy[FOES_MAX];
+
+    if (g == FOES) {                    /* (the keeper: mon_step()) */
+        talk_to(ISO_PARTY);
+    }
+
+    for (i = NV - 1; i > ISO_PARTY; --i) {
+        if (mg[i] == g) {
+            fx[n] = wx[i];
+            fy[n] = wy[i];
+            ++n;
+            f = i;
+        }
+    }
+    fg_x = wx[f];
+    fg_y = wy[f];
+    foe_mark(g);
+    hand_off(fx, fy, n);
+    OWB->mode = OWB_FIGHT;
+    OWB->arg = OWF_FOE;
+    OWB->npc = mon_base + g;
+    OW_ICON_SRC = (unsigned int)(SPRITES + 64 * f);
+    OW_ICON_COL = wcol[f];
+    OW_ICON_MODE = OW_ICON_FLASH;
+    where();
+    go(owtown);
+}
+
+/* A step to (x, y), where a monster may be: a fight if it is. */
+static void bump(unsigned char x, unsigned char y)
+{
+    unsigned char i;
+
+    for (i = ISO_PARTY + 1; i < NV; ++i) {
+        if (mg[i] < FOES) {
+            if (wx[i] == x) {
+                if (wy[i] == y) {
+                    finish();
+                    fight(mg[i]);
+                }
+            }
+        }
+    }
+}
+
+/* The people of a level just come onto, after the party (people()): the
+   keeper where the way down would be, if it still lives (src/lib/dungeon.c's
+   T_MONSTER), in red; the level's monsters, placed the first time, and
+   those near woken. */
+static void crowd(void)
+{
+    unsigned char i, n = ISO_PARTY, m = 1 << (G->depth - 1);
+
+    memset(mg, MG_FREE, sizeof mg);
+    memset(g_n, 0, sizeof g_n);
+    memset(wx + ISO_PARTY, 0, NV - ISO_PARTY);
+    memset(wy + ISO_PARTY, 0, NV - ISO_PARTY);
+    if (local[LOCAL_AT(dun_dn_x, dun_dn_y)] == T_MONSTER) {
+        wx[n] = dun_dn_x + PAD;
+        wy[n] = dun_dn_y + PAD;
+        shape[n] = MON_SHAPE + A_KEEPER;
+        wcol[n] = COLOR_RED;
+        mg[n] = MG_KEEPER;
+        place(n, wx[n], wy[n]);
+    }
+    npeople = NV;
+    for (i = 0; i < NV - ISO_PARTY; ++i) {
+        byy[i] = ISO_PARTY + i;
+    }
+    for (i = 0; i < ISO_PARTY; ++i) {
+        byy[NV - ISO_PARTY + i] = i;
+    }
+    mon_base = (G->depth - 1) * FOES;
+    srand(G->game_turn + steps + G->depth);
+    if (!(G->foe_made & m)) {
+        G->foe_made |= m;
+        spawn();
+    }
+    calm = G->fled ? CALM : 0;
+    fight_due = 0;
+    for (mt = 0; mon_more(); ) {        /* (all asleep: those seen woken) */
+    }
+}
+
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+#else
 static void talk_to(unsigned char n)
 {
     const TownEnt *e = ents + who[n];
@@ -1093,10 +1912,11 @@ static void talk_to(unsigned char n)
     where();
     go(next);
 }
+#endif
 
 /* Whether a step onto (x, y) is out of Millford before Garrett has armed
-   the party (the game's rule: nobody leaves without a weapon; town.c's
-   gate_shut()). */
+   the party (the game's rule: nobody leaves without a weapon). */
+#ifndef ISO_DEEP
 static const char unarmed[] = "Garrett would see you armed first.";
 
 static unsigned char gate_shut(unsigned char x, unsigned char y)
@@ -1109,6 +1929,7 @@ static unsigned char gate_shut(unsigned char x, unsigned char y)
     }
     return tile_at(x, y) == T_EXIT;
 }
+#endif
 
 /* The engine's other keys, as it has them (src/ow/engine.c's typed()):
    I the party's screen (owparty), ? the keys (owtown), P a draught, M and
@@ -1129,6 +1950,7 @@ static const char s_nobody[] = "Nobody needs a draught.";
 static const char s_nodraughts[] = "No draughts left.";
 static const char s_drinks[] = " drinks a draught.";
 static const char s_nothing[] = "You dig, and find nothing.";
+#ifndef ISO_DEEP
 static const char s_taken[] = "You've already taken everything.";
 static const char s_draught[] = "You find a draught.";
 static const char s_find[] = "You find ";
@@ -1136,6 +1958,7 @@ static const char s_draughts[] = " draughts.";
 static const char s_gold[] = " gold.";
 static const char s_barred[] = "The king's guards bar the stair.";
 static const char s_stair[] = "Stairs down (+ to descend)";
+#endif
 static const char owparty[] = "owparty";
 static char said[40];
 
@@ -1253,8 +2076,272 @@ static void rebuild(unsigned char mode)
     go(s_boot);
 }
 
+#ifdef ISO_DEEP
+/* What the hero sees from where they stand (wx[0], wy[0]), into the
+   level's fog (src/iso/deep.s): what
+   is round them (fov(), drawn as the step sets out, deep_fix(), so that
+   the step's screens show it); along the corridors, and the room they
+   stand in, walls and all, when they have just come into it (rays()).
+   Those the main loop does while it waits on the step playing (fog_more():
+   the rays, the room's squares seen a row at a time, and what they saw
+   drawn a row at a time), or the next step first, the rays, if they were
+   not done; what is drawn so shows at the next step's screens, or, once
+   all is done while they stand, the screen redrawn (fog_dirty). rays()
+   is a ray at a call, twelve, then the room (rays_due counts them). */
+static unsigned char rays_due, fog_dirty;
+static void rays(void)
+{
+    if (--rays_due) {
+        deep_ray(rays_due - 1);
+    } else {
+        deep_room();
+    }
+}
+
+static void rays_all(void)
+{
+    while (rays_due) {
+        rays();
+    }
+}
+
+static void fov(void)
+{
+    rays_all();                         /* (the last step's, not yet done) */
+    deep_ox = wx[0] - PAD;
+    deep_oy = wy[0] - PAD;
+    deep_near();
+    rays_due = 13;
+}
+
+/* While the main loop waits: the rays, then the room seen and what they
+   saw drawn, a row at a time; 0 if all is done. */
+static unsigned char fog_more(void)
+{
+    if (rays_due) {
+        rays();
+        return 1;
+    }
+    if (deep_lit()) {
+        fog_dirty = 1;
+        return 1;
+    }
+    return 0;
+}
+
+#pragma code-name (push, "DEEPCODE")
+#pragma rodata-name (push, "DEEPDATA")
+
+/* The level's chests (src/lib/dungeon.c's dun_cx, dun_cy), each a bit of
+   the game block's looted[]: from (dun * MAX_DEEP + depth - 1) * 3 for the level's
+   first, or a sea cave's, from bits no dungeon has (src/ow/islmark.s),
+   its last level's first the chest at its end (q4k/isles.h's
+   ISL_END_BIT). One taken is drawn open (T_CHESTOPEN, the castle's set's
+   own, which deep.s draws as DG_OPEN): as the level is built (chests()),
+   or as the hero steps onto it (chest()), when its square is drawn again. It holds,
+   at even odds, a draught or gold, the gold worth more with the story and
+   the depth; the one at a sea cave's end is
+   owtown's to give (OWB_HOARD: shop.c's cave_hoard(), for the cave's
+   level), and the party comes back here after it. The castle's dungeon's
+   one chest is bit DUN_CASTLE_BIT and holds the king's Sigil: it is open
+   (taken) whenever the Sigil is held. */
+static const unsigned char isl_base[ISL_DEEP] = { 21, 38, 9 };
+static const char s_draught[] = "You find a draught.";
+static const char s_find[] = "You find ";
+static const char s_gold[] = " gold.";
+static const char s_sigil[] = "You find the Iron Sigil!";
+
+static unsigned char cb, cm;            /* (a chest's byte and bit) */
+
+static void chest_at(unsigned char i)
+{
+    if (dun == DUN_CASTLE) {
+        i += DUN_CASTLE_BIT;
+    } else {
+        i += cave ? isl_base[G->depth - 1]
+                  : (dun * MAX_DEEP + G->depth - 1) * DUN_CHESTS;
+    }
+    cb = i >> 3;
+    cm = 1 << (i & 7);
+}
+
+/* Level G->depth just built: the cave's level (and the monsters'), and
+   the chests taken before gone from it. */
+static void chests(void)
+{
+    unsigned char i;
+
+    lv = G->party_level;
+    if ((unsigned char)(dun - NUM_DUNGEONS) < ISL_CELLS) {
+        lv = cave = isl_peek(dun - NUM_DUNGEONS) & ISL_LEVEL;
+    }
+    for (i = 0; i < dun_chests; ++i) {
+        chest_at(i);
+        if (dun == DUN_CASTLE) {        /* (the Sigil's: open once it is */
+            if (G->items & IT_SIGIL) {  /* held, however it came) */
+                G->looted[cb] |= cm;
+            }
+        }
+        if (G->looted[cb] & cm) {
+            local[LOCAL_AT(dun_cx[i], dun_cy[i])] = T_CHESTOPEN;
+        }
+    }
+}
+
+/* The hero on a chest: taken. */
+static void chest(void)
+{
+    unsigned char i, a, x = wx[0] - PAD, y = wy[0] - PAD;
+    unsigned int n;
+
+    for (i = 0; i < dun_chests; ++i) {
+        if (dun_cx[i] != x) {
+            continue;
+        }
+        if (dun_cy[i] != y) {
+            continue;
+        }
+        chest_at(i);
+        G->looted[cb] |= cm;
+        local[LOCAL_AT(x, y)] = T_CHESTOPEN;
+        deep_redo();
+        fog_dirty = 1;
+        if (cave) {
+            if (G->depth == ISL_DEEP) {
+                if (!i) {               /* (ISL_END_BIT) */
+                    OWB->mode = OWB_HOARD;
+                    OWB->arg = cave;
+                    where();
+                    go(owtown);
+                }
+            }
+        }
+        ++G->game_turn;
+        if (dun == DUN_CASTLE) {        /* (closed: the Sigil not held) */
+            G->items |= IT_SIGIL;
+            if (G->quest_stage < Q_FOUND) {
+                G->quest_stage = Q_FOUND;
+            }
+            OW_NEWTASK = 1;             /* (the engine says so, once it */
+            say(s_sigil, COLOR_YELLOW); /* has the screen) */
+            return;
+        }
+        if (rand() & 1) {
+            if (G->potions < OWG_POTIONS_MAX) {
+                ++G->potions;
+            }
+            say(s_draught, COLOR_WHITE);
+        } else {
+            a = G->quest_stage > Q_SUMMONED ? G->quest_stage - 2 : 0;
+            n = (a << 2) + a + ((G->depth - 1) << 2) + 1
+                + (unsigned char)(rand() % 10);
+            OWG_GOLD_ADD(n);
+            strcpy(said, s_find);
+            utoa(n, said + 9, 10);
+            strcat(said, s_gold);
+            say(said, COLOR_YELLOW);
+        }
+        return;
+    }
+}
+
+#pragma rodata-name (pop)
+#pragma code-name (pop)
+
+/* The party on (nx, ny), all of them (a level just painted), or where they
+   stood (stood(): back from another program), and the level's keeper and
+   monsters (crowd()). */
+static void people(unsigned char nx, unsigned char ny)
+{
+    stood(nx, ny);
+    memset(seen, 0, sizeof seen);
+    shown_b = 0xFF;                     /* (the keeper to be dressed) */
+    party_ok = 0;
+    rays_due = 0;                       /* what they see from there, and */
+    fov();                              /* the level drawn so */
+    rays_all();
+    deep_light();
+    deep_squares();
+    deep_paint();
+    crowd();
+    at_square(wx[0], wy[0]);
+    camera(sx, sy);
+    cam_x = cx;
+    cam_y = cy;
+}
+
+/* Level G->depth of the dungeon built, and what has been seen of it
+   (the game block's OWG_FOG, from the way in from the world on); people()
+   draws it, once the party is on it. */
+static void level(void)
+{
+    dungeon_build(dun, G->depth);
+    chests();
+    deep_fogat = (unsigned char *)OWG_FOG + (G->depth - 1) * OWG_FOG_LEVEL;
+    deep_fogload();
+}
+
+/* + down the stairs and - up them, or out of the first level to the
+   world where the party went in: the next level
+   painted while the screen shows this one, then drawn whole. */
+static const char s_down[] = "Stairs down (+ to descend)";
+static const char s_up[]   = "Stairs up (- to climb)";
+static const char s_out[]  = "The way out (- to leave)";
+static void stair(unsigned char k)
+{
+    unsigned char t = tile_at(wx[0], wy[0]);
+
+    if (t == T_STAIRDN) {
+        if (k != '+') {
+            return;
+        }
+        ++G->depth;
+    } else if (t == T_STAIRUP) {
+        if (k != '-') {
+            return;
+        }
+        if (G->depth == 1) {
+            leave();
+        }
+        --G->depth;
+    } else {
+        if (k == '+') {
+            say(s_nothing, COLOR_WHITE);
+        }
+        return;
+    }
+    G->game_turn += steps;
+    steps = 0;
+    finish();
+    level();
+    if (t == T_STAIRDN) {
+        people(dun_up_x + PAD, dun_up_y + PAD);
+    } else {
+        people(dun_dn_x + PAD, dun_dn_y + PAD);
+    }
+    status();
+    walk(0, 1);
+}
+
+/* At the end of a step, on t: the stairs say which way they go. */
+static void arrived(unsigned char t)
+{
+    if (t == T_CHEST) {
+        chest();
+        return;
+    }
+    if (G->quiet & OWG_HIDE) {
+        return;
+    }
+    if (t == T_STAIRDN) {
+        say(s_down, COLOR_WHITE);
+    } else if (t == T_STAIRUP) {
+        say(G->depth == 1 ? s_out : s_up, COLOR_WHITE);
+    }
+}
+#else
 /* +: the town's hidden gold or draughts (assets/loot.txt) on the hero's
-   square, once (the engine's t_look(), src/ow/place.h's loot_found()):
+   square, once:
    otherwise nothing, and no dead rise in a town. */
 static unsigned char took;              /* (dig() took something) */
 
@@ -1311,7 +2398,7 @@ static void dig(unsigned char stepped)
     say(s_nothing, COLOR_WHITE);
 }
 
-/* + on the castle's stair (the engine's t_use()): down to the dungeon
+/* + on the castle's stair: down to the dungeon
    below it, once the king has sent the party for his Sigil, by way of the
    engine, which starts it from the top (OWG_GATE: not where it was). */
 static void stair(void)
@@ -1326,10 +2413,17 @@ static void stair(void)
     G->x = OWG_GATE;
     go(0);
 }
+#endif
 
 static void command(unsigned char k)
 {
     switch (k) {
+#ifdef ISO_DEEP
+    case '+':
+    case '-':
+        stair(k);               /* (returns if there are none) */
+        break;
+#else
     case '+':
         if (tile_at(wx[0], wy[0]) == T_STAIRDN) {
             stair();            /* (returns if barred) */
@@ -1337,6 +2431,7 @@ static void command(unsigned char k)
             dig(0);
         }
         break;
+#endif
     case 'i':
         OWB->mode = OWB_PARTY;
         where();
@@ -1398,6 +2493,7 @@ static void command(unsigned char k)
     }
 }
 
+#ifndef ISO_DEEP
 /* Whether the loot on the game's square (x, y) has been taken. */
 static unsigned char taken(unsigned char x, unsigned char y)
 {
@@ -1443,9 +2539,10 @@ static void open_chests(unsigned char b)
     }
 }
 
+#endif
+
 /* Standing: everyone shown shifts their feet, between the two frames of
-   their shape, every sixteen jiffies, as the engine's people do (town.c's
-   t_idle()). (Not while walking, whose frames have enough to do.) The
+   their shape, every sixteen jiffies. (Not while walking, whose frames have enough to do.) The
    hero's marker stays as it is. */
 static void fidget(void)
 {
@@ -1469,6 +2566,7 @@ static void fidget(void)
     }
 }
 
+#ifndef ISO_DEEP
 /* At the end of a step, on t: a chest of the castle's opened by stepping
    on it, or the stair's sign. */
 static void arrived(unsigned char t)
@@ -1507,26 +2605,58 @@ static void on_stair(void)
     }
 }
 
+#endif
+
 #pragma code-name (pop)
 
 /* The program's names on the disk: its read-only data's, which is not in
    that data (RODATA is in owiso.hi, not here until it is loaded). */
+#ifdef ISO_DEEP
+static char hi_file[] = "owdeep.hi";
+static char lo_file[] = "owdeep.lo";
+
+/* The dungeons' names, for "Entering ...". */
+static const char s_entering[] = "Entering ";
+static const char dn_crown[] = "the Hollow Crown";
+static const char dn_stair[] = "the Drowned Stair";
+static const char dn_pit[]   = "Blackpit";
+static const char dn_cave[]  = "a sea cave";
+static const char dn_gaol[]  = "the castle's dungeon";
+static const char *const dungeon_names[NUM_DUNGEONS + 2] = {
+    dn_crown, dn_stair, dn_pit, dn_cave, dn_gaol
+};
+#else
 static char hi_file[] = "owiso.hi";
+#endif
 
 int main(void)
 {
     unsigned char k, nx, ny, i, b, redraw, gate;
     const TownEnt *e;
 
+#ifdef ISO_DEEP
+    deep_stack();                       /* (src/iso/deep.s: first) */
+#endif
     while (!ow_cload(hi_file, 0)) {     /* RODATA, from $4D40 */
     }
+#ifdef ISO_DEEP
+    while (!ow_cload(lo_file, 0)) {     /* LOW, from $B300 */
+    }
+#endif
     unpack(iso_text, TEXTCH, ISO_TEXTLEN);  /* (ISOONCE: first, before */
     unpack(iso_figs, FIGS, ISO_FIGLEN);     /* anything is made over it) */
     VIC.spr_ena = 0;
     VIC.ctrl1 &= 0x6F;                  /* the screen off while it is made
                                            (bit 7 clear: below) */
+#ifdef ISO_DEEP
+    dun = G->place;
+    lore_seed = G->seed;
+    header();
+    level();
+#else
     town = G->place;
     load_town();
+#endif
     VIC.bordercolor = COLOR_BLACK;
     VIC.bgcolor0 = IT->pal[0];
     VIC.bgcolor1 = IT->pal[1];
@@ -1549,6 +2679,21 @@ int main(void)
     /* The party, all on the hero's square: at the gate, or where they
        stood (back from a talk, a shop or an inn). */
     np = G->party_count;
+#ifdef ISO_DEEP
+    gate = OWB->mode != OWB_BACK;       /* (at the top of the first level: */
+    nx = dun_up_x + PAD;                /* the way in) */
+    ny = dun_up_y + PAD;
+    if (!gate) {
+        nx = G->x + PAD;
+        ny = G->y + PAD;
+    }
+    OWB->mode = OWB_NONE;
+    for (i = 0; i < np; ++i) {
+        shape[i] = G->party[i].cls;
+        wcol[i] = OWG_DRESS(G->tunic[i]);
+    }
+    people(nx, ny);
+#else
     nx = IT->start_x;
     ny = IT->start_y;
     gate = OWB->mode != OWB_BACK;
@@ -1562,9 +2707,8 @@ int main(void)
         ny = sty;
     }
     OWB->mode = OWB_NONE;
+    stood(nx, ny);
     for (i = 0; i < np; ++i) {
-        wx[i] = nx;
-        wy[i] = ny;
         shape[i] = G->party[i].cls;
         wcol[i] = OWG_DRESS(G->tunic[i]);
     }
@@ -1602,10 +2746,29 @@ int main(void)
     for (i = 0; i < ISO_PARTY; ++i) {
         byy[npeople - ISO_PARTY + i] = i;
     }
+#endif
     cx_max = (IT->mapw - 40) * 8;
     cy_max = (IT->maph - MAPROWS) * 8;
     names();
     mx_bg = IT->pal[0];
+#ifdef ISO_DEEP
+    status();
+    if (gate) {                         /* in from the world */
+        if (!(G->quiet & OWG_HIDE)) {
+            strcpy(said, s_entering);
+            k = dun;
+            if (cave) {
+                k = NUM_DUNGEONS;
+            }
+            if (dun == DUN_CASTLE) {
+                k = NUM_DUNGEONS + 1;
+            }
+            strcat(said, dungeon_names[k]);
+            strcat(said, ".");
+            say(said, COLOR_WHITE);
+        }
+    }
+#else
     k = ISO_BLD(sq[wy[0] * IT->w + wx[0]]);
     if (k) {                            /* (back in a building: open) */
         open_building(k);
@@ -1614,6 +2777,7 @@ int main(void)
     if (gate) {
         say(town_name(), COLOR_YELLOW);         /* in at the gate */
     }
+#endif
     owt_music_on();                     /* the engine's tune, carried on */
     if (G->quiet & 2) {
         sfx_toggle();                   /* (the effects off, as the engine */
@@ -1648,10 +2812,27 @@ int main(void)
                            quit here. (At the gate, what was typed ahead
                            is kept, to walk on with.) */
         POKE(0xC6, 0);
+#ifdef ISO_DEEP
+        if (tile_at(wx[0], wy[0]) == T_CHEST) {
+            chest();            /* (a fight ended on it) */
+        }
+#endif
     }
 
     for (;;) {
         service();
+#ifdef ISO_DEEP
+        if (!bl_left) {                 /* (the room come into, lit a row */
+            if (fq_i == fq_n) {         /* at a time while the step plays, */
+                k = mx_cur ? 1 : 0;     /* and two frames of the one */
+                if (sc_f + 2 <= sc_n[k]) {  /* playing left, at least; */
+                    if (!fog_more()) {      /* then the monsters' turns) */
+                        mon_more();
+                    }
+                }
+            }
+        }
+#endif
         if (due) {
             continue;                   /* no next step yet, */
         }
@@ -1664,6 +2845,12 @@ int main(void)
         if (fq_i != fq_n) {
             continue;
         }
+#ifdef ISO_DEEP
+        if (fight_due) {                /* (a group has come for them) */
+            finish();
+            fight(fight_due - 1);       /* (never returns) */
+        }
+#endif
         k = held();
         if (k) {
             POKE(0xC6, 0);              /* a tap is a step, not two */
@@ -1674,8 +2861,29 @@ int main(void)
             if (!idle()) {
                 continue;
             }
-            PROBE[6] = wx[0] - ISO_PAD; /* (the hero's square, as the */
-            PROBE[7] = wy[0] - ISO_PAD; /* game's map has it) */
+#ifdef ISO_DEEP
+            if (fog_more()) {           /* (and while they stand, then */
+                continue;               /* what was drawn shown) */
+            }
+            if (fog_dirty) {
+                fog_dirty = 0;
+                walk(0, 1);
+                continue;
+            }
+            if (mon_more()) {           /* (the monsters' turns, and what */
+                continue;               /* moved shown) */
+            }
+            if (mon_dirty) {
+                mon_dirty = 0;
+                walk(0, 0);
+                continue;
+            }
+#endif
+            PROBE[6] = wx[0] - PAD;     /* (the hero's square, as the */
+            PROBE[7] = wy[0] - PAD;     /* game's map has it) */
+#ifdef ISO_DEEP
+            PROBE[5] = 0xD0 + G->depth; /* (owdeep, and on which level) */
+#endif
             PROBE[2] = 2;               /* (for tests: standing still, */
             fidget();                   /* nothing typed left, as the */
             if (!marked) {              /* engine has it) */
@@ -1733,6 +2941,9 @@ int main(void)
                 }
             }
         }
+#ifdef ISO_DEEP
+        bump(nx, ny);                   /* (a monster there: a fight) */
+#endif
         if (!(sq[ny * IT->w + nx] & ISO_WALK)) {
             for (i = ISO_PARTY; i < npeople; ++i) {
                 if (wx[i] == nx) {
@@ -1743,20 +2954,24 @@ int main(void)
             }
             continue;
         }
+#ifndef ISO_DEEP
         if (gate_shut(nx, ny)) {
             sfx_play(SFX_NO);
             say(unarmed, COLOR_CYAN);
             continue;
         }
+#endif
         {
-            b = ISO_BLD(sq[ny * IT->w + nx]);
             redraw = 0;
+#ifndef ISO_DEEP
+            b = ISO_BLD(sq[ny * IT->w + nx]);
             if (b && b != open_b) {     /* the roof off as he steps in, */
                 finish();               /* the steps before all shown */
                 open_building(b);
                 party_ok = 0;
                 redraw = 1;
             }
+#endif
             for (i = 0; i < np; ++i) {
                 ox[i] = wx[i];
                 oy[i] = wy[i];
@@ -1764,11 +2979,27 @@ int main(void)
             step(nx, ny);
             ++steps;
             sfx_step(tile_at(nx, ny));  /* a footstep, by the ground */
+#ifdef ISO_DEEP
+            fov();                      /* what they will see from there, */
+            deep_fix();                 /* drawn for the step's screens */
+            mon_step();                 /* (the monsters' turns to come) */
+            mon_dirty = 0;              /* (what moved: this step shows it) */
+            if (mg[ISO_PARTY] == MG_KEEPER) {   /* (the keeper, once seen: */
+                if (!seen[ISO_PARTY]) { /* walk() dresses it) */
+                    i = sq[wy[ISO_PARTY] * IT->w + wx[ISO_PARTY]];
+                    if (SQ_GLYPH(i) != DG_UNSEEN) {
+                        shown_b = 0xFF;
+                    }
+                }
+            }
+            fog_dirty = 0;              /* (all drawn so far: the step's */
+#endif                                  /* screens show it) */
             walk(STEPF, redraw);
             k = tile_at(nx, ny);
             if (k == T_EXIT) {
                 leave();                /* (never returns) */
             }
+#ifndef ISO_DEEP
             if (b != open_b) {          /* and on as he is out */
                 finish();
                 open_building(b);
@@ -1779,6 +3010,7 @@ int main(void)
                 }
                 walk(0, 1);
             }
+#endif
             if (msg_up) {
                 status();
             }

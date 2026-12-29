@@ -23,6 +23,8 @@
 #pragma rodata-name (push, "CHDATA2")
 static const char msg_reward[]   = "The king rewards you 1,000 gold!";
 static const char msg_praise[]   = "The king praises your valour.";
+static const char msg_dagger[]   = "Garrett gives you a dagger.";
+static const char msg_bow[]      = "Garrett gives you a hunting bow.";
 #pragma rodata-name (pop)
 /* And these in CHDATA3, for the room in MAIN the talk's branches took. */
 #pragma rodata-name (push, "CHDATA3")
@@ -40,8 +42,8 @@ unsigned char talking_to;
    for a warrior, a hunting bow (and a quiver's worth) for an archer, a
    staff for a wizard. With one of them, he says which. */
 static const char *const armed[NUM_CLASSES + 1] = {
-    "Garrett gives you a dagger.",
-    "Garrett gives you a hunting bow.",
+    msg_dagger,
+    msg_bow,
     "Garrett gives you a staff.",
     "Garrett arms each of you.",
 };

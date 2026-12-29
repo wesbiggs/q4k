@@ -50,10 +50,10 @@
 
 /* A town of an island is TOWN_PROC + 1 + its cell, a dungeon NUM_DUNGEONS
    + its cell: generated as a continent's are, as if a land of their own,
-   ISL_LAND + the cell (town.c, ow_isles.c). */
+   ISL_LAND + the cell (owiso.c, ow_isles.c). */
 #define ISL_LAND    5
 #define ISL_END_BIT 9           /* the looted[] bit of the chest at the end
-                                   (src/ow/islmark.s's isl_base) */
+                                   (src/owiso.c's isl_base) */
 #define ISL_DEEP    3           /* a sea cave's levels: no keeper at the
                                    bottom, one or two chests on each, and
                                    the one at the end of the last; gone

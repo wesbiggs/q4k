@@ -4,11 +4,9 @@
  *
  * The overworld -- Keldmarch and the continents across the sea, streamed
  * into a window round the hero as they walk and sail -- and the ships.
- * Loaded into the slot at the start, and again on the way out of a town or
- * a dungeon (engine.h); its BSS is
- * the overworld as it was left, so coming back is putting the window back
- * (from the REU, or built again from the vault) round where the hero went
- * in. Built with --code-name OVWCODE.
+ * Loaded into the slot as the engine starts (engine.h), a new game's or
+ * out of a town, a dungeon or a fight, and the window built from the vault
+ * round where the party is (w_enter()). Built with --code-name OVWCODE.
  */
 
 #include <stddef.h>
@@ -81,10 +79,6 @@ unsigned char wy;
 
 /* Each continent's places (its story place, then its town), its biome. */
 static unsigned char ipx[4][2], ipy[4][2], ibiome[4];
-
-/* This run of the engine has the bootstrap's world (take_world()), and the
-   window is to be built afresh, not put back: the first time in. */
-static unsigned char taken, fresh;
 
 /* --- The continent that is kept ------------------------------------------
 
@@ -166,7 +160,7 @@ void __fastcall__ need_isle(unsigned char d)
 
 /* --- What the party has seen of the land ------------------------------------
 
-   As the dungeons' fog (dungeon.c), but out in the open: a bit a square of
+   As the dungeons' fog (owdeep's), but out in the open: a bit a square of
    home and of each continent (owgame.h's OWG_WFOG, under the KERNAL, written
    straight through and read with sm_vcopy), and a square never seen is the
    set's `dark` in WORLD (load_run(), below), which is what is drawn; the
@@ -440,7 +434,7 @@ static unsigned char ship_hid;
 /* The monsters that roam the overworld (roam.s, under the KERNAL, called
    through roamcall.s): what roam(op) is told, and what it says. */
 unsigned char __fastcall__ roam(unsigned char op);
-#define R_ENTER 0               /* back on the overworld (the screen off) */
+#define R_ENTER 0               /* on the overworld (the screen off) */
 #define R_CLEAR 1               /* into a place: none */
 #define R_ROLL  2               /* a step's end: their turn, and a roll */
 #define R_MOVE  3               /* a step's end with no roll: their turn */
@@ -642,8 +636,7 @@ static unsigned char wf_next(void)
 }
 
 /* What the look has shown on the screen, drawn into the screen on show
-   (wfog.s's wf_draw()), as the dungeons' fog draws while the hero stands
-   still: only ever with the hero standing, at the end of a step or after.
+   (wfog.s's wf_draw()): only ever with the hero standing, at the end of a step or after.
    Then no box. */
 void wf_draw(void);
 static void wf_paint(void)
@@ -830,12 +823,24 @@ static void job_add(unsigned char kind, unsigned int a, unsigned char b)
 
 /* Whatever of the queue fits in what is left of this frame: the raster
    lines before the interrupt at 252, which starts the next. (ov_idle: the
-   core calls it at the end of every frame on the overworld.) */
+   core calls it at the end of every frame on the overworld.) And first,
+   once, that the sea cave just left is gone (islmark.s's isl_gone(), as
+   the engine starts, after owdeep: said
+   here, where the window is up, not by w_enter(), whose words the party's
+   lines drawn after it would cover). */
+#pragma rodata-name (push, "OVWCODE")  /* (OW-DATA has no room) */
+static const char fell[] = "The sea cave collapses!";
+#pragma rodata-name (pop)
+
 void w_idle(void)
 {
     unsigned int r, t, n = PEEK(0x2A6) ? 312 : 263;     /* PAL or NTSC */
     unsigned char k;
 
+    if (isl_fell) {
+        isl_fell = 0;
+        sm_say(fell);
+    }
     roam(R_IDLE);               /* the monsters about (or their fight) */
     if (ship_hid && ship_seen()) {
         show_ships();           /* its square seen: the ship out of the */
@@ -1088,78 +1093,34 @@ static void step_world(void)
 
 /* --- Going in and out of places --------------------------------------- */
 
-/* The screen off, and the overworld put away if that is where you are: the
-   window finished first, since what the REU keeps it puts back, and a
-   place's map must not get the overworld's jobs. A continent on its way
-   into the slot is seen in or dropped: a place's map is built in local[],
-   where a continent is too. */
+/* Out of the overworld, for a place's program (engine.c's into_town(),
+   into_dungeon()): the monsters about stay out here, and this is where the
+   party comes back to. Nothing else is put away: the engine is loaded
+   again on the way out, and the window built again. */
 static void w_leave(void)
 {
-    leave_area();
-    if (area != AREA_HOME) {
-        return;
-    }
-    roam(R_CLEAR);              /* the monsters about stay out here */
-    if (after) {
-        stream(dirdx[after - 1], dirdy[after - 1]);
-        after = 0;
-    }
-    while (job_head != job_tail) {
-        job_run();
-    }
+    roam(R_CLEAR);
     out_wx = wx;
     out_wy = wy;
-    while (gen_state == 3) {
-        gen_run(sm_frame);
-    }
-    if (gen_state == 1) {
-        gen_state = 0;          /* seek() starts it again, back outside */
-    }
-#ifdef OW_REU
-    sm_reu_keep(1);             /* the window, edges and all, into the REU */
-#endif
 }
 
-/* Into a town or a dungeon: its overlay takes over (town.c's t_enter(),
-   dungeon.c's d_enter()). */
-static void to_town(unsigned char index)
+/* Just loaded into the slot (the screen is off): the overworld, round where
+   the party comes out of a place or starts (the core sets out_wx, out_wy
+   from the hand-off block), its window built from the vault. */
+void w_enter(void)
 {
-    w_leave();
-    town_index = index;
-    ov_want = OV_TOWN;
-}
-
-static void to_dungeon(unsigned char index)
-{
-    w_leave();
-    dun_index = index;
-    ov_want = OV_DUNGEON;
-}
-
-/* Back on the overworld where the hero went in (the screen is off): the window as it was, edges and all, from the REU,
-   or built again from the vault. The first time in, from the bootstrap's
-   world. */
-static void back_home(void)
-{
-    area = AREA_HOME;
-    sm_npc_n = 0;               /* the place's people stay in it */
-    tileset(ts_overworld);
-    sm_torus = 1;
-    area_w = area_h = 64;
+    wf_hitv = wf_hit;           /* (wfog.s's look, in OW-DATA, calls it) */
+    wf_fillv = wf_fill;
+    wf_ramp = wf_ram;
+    wf_fetch((unsigned char *)OWG_WFOG, wf_ram, OWG_WFOG_HOME);
+    memcpy(ipx, OW->ipx, sizeof ipx);
+    memcpy(ipy, OW->ipy, sizeof ipy);
+    memcpy(ibiome, OW->ibiome, sizeof ibiome);
+    tileset();
     wx = out_wx;
     wy = out_wy;
     play_world();
-#ifdef OW_REU
-    if (!fresh) {
-        sm_reu_keep(0);         /* the window as it was, edges and all */
-    } else {
-        fill_window();
-        sm_shores();            /* (show_area leaves them to the REU) */
-    }
-#else
     fill_window();              /* (show_area works out the edges) */
-#endif
-    fresh = 0;
     if (boat) {                 /* (started in one: a save, a fight) */
         VIC.spr0_color = COLOR_BROWN;
         sm_sprite(hero_frame(DIR_RIGHT, 0));
@@ -1172,31 +1133,6 @@ static void back_home(void)
                                    what is about on the screen's edges */
     show_ships();               /* (and them after the ship) */
     show_area(wx & 127, wy & 127);
-}
-
-/* Just loaded into the slot: the overworld, round where the hero went in
-   (or starts: the core sets out_wx, out_wy from the hand-off block). */
-#pragma rodata-name (push, "OVWCODE")  /* (OW-DATA has no room) */
-static const char fell[] = "The sea cave collapses!";
-#pragma rodata-name (pop)
-
-void w_enter(void)
-{
-    if (!taken) {
-        taken = fresh = 1;
-        wf_hitv = wf_hit;       /* (wfog.s's look, in OW-DATA, calls it) */
-        wf_fillv = wf_fill;
-        wf_ramp = wf_ram;
-        wf_fetch((unsigned char *)OWG_WFOG, wf_ram, OWG_WFOG_HOME);
-        memcpy(ipx, OW->ipx, sizeof ipx);
-        memcpy(ipy, OW->ipy, sizeof ipy);
-        memcpy(ibiome, OW->ibiome, sizeof ibiome);
-    }
-    back_home();
-    if (isl_fell) {             /* out of a sea cave, which is gone now */
-        isl_fell = 0;           /* (islmark.s's isl_gone()) */
-        sm_say(fell);
-    }
 }
 
 /* The refusals' words, in the overlay (OW-DATA has little room). */
@@ -1287,7 +1223,7 @@ const unsigned char dungeon_key[NUM_DUNGEONS] = {
    its four ports' towns (game.h's TOWN_PORT); a continent's its story
    place (a town or a dungeon, by the seed's
    shuffle), then its own town. The names are the overlay's own copies:
-   the towns' and the dungeons' are in their overlays. */
+   owiso and owdeep have theirs. */
 #define PK_TOWN    1
 #define PK_DUNGEON 2
 static unsigned char pk, pa;
@@ -1330,8 +1266,8 @@ static const unsigned char home_pa[HOME_SPOTS] = {
     TOWN_MILLFORD, TOWN_CASTLE, 0, 0, TOWN_PROC,
     TOWN_PORT, TOWN_PORT + 1, TOWN_PORT + 2, TOWN_PORT + 3
 };
-/* Home's ports (game.h's TOWN_PORT), Kingsport first: the town overlay's
-   too (engine.h). The names in the engine's spare room past the screens,
+/* Home's ports (game.h's TOWN_PORT), Kingsport first. The names in the
+   engine's spare room past the screens,
    HICODE: OW-DATA has no room for them, and nor has the slot. */
 #pragma rodata-name (push, "HICODE")
 static const char pp0[] = "Kingsport";
@@ -1339,7 +1275,7 @@ static const char pp1[] = "Port Fairweather";
 static const char pp2[] = "Fishcote";
 static const char pp3[] = "Cliffhaven";
 #pragma rodata-name (pop)
-const char *const port_name[NUM_HOME_PORTS] = { pp0, pp1, pp2, pp3 };
+static const char *const port_name[NUM_HOME_PORTS] = { pp0, pp1, pp2, pp3 };
 
 static const char *place_here(void)
 {
@@ -1464,7 +1400,8 @@ static void to_dungeon_pa(void)
             return;
         }
     }
-    to_dungeon(pa);
+    w_leave();
+    into_dungeon(pa);
 }
 #pragma code-name (pop)
 
@@ -1474,8 +1411,6 @@ unsigned char __fastcall__ w_use(unsigned char k)
     switch (k) {
     case OVU_STEP:              /* L: the view has moved a square */
         view_step();
-        /* fall through */
-    case OVU_LOOK:
         return 1;
     case OVU_HOME:              /* the view back on the party (the core */
     case OVU_END:               /* has put wx, wy back): what the window */
@@ -1496,7 +1431,8 @@ unsigned char __fastcall__ w_use(unsigned char k)
                     isl_mark(pa - (TOWN_PROC + 1));
                 }
             }
-            to_town(pa);
+            w_leave();
+            into_town(pa);
         } else {
             to_dungeon_pa();
         }

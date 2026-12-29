@@ -2,7 +2,7 @@
 /*
  * The multicolour arena: pick a fight with anything, on any ground, and
  * have it fought by the fight module (include/q4k/fight.h, src/fight/) --
- * a field of multicolour metatiles, with the party, the monsters and the
+ * a field seen aslant, as the towns are, with the party, the monsters and the
  * shots all sprites.
  *
  * This program is only the menu, and the example of how a fight is called:

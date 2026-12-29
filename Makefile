@@ -11,6 +11,7 @@
 #   make            build everything: dist/openworld.d81, dist/owarena.d64
 #   make run        launch PROG in VICE (default openworld; PROG=owarena)
 #   make playtown   play-test one town: TOWN=castle or made5 (AT=x,y), then F3
+#   make playdeep   play-test a dungeon: DUN=crown, stair or pit, then F3
 #   make test       headless run, diff every case against its golden
 #   make bless      accept current output as the new goldens
 #   make assets     regenerate the C and assembly built from assets/
@@ -67,7 +68,7 @@ HIMODS   := arms panel actor quest ow_figure
 # constants and costs about a tenth of their size: the screens of text lose
 # nothing by it. Not the generators, whose timing was measured with it.
 # Changing this list needs the objects rebuilt: flags are not dependencies.
-SMALLMODS  := shop inn help arms talk gift ow_tmap ow_plook ow_back ow_next
+SMALLMODS  := shop inn help arms talk gift ow_tmap ow_plook ow_next
 $(foreach m,$(SMALLMODS),$(eval $(BUILD)/lib/$(m).o: OPT := -Or))
 
 # What copies the character set in (charset_define.o's charset_install())
@@ -78,11 +79,9 @@ LIBSRC   := $(wildcard src/lib/*.c) $(wildcard src/lib/*.s)
 LIBOBJ   := $(patsubst src/lib/%.c,$(BUILD)/lib/%.o,$(wildcard src/lib/*.c)) \
             $(patsubst src/lib/%.s,$(BUILD)/lib/%.o,$(wildcard src/lib/*.s))
 
-# dungeon.c, sfx.s and the towns' maps are built into the engine instead
-# (ow_dungeon.o, ow_sfx.o, ow_town_maps.o, below), and nothing links the
-# library's copies.
-LIBOBJ   := $(filter-out $(BUILD)/lib/dungeon.o $(BUILD)/lib/sfx.o \
-              $(BUILD)/lib/town_maps.o,$(LIBOBJ))
+# sfx.s is built into the engine instead (ow_sfx.o, below), dungeon.c into
+# owdeep (iso/dungeon.o), and nothing links the library's copies.
+LIBOBJ   := $(filter-out $(BUILD)/lib/dungeon.o $(BUILD)/lib/sfx.o,$(LIBOBJ))
 
 # The segments the modules of the screens of text (owtown, owtalk) and the
 # towns' tables are compiled into: names the game's engines once had, which
@@ -100,7 +99,7 @@ ifneq ($(strip $(LIBOBJ)),)
 LIB      := $(BUILD)/q4k.lib
 endif
 
-.PHONY: all run playtown test bless clean dirs assets
+.PHONY: all run playtown playdeep test bless clean dirs assets
 .SECONDARY: $(BUILD)/$(PROG).o
 
 # The open world's memory map, a page drawn from the links below.
@@ -121,15 +120,16 @@ $(BUILD)/lib/ow_cache.o $(BUILD)/lib/ow_cinit.o $(BUILD)/lib/ow_run.o: include/q
 # an asset and the next make regenerates whatever depended on it.
 
 GEN_TILES := include/q4k/tiles.h include/q4k/tiles.inc src/lib/tiles_data.c
-GEN_TOWN  := include/q4k/town_data.h src/lib/town_data.c src/lib/town_maps.c
+GEN_TOWN  := include/q4k/town_data.h src/lib/town_data.c
 GEN_NAMES := include/q4k/names_data.h
 GEN_FONT  := src/lib/font_data.c
 GEN_CVT   := assets/q4k-serif.cvt
 GEN_LOOT  := include/q4k/loot_data.h src/lib/loot_data.c
 GEN_MUSIC := src/sid/theme_data.s
 GEN_TUNES := include/q4k/music_map.h src/lib/music_map.c
-GEN_OW    := src/lib/ow_data.s src/lib/ow_figs.s src/ow/town_art.s
-GEN_FIGHT := src/fight/fight_data.s src/ow/foe_art.s src/ow/roam_art.s
+GEN_OW    := src/lib/ow_data.s src/lib/ow_figs.s
+GEN_FIGHT := src/fight/fight_data.s src/ow/roam_art.s \
+             src/iso/deep_foes.s
 GEN_OWFONT := src/ow/ow_font.s
 GEN_OWICONS := src/ow/ow_icons.inc
 GEN_OWPFONT := src/ow/ow_pfont.inc
@@ -140,6 +140,7 @@ ISOTOWNS  := millford castle wardlow ashcombe
 # too, every one, each into w.N.
 ISOMADE   := $(shell sed -n 's/^town \(made[0-9]*\) \*$$/\1/p' assets/towns.txt)
 ISO_NUM    = $(shell sed -n "s/^.define TOWN_$$(echo $(1) | tr a-z A-Z)  *\([0-9]*\).*/\1/p" include/q4k/town_data.h)
+GEN_DEEP  := src/iso/deep_data.s src/iso/deep_data.h src/iso/deep_data.inc
 GEN_ISO   := src/iso/iso_data.s src/iso/iso_data.h include/q4k/isotowns.h $(patsubst %,src/iso/t_%.s,$(ISOTOWNS) $(ISOMADE))
 
 # Where the letters come from. FONT_SOURCE is "rom" for the machine's own
@@ -156,7 +157,7 @@ FONT_STYLE  ?= bold
 
 assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
         $(GEN_LOOT) $(GEN_MUSIC) $(GEN_TUNES) $(GEN_OW) $(GEN_FIGHT) \
-        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT) $(GEN_ISO)
+        $(GEN_OWFONT) $(GEN_OWICONS) $(GEN_OWPFONT) $(GEN_ISO) $(GEN_DEEP)
 
 # A generator that writes several files is a grouped target (&:): with a
 # plain `:`, make -j runs it once for each file it finds out of date, the
@@ -164,8 +165,7 @@ assets: $(GEN_TILES) $(GEN_TOWN) $(GEN_NAMES) $(GEN_FONT) $(GEN_CVT) \
 $(GEN_TILES) &: assets/tiles.txt tools/mktiles.py
 	tools/mktiles.py
 
-$(GEN_TOWN) &: assets/towns.txt assets/tiles.txt assets/npcs.json tools/mktowns.py \
-             tools/rle.py
+$(GEN_TOWN) &: assets/towns.txt assets/tiles.txt assets/npcs.json tools/mktowns.py
 	tools/mktowns.py
 
 $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
@@ -176,9 +176,14 @@ $(GEN_LOOT) &: assets/loot.txt assets/towns.txt \
 # The towns in the oblique view (owiso, src/owiso.c): drawn by
 # tools/mkiso.py from assets/iso.txt, each into a file of its own.
 $(GEN_ISO) &: assets/iso.txt assets/towns.txt assets/tiles.txt \
-             assets/monsters.txt assets/isofigs.txt src/fight/corners.s assets/overworld.txt tools/mkiso.py \
+             assets/monsters.txt assets/isofigs.txt src/iso/corners.s assets/overworld.txt tools/mkiso.py \
              src/lib/font_data.c tools/mkowfont.py
 	tools/mkiso.py $(ISOTOWNS) $(ISOMADE)
+
+# What owdeep paints the dungeons' levels with: tools/mkdeep.py's table of
+# characters from assets/iso_deep.txt.
+$(GEN_DEEP) &: assets/iso_deep.txt tools/mkdeep.py tools/mkiso.py
+	tools/mkdeep.py --emit
 
 $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 	tools/mkmusic.py
@@ -186,8 +191,7 @@ $(GEN_MUSIC): assets/theme.txt tools/mkmusic.py
 $(GEN_TUNES) &: assets/music.txt tools/mksid.py
 	tools/mksid.py map
 
-$(GEN_OW) &: assets/overworld.txt $(wildcard assets/*_tiles.txt) \
-           assets/common_tiles.txt assets/tiles.txt assets/monsters.txt \
+$(GEN_OW) &: assets/overworld.txt assets/tiles.txt assets/monsters.txt \
            tools/mkoverworld.py tools/figures.py
 	tools/mkoverworld.py
 
@@ -200,25 +204,24 @@ $(GEN_OWFONT) $(GEN_OWICONS) &: $(GEN_FONT) tools/mkowfont.py
 $(GEN_OWPFONT): assets/fonts/puyallup.cvt tools/mkowpfont.py tools/mkgeosfont.py
 	tools/mkowpfont.py
 
-# The open world's tile sets, a file each on its disk (t.overworld ...),
-# which the engine loads into SHORE on the way into an area.
+# The overworld's tile set, a file on its disk (t.overworld), which the
+# engine loads into SHORE as it starts.
 OWSETS := $(BUILD)/ow/sets/.stamp
 
-$(OWSETS): assets/overworld.txt $(wildcard assets/*_tiles.txt) \
-           assets/common_tiles.txt assets/tiles.txt assets/monsters.txt \
+$(OWSETS): assets/overworld.txt assets/tiles.txt assets/monsters.txt \
            tools/mkoverworld.py tools/figures.py
 	@mkdir -p $(@D)
+	@rm -f $(@D)/t.*
 	tools/mkoverworld.py --sets $(@D)
 	@touch $@
 
 # The multicolour arena's sprites (the ones linked into the fight), and
-# further down the files of its disk: the fields, drawn with the prototype's
-# tile sets, and each monster's sprites.
-FIELD_SRC := assets/fields.txt assets/monsters.txt assets/field_tiles.txt \
-             assets/overworld.txt assets/dungeon_tiles.txt \
-             assets/common_tiles.txt assets/tiles.txt tools/mkfields.py \
-             tools/mkoverworld.py tools/figures.py include/q4k/fight.h \
-             include/q4k/tiles.h
+# further down the files of its disk: the fields, in the oblique view's art
+# (assets/iso_fields.txt, painted by src/fight/paint.s), and each monster's
+# sprites.
+FIELD_SRC := assets/fields.txt assets/monsters.txt assets/iso_fields.txt \
+             assets/tiles.txt tools/mkfields.py tools/mkiso.py tools/mkdeep.py \
+             tools/figures.py include/q4k/fight.h include/q4k/tiles.h
 
 $(GEN_FIGHT) &: $(FIELD_SRC)
 	tools/mkfields.py
@@ -312,6 +315,37 @@ $(DIST)/owiso.prg: $(OWISO_OBJ) $(LIB) cfg/c64-owiso.cfg
 	@mv $@.hi $(DIST)/owiso.hi
 	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
 
+# owdeep, the dungeons in the oblique view: owiso.c again, with ISO_DEEP,
+# through a .s of its own in build/ (cl65 writes src/owiso.s for owiso's),
+# its own map (cfg/c64-owdeep.cfg), linked with the painter's table
+# (deep_data.s) and the game's generator, src/lib/dungeon.c, in a segment
+# of its own (DUNCODE).
+$(BUILD)/owdeep.o: src/owiso.c src/iso/iso_data.h src/iso/deep_data.h
+	@mkdir -p $(dir $@)
+	cc65 $(CFLAGS) -DISO_DEEP --create-full-dep $(@:.o=.d) --dep-target $@ \
+	    -o $(@:.o=.s) $<
+	ca65 -t c64 -o $@ $(@:.o=.s)
+-include $(BUILD)/owdeep.d
+$(BUILD)/iso/dungeon.o: src/lib/dungeon.c
+	@mkdir -p $(dir $@)
+	$(CL65) $(filter-out -Osir,$(CFLAGS)) -Or --code-name DUNCODE \
+	    --rodata-name MAPDATA $(DEPFLAGS) -c -o $@ $<
+$(BUILD)/iso/deep.o: src/iso/deep_data.inc
+
+OWDEEP_OBJ := $(BUILD)/owdeep.o $(BUILD)/iso/iso_data.o $(BUILD)/iso/isomux.o \
+             $(BUILD)/iso/isodraw.o $(BUILD)/iso/follow.o $(BUILD)/iso/iso_sfx.o \
+             $(BUILD)/ow/stname.o $(BUILD)/iso/deep_data.o $(BUILD)/iso/deep.o \
+             $(BUILD)/iso/deep_foes.o $(BUILD)/iso/deepfoe.o $(BUILD)/iso/dungeon.o
+
+$(DIST)/owdeep.hi $(DIST)/owdeep.lo: $(DIST)/owdeep.prg ;
+$(DIST)/owdeep.prg: $(OWDEEP_OBJ) $(LIB) cfg/c64-owdeep.cfg
+	@mkdir -p $(DIST)
+	$(CL65) $(LDFLAGS) -C cfg/c64-owdeep.cfg -m $(BUILD)/owdeep.map \
+	    -Wl -Ln,$(BUILD)/owdeep.lbl -o $@ $(OWDEEP_OBJ) $(LIB)
+	@mv $@.hi $(DIST)/owdeep.hi
+	@mv $@.lo $(DIST)/owdeep.lo
+	@printf '%-14s %6d bytes\n' "$@" "$$(( $$(wc -c < $@) - 2 ))"
+
 ISOFILES := $(foreach t,$(ISOTOWNS),$(BUILD)/iso/o.$(call ISO_NUM,$(t))) \
             $(patsubst made%,$(BUILD)/iso/w.%,$(ISOMADE))
 define ISO_TOWN
@@ -337,7 +371,7 @@ $(BUILD)/iso/w.%: src/iso/t_made%.s cfg/iso-town.cfg
 # and a saved game to load until the player saves one. It is a D81 (a 1581,
 # 3160 blocks): with the fights a 1541's disk was full.
 OWENG := $(DIST)/ow-cpu.prg $(DIST)/ow-reu.prg
-OWOVL := $(foreach e,cpu reu,$(foreach o,world town dungeon hi tl rl rh,$(DIST)/ow-$(e).$(o)))
+OWOVL := $(foreach e,cpu reu,$(foreach o,world hi tl rl rh,$(DIST)/ow-$(e).$(o)))
 OWFILES := $(DIST)/ow-data.prg $(DIST)/splash-p.prg $(DIST)/splash-n.prg \
            $(DIST)/ow-save.prg $(DIST)/ow-isl.prg $(DIST)/ow-icon.prg \
            $(DIST)/ow-roads.prg
@@ -360,57 +394,28 @@ $(DIST)/ow-roads.prg: src/roads/roads.s cfg/roads.cfg $(BUILD)/q4k.lib
 	@mkdir -p $(DIST) $(BUILD)/roads
 	$(CL65) $(ASFLAGS) -C cfg/roads.cfg -m $(BUILD)/roads/roads.map -o $@ $< $(BUILD)/q4k.lib
 
-# Each engine is a core (engine.c, smooth.s) and three overlays that take
-# turns in one slot (src/ow/engine.h): the world's (world.c, OVWCODE), the
-# town's (town.c, OVTCODE) and the dungeon's (dungeon.c, OVDCODE), which
-# ld65 writes beside it as %O.world, %O.town and %O.dungeon, and
-# tools/owslots.py checks that nothing calls into an overlay but through its
-# jump table (ovl.s).
-OWPARTS := engine world town dungeon
+# Each engine is a core (engine.c, smooth.s) and an overlay in a slot
+# (src/ow/engine.h), the world's (world.c, OVWCODE), which ld65 writes
+# beside it as %O.world, and tools/owslots.py checks that nothing calls into
+# it but through its jump table (ovl.s).
+OWPARTS := engine world
 
 $(BUILD)/ow/world-cpu.o $(BUILD)/ow/world-reu.o: OWSEG := --code-name OVWCODE
-$(BUILD)/ow/town-cpu.o $(BUILD)/ow/town-reu.o: OWSEG := --code-name OVTCODE
-$(BUILD)/ow/dungeon-cpu.o $(BUILD)/ow/dungeon-reu.o: OWSEG := --code-name OVDCODE
 
-# The dungeon generator, src/lib/dungeon.c, in the dungeon's overlay. Its
-# constants stay in COMMON (MAPDATA), the same bytes in both engines.
-$(BUILD)/ow/ow_dungeon.o: src/lib/dungeon.c
-	@mkdir -p $(dir $@)
-	$(CL65) $(filter-out -Osir,$(CFLAGS)) -Or --code-name OVDCODE \
-	    --rodata-name MAPDATA $(DEPFLAGS) -c -o $@ $<
-
-# The generators the open world builds with, in the overlay that uses them:
-# the land's (isle_gen.s, OW_WORLD) and the build's thread (genbuild.s) in
-# the world's, the towns' (tgen.s, OW_TOWN, town_gen.c, town_data.c, the
-# maps, town_maps.c, and their unpacking, rle.c) in the town's. Linked
-# ahead of the library, so that its MAPCODE copies are not; tools/owslots.py
-# knows them by name. The C ones through build/ow/NAME.s, never
-# src/lib/NAME.s (cl65 writes that for the library's), and with OW_TOWN,
-# which leaves out what the engines do not read: the people's and the inns'
-# ids and names (town_data.c, owtown's and owtalk's) and the generated
-# towns' inns (town_gen.c, owtown's). rle.c's static locals are in the
-# town's BSS (OVTBSS), not the core's.
+# The land's generator (isle_gen.s, OW_WORLD) and the build's thread
+# (genbuild.s), in the overlay. Linked ahead of the library, so that its
+# MAPCODE copy is not; tools/owslots.py knows them by name.
 $(BUILD)/ow/ow_isle.o: src/lib/isle_gen.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) --asm-define OW_WORLD=1 -c -o $@ $<
-$(BUILD)/ow/ow_tgen.o: src/lib/tgen.s
-	@mkdir -p $(dir $@)
-	$(CL65) $(ASFLAGS) --asm-define OW_TOWN=1 -c -o $@ $<
-$(BUILD)/ow/ow_rle.o: OWTBSS := --bss-name OVTBSS
-$(BUILD)/ow/ow_town_gen.o $(BUILD)/ow/ow_town_data.o $(BUILD)/ow/ow_town_maps.o $(BUILD)/ow/ow_rle.o: $(BUILD)/ow/ow_%.o: src/lib/%.c
-	@mkdir -p $(dir $@)
-	cc65 $(CFLAGS) -DOW_TOWN --code-name OVTCODE --rodata-name OVTCODE \
-	    $(OWTBSS) --create-full-dep $(@:.o=.d) --dep-target $@ -o $(@:.o=.s) $<
-	ca65 -t c64 -o $@ $(@:.o=.s)
 
 # Each part is compiled twice, and cl65 would write both compilations'
 # assembly to the same src/ow/NAME.s: under make -j the two raced, and an
 # object could come out of the other engine's code, or not assemble. So
 # cc65 and ca65 separately, each through a .s of its own in build/.
 # -Ors, not -Osir: -s inlines memcpy and memset of a known length, a loop
-# smaller than the call (108 bytes off engine.c, 69 off world.c, 35 off
-# town.c, 26 off dungeon.c); -i, which unrolls shifts, makes engine.c,
-# town.c and world.c bigger.
+# smaller than the call (108 bytes off engine.c, 69 off
+# world.c); -i, which unrolls shifts, makes both bigger.
 define OWPART
 $(BUILD)/ow/$(1)-cpu.o $(BUILD)/ow/$(1)-reu.o: $(BUILD)/ow/$(1)-%.o: src/ow/$(1).c
 	@mkdir -p $$(dir $$@)
@@ -432,10 +437,8 @@ $(BUILD)/ow/ovl.o: src/ow/ovl.s
 # %O.rl and %O.rh) and the world's overlay's way to them.
 OWROAM := $(patsubst %,$(BUILD)/ow/%.o,roam roam_art roamcall)
 
-# The dungeon's monsters' sprites (tools/mkfields.py), and what they do
-# square by square (foes.s), in its overlay; the king's (mkoverworld.py),
-# in the town's.
-$(BUILD)/ow/foe_art.o $(BUILD)/ow/town_art.o $(BUILD)/ow/foes.o $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o $(BUILD)/ow/genbuild.o $(BUILD)/ow/wfog.o $(BUILD)/ow/ow_font.o $(BUILD)/ow/islmark.o $(OWROAM): $(BUILD)/ow/%.o: src/ow/%.s
+# The rest of the engine's assembly.
+$(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o $(BUILD)/ow/genbuild.o $(BUILD)/ow/wfog.o $(BUILD)/ow/ow_font.o $(BUILD)/ow/islmark.o $(OWROAM): $(BUILD)/ow/%.o: src/ow/%.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) -c -o $@ $<
 
@@ -452,25 +455,23 @@ $(BUILD)/iso/iso_sfx.o: src/lib/sfx.s
 	@mkdir -p $(dir $@)
 	$(CL65) $(ASFLAGS) --asm-define OWISO_SFX=1 -c -o $@ $<
 
-OWGEN := $(patsubst %,$(BUILD)/ow/%.o,ow_isle genbuild wfog islmark ow_tgen ow_town_gen ow_town_data ow_town_maps ow_rle)
+OWGEN := $(patsubst %,$(BUILD)/ow/%.o,ow_isle genbuild wfog islmark)
 OWOBJ = $(foreach p,$(OWPARTS) smooth,$(BUILD)/ow/$(p)-$*.o) $(BUILD)/ow/ovl.o \
-        $(BUILD)/ow/ow_dungeon.o $(BUILD)/ow/ow_sfx.o $(BUILD)/ow/foe_art.o \
-        $(BUILD)/ow/town_art.o $(BUILD)/ow/foes.o $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o \
+        $(BUILD)/ow/ow_sfx.o \
+        $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o \
         $(BUILD)/ow/ow_font.o $(OWGEN) $(OWROAM)
 
-# The overlays come out of the same link (ld65's %O.world, ...).
-$(DIST)/ow-%.world $(DIST)/ow-%.town $(DIST)/ow-%.dungeon $(DIST)/ow-%.hi $(DIST)/ow-%.tl $(DIST)/ow-%.rl $(DIST)/ow-%.rh: $(DIST)/ow-%.prg ;
+# The overlay and the rest come out of the same link (ld65's %O.world, ...).
+$(DIST)/ow-%.world $(DIST)/ow-%.hi $(DIST)/ow-%.tl $(DIST)/ow-%.rl $(DIST)/ow-%.rh: $(DIST)/ow-%.prg ;
 
 $(DIST)/ow-%.prg: $(foreach p,$(OWPARTS) smooth,$(BUILD)/ow/$(p)-%.o) $(BUILD)/ow/ovl.o \
-	    $(BUILD)/ow/ow_dungeon.o $(BUILD)/ow/ow_sfx.o $(BUILD)/ow/foe_art.o $(BUILD)/ow/foes.o \
-	    $(BUILD)/ow/town_art.o $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o $(BUILD)/ow/ow_font.o $(OWGEN) $(OWROAM) $(LIB) cfg/c64-openworld.cfg tools/owslots.py
+	    $(BUILD)/ow/ow_sfx.o \
+	    $(BUILD)/ow/stlow.o $(BUILD)/ow/stname.o $(BUILD)/ow/look.o $(BUILD)/ow/ow_font.o $(OWGEN) $(OWROAM) $(LIB) cfg/c64-openworld.cfg tools/owslots.py
 	@mkdir -p $(DIST)
 	$(CL65) $(LDFLAGS) -C cfg/c64-openworld.cfg -m $(BUILD)/ow-$*.map \
 	    -Wl -Ln,$(BUILD)/ow-$*.lbl -o $@ $(OWOBJ) $(LIB)
 	@mv $@.data $(BUILD)/ow-$*.data
 	@mv $@.world $(DIST)/ow-$*.world
-	@mv $@.town $(DIST)/ow-$*.town
-	@mv $@.dungeon $(DIST)/ow-$*.dungeon
 	@mv $@.hi $(DIST)/ow-$*.hi
 	@mv $@.tl $(DIST)/ow-$*.tl
 	@mv $@.rl $(DIST)/ow-$*.rl
@@ -501,7 +502,7 @@ $(DIST)/ow-save.prg: tools/mkowsave.py tools/isleref.py tools/mktowns.py
 # First, the fight modules must stop short of owtown's game (mkmemmap.py's
 # fit()): a module that reaches it loses the pay without a word.
 $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
-	    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) \
+	    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) $(DIST)/owdeep.prg $(DIST)/owdeep.hi $(DIST)/owdeep.lo \
 	    $(DIST)/owparty.prg $(DIST)/owseed.prg $(DIST)/owintro.prg \
 	    $(BUILD)/music/.stamp $(BUILD)/talk/.stamp $(DIST)/fight.prg $(DIST)/seafight.prg \
 	    $(BUILD)/fight/disk/.stamp $(OWSETS) tools/mkmemmap.py
@@ -515,6 +516,8 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 	    $(foreach f,$(OWOVL),-write $(f) $(notdir $(f))) \
 	    -write $(DIST)/owtown.prg owtown -write $(DIST)/owtalk.prg owtalk \
 	    -write $(DIST)/owiso.prg owiso -write $(DIST)/owiso.hi owiso.hi \
+	    -write $(DIST)/owdeep.prg owdeep -write $(DIST)/owdeep.hi owdeep.hi \
+	    -write $(DIST)/owdeep.lo owdeep.lo \
 	    $(foreach f,$(ISOFILES),-write $(f) $(notdir $(f))) \
 	    $$(for p in $(PORTRAITS); do n=$(call NPC_NUM,$$p); \
 	        for s in n p; do printf ' -write %s v.%s%s' $(BUILD)/portraits/$$p-$$s $$n $$s; done; done) \
@@ -527,7 +530,6 @@ $(DIST)/openworld.d81: $(DIST)/openworld.prg $(OWENG) $(OWOVL) $(OWFILES) $(DIST
 	    $$(for f in $(BUILD)/talk/[0-9]*; do printf ' -write %s %s' $$f $${f##*/}; done) >/dev/null
 
 -include $(foreach p,$(OWPARTS),$(BUILD)/ow/$(p)-cpu.d $(BUILD)/ow/$(p)-reu.d)
--include $(BUILD)/ow/ow_town_gen.d $(BUILD)/ow/ow_town_data.d $(BUILD)/ow/ow_town_maps.d $(BUILD)/ow/ow_rle.d
 
 # The REU load cache (src/lib/ow_cache.s): every file the open world loads
 # through it, in the order they get rooms in the REU (the most used first).
@@ -546,16 +548,17 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/ow-roads.prg=ow-roads \
     $(DIST)/ow-icon.prg=ow-icon \
     $(DIST)/ow-cpu.prg=ow-cpu $(DIST)/ow-reu.prg=ow-reu \
-    $(foreach e,cpu reu,$(foreach o,hi tl world town dungeon,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
+    $(foreach e,cpu reu,$(foreach o,hi tl world,$(DIST)/ow-$(e).$(o)=ow-$(e).$(o))) \
     $(DIST)/owtown.prg=owtown $(DIST)/owtalk.prg=owtalk --glob '$(BUILD)/ow/sets/t.*' \
-    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi --glob '$(BUILD)/iso/[ow].*' \
+    $(DIST)/owiso.prg=owiso $(DIST)/owiso.hi=owiso.hi \
+    $(DIST)/owdeep.prg=owdeep $(DIST)/owdeep.hi=owdeep.hi $(DIST)/owdeep.lo=owdeep.lo --glob '$(BUILD)/iso/[ow].*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
     --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
     $(foreach t,12 13 14 15,--uncached $(t)) --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
 OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-roads.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \
-    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) \
+    $(DIST)/owiso.prg $(DIST)/owiso.hi $(ISOFILES) $(DIST)/owdeep.prg $(DIST)/owdeep.hi $(DIST)/owdeep.lo \
     $(DIST)/fight.prg $(DIST)/seafight.prg $(DIST)/owparty.prg $(OWSETS) $(BUILD)/music/.stamp \
     $(BUILD)/fight/disk/.stamp $(BUILD)/talk/.stamp tools/mkowcache.py include/q4k/owcache.inc
 
@@ -688,7 +691,7 @@ $(DIST)/openworld.prg: $(BUILD)/openworld.o $(BUILD)/ow/owcdir.o $(LIB) $(wildca
 # music and the effects are the open world's (ow_tune.s from the library,
 # and ow_sfx.o, ahead of the library's sfx.s), called from the fight's
 # interrupt.
-FIGHTOBJ := $(patsubst %,$(BUILD)/fight/%.o,head block fight mux fight_data corners names) \
+FIGHTOBJ := $(patsubst %,$(BUILD)/fight/%.o,head block fight mux paint fight_data names) \
             $(BUILD)/ow/ow_sfx.o
 FIGHT_STAMP := $(BUILD)/fight/disk/.stamp
 
@@ -776,7 +779,7 @@ $(DIST)/owarena.d64: $(DIST)/owarena.prg $(DIST)/fight.prg $(DIST)/fightbot.prg 
 ifneq ($(MEMMAP),)
 $(MEMMAP): tools/mkmemmap.py tools/memmap-template.html \
 	    $(DIST)/openworld.prg $(DIST)/owparty.prg $(OWENG) $(DIST)/owtown.prg $(DIST)/owtalk.prg $(DIST)/owiso.prg \
-	    $(DIST)/fight.prg $(DIST)/ow-data.prg $(DIST)/splash-p.prg \
+	    $(DIST)/owdeep.prg $(DIST)/fight.prg $(DIST)/ow-data.prg $(DIST)/splash-p.prg \
 	    $(DIST)/splash-n.prg $(DIST)/theme.sid $(FIGHT_STAMP) \
 	    include/q4k/owgame.h src/lib/ow_data.s $(PORTRAIT_FILES)
 	tools/mkmemmap.py $@
@@ -841,11 +844,22 @@ run-ntsc-reu: all
 TOWN ?= millford
 playtown: all
 	cp $(DIST)/openworld.d81 $(BUILD)/playtown.d81
-	tools/mkowsave.py $(BUILD)/playtown-save.prg --town $(TOWN) $(if $(AT),--at $(AT))
+	tools/mkowsave.py $(BUILD)/playtown-save.prg --town $(TOWN) $(if $(AT),--at $(AT)) $(if $(PARTY),--party $(PARTY))
 	$(C1541) -attach $(BUILD)/playtown.d81 -delete ow-save \
 	    -write $(BUILD)/playtown-save.prg ow-save >/dev/null
 	@echo "playtown: $(TOWN) -- press F3 at the title"
 	tools/run.sh $(BUILD)/playtown.d81
+
+# The same at the top of a dungeon's first level (tools/mkowsave.py
+# --dungeon): DUN=crown (the default), stair or pit.
+DUN ?= crown
+playdeep: all
+	cp $(DIST)/openworld.d81 $(BUILD)/playdeep.d81
+	tools/mkowsave.py $(BUILD)/playdeep-save.prg --dungeon $(DUN) $(if $(PARTY),--party $(PARTY))
+	$(C1541) -attach $(BUILD)/playdeep.d81 -delete ow-save \
+	    -write $(BUILD)/playdeep-save.prg ow-save >/dev/null
+	@echo "playdeep: $(DUN) -- press F3 at the title"
+	tools/run.sh $(BUILD)/playdeep.d81
 
 # Compare each case's screen against tests/golden/<name>.txt, several at a
 # time. TESTARGS go to tools/test.sh: -j 1 for one at a time, --group

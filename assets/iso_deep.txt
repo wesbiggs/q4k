@@ -1,6 +1,6 @@
 # The oblique view's dungeon art (tools/mkiso.py --scene: assets/iso_scenes.txt).
 # The format and the geometry are assets/iso.txt's; the colours are the
-# dungeons' (assets/dungeon_tiles.txt): dark grey underfoot, mid grey and
+# dungeons' of old: dark grey underfoot, mid grey and
 # brown shared, the way up and down in white.
 #
 # A dungeon is rooms and corridors cut out of rock: the rock stands two
@@ -107,11 +107,36 @@ bbbbbbbb
 bbbbbbbb
 cccccccc
 
+surface lidopen yellow
+cccccccc
+bbbbbbbb
+bcbbbbcb
+bcbbbbcb
+bcbbbbcb
+bcbbbbcb
+bccccccb
+bbbbbbbb
+
+# --- What the party has not seen -----------------------------------------------
+# Solid black, a level high, as the rock cut down: what is not seen hides
+# what is behind it as rock would, and shows nothing of itself.
+surface unseen black
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+
 # --- How each glyph stands up -------------------------------------------------
 
 column . 0 top=flags
+column ? 1 top=unseen front=unseen side=unseen
 column # 2 top=rocktop front=rockface side=rockside
 column offmap 2 top=rocktop front=rockface side=rockside
 column > 0 top=hole
 column < 1 top=steps front=steps side=stepside ground=flags
 column C 1 top=lid front=chestfront side=chestfront ground=flags
+column c 1 top=lidopen front=chestfront side=chestfront ground=flags

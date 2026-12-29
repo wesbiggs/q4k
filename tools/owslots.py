@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""After an open-world engine links: check its overlays' calls.
+"""After an open-world engine links: check its overlay's calls.
 
     tools/owslots.py MAP OBJ...
 
-The engine (src/ow/engine.h) is a core and three overlays, the world's
-(world-*.o), the town's (town-*.o) and the dungeon's (dungeon-*.o, and
-ow_dungeon.o, the generator's copy), that take turns in one slot. Code in
-an overlay is only there while that overlay is loaded, so the core may reach
-it only through the jump table at the start of the slot (ovl.s, the only
-module allowed to name both), and an overlay may not reach the other's. This
-reads each object's imports with od65 and fails if anything else uses a
-symbol an overlay defines in its code (its data, in BSS, stays put and may be
-shared). Then it says how full the slot is.
+The engine (src/ow/engine.h) is a core and an overlay, the world's
+(world-*.o and what part_of() names), in a slot of memory. The core may
+reach the overlay's code only through the jump table at the start of the
+slot (ovl.s). This reads each object's imports with od65 and fails if
+anything else uses a symbol the overlay defines in its code (its data, in
+BSS, may be shared). Then it says how full the slot is.
 
 The engine's start-up (OWSTART: engine.c's start(), smooth.s's sm_init()) is
-in the slot too, before any overlay: it runs once and the first overlay
-loads over it. Only the engine's own module (engine-*.o, whose main() calls
-start() before the first overlay) may call into it; anything else that
+in the slot too, before the overlay: it runs once and the overlay loads over
+it. Only the engine's own module (engine-*.o, whose main() calls
+start() before that) may call into it; anything else that
 names a symbol in it fails the link as well.
 """
 
@@ -26,9 +23,7 @@ import re
 import subprocess
 import sys
 
-SEGS = {"world": ("OVWHEAD", "OVWCODE"),
-        "town": ("OVTHEAD", "OVTCODE", "OVTART", "OVTBSS"),
-        "dungeon": ("OVDHEAD", "OVDCODE", "OVDART")}
+SEGS = {"world": ("OVWHEAD", "OVWCODE")}
 
 
 def od65(obj, what):
@@ -39,13 +34,8 @@ def od65(obj, what):
 
 def part_of(obj):
     base = os.path.basename(obj)
-    if base in ("ow_dungeon.o", "foe_art.o", "foes.o"):
-        return "dungeon"
     if base in ("ow_isle.o", "genbuild.o", "wfog.o", "roamcall.o"):
         return "world"
-    if base in ("ow_tgen.o", "ow_town_gen.o", "ow_town_data.o",
-                "ow_town_maps.o", "ow_rle.o"):
-        return "town"
     for p in SEGS:
         if base.startswith(p + "-"):
             return p
@@ -111,7 +101,7 @@ def main():
                 early.append("%s calls %s" % (base, sym.lstrip("_")))
     if early:
         print("owslots: reaches into the start-up code (OWSTART), which the "
-              "first overlay loads over:")
+              "overlay loads over:")
         for b in early:
             print("   ", b)
         return 1

@@ -5,14 +5,22 @@
  * The rules are src/lib/battle.c's, kept as they are there: each of the
  * party takes a turn and then the monsters do, a monster goes for whoever it
  * can reach soonest by a flood from every member at once, walking into
- * something is how it is struck, and the middle of each side is the way
- * out. What is new is where it happens. The field is 20 squares by 9 of
- * multicolour metatiles, drawn beforehand by tools/mkfields.py and loaded
- * as a picture; the party, the monsters and whatever flies between them
- * are sprites (mux.s shows more of them than the VIC has), so they glide
- * from square to square and the field under them is never redrawn; and the
- * text is six rows under it:
+ * something is how it is struck, and an open square at either side (a
+ * field has them in the middle row) is the way out. What is new is where
+ * it happens. The field is 15 squares by 9, seen in the oblique view as
+ * the towns and dungeons are (fight.h): what it is made of is loaded
+ * (tools/mkfields.py), the boulders and the rest are scattered on it
+ * (scatter()), and it is painted once (paint.s); or, a placed fight
+ * (fight.h's FH_PLACED: a dungeon's), it is the squares where the party
+ * met the foe, their rock written over the field by the caller, nothing
+ * scattered, and everyone starts where they stood (FIGHT_PLACE); the
+ * party, the monsters and whatever flies between them are sprites (mux.s
+ * shows more of them than the VIC has), so they glide from square to
+ * square and the field under them is never redrawn, cut where something
+ * stands in front of them (paint.s again); and the text is six rows under
+ * it:
  *
+ *   rows 4-13   the field's picture, black round it
  *   row 18      solid black, where the background changes colour (mux.s)
  *   row 19      what is being fought, and the health of each of them
  *   rows 20-22  the party, a column of ten each: health and magic, and
@@ -69,6 +77,8 @@ extern unsigned int  fq_rounds;
 extern unsigned int  fq_xp_each, fq_to_level;
 extern unsigned int  fq_gold;
 extern unsigned char fq_hold;          /* FH_*: a fight set aside */
+extern unsigned char fp_x[10], fp_y[10];    /* a placed fight's squares
+                                               (head.s's FPLACE) */
 
 #ifdef FIGHT_BOT
 #define FIGHT_BOT_ON 1
@@ -264,7 +274,11 @@ static unsigned char size;
 #ifndef FIGHT_BOT
 static unsigned char fs_rand[4];
 #endif
-static unsigned char mem_x[MAX_PARTY], mem_y[MAX_PARTY], guard[MAX_PARTY];
+/* (Where the party stands: the caller reads it once the fight is done,
+   fight.h's FIGHT_STOOD; whoever has fallen or got away, where they last
+   stood.) */
+unsigned char mem_x[MAX_PARTY], mem_y[MAX_PARTY];
+static unsigned char guard[MAX_PARTY];
 /* What each of the party owes for slow ground, in tenths of a turn: a step
    onto a square costs FF_COST of it, of which a turn pays 10, and a turn
    is lost for every 10 owed. */
@@ -338,18 +352,21 @@ static unsigned char aiming;    /* the cursor is on a foe to shoot: yellow, */
 static unsigned char cx, cy;    /* not blinking, there */
 static unsigned char ground;    /* the game's tile for the field's ground */
 
-/* Sprite `v` on square (x,y). */
+/* Sprite `v` on square (x,y): in the oblique view (fight.h). */
 static void v_put(unsigned char v, unsigned char x, unsigned char y)
 {
-    unsigned int px = 24 + ((unsigned int)x << 4);
+    unsigned int px = F_X0 + ((unsigned int)x << 4) - (y << 3);
 
     vs_x[v]  = (unsigned char)px;
     vs_xh[v] = (unsigned char)(px >> 8);
-    vs_y[v]  = 50 + (y << 4);
+    vs_y[v]  = F_Y0 + (y << 3);
 }
 
 static const signed char dir_dx[8] = { 0, 0, -1, 1, -1, 1, -1, 1 };  /* DIR_* */
 static const signed char dir_dy[8] = { 1, -1, 0, 0, 1, 1, -1, -1 };
+/* A step of a square on the screen, in half steps: 16 pixels across, 8 up
+   or down and 8 back across (2 dir_dx - dir_dy, and dir_dy). */
+static const signed char dir_px[8] = { -1, 1, -2, 2, -3, 1, -1, 3 };
 
 /* The way of a step of (dx, dy), each -1, 0 or 1, not both 0. */
 static unsigned char dir_of(signed char dx, signed char dy)
@@ -363,12 +380,17 @@ static unsigned char dir_of(signed char dx, signed char dy)
     return (dy > 0 ? DIR_DL : DIR_UL) + (dx > 0);
 }
 
-/* `n` sprites from `v`, `step` pixels the way of `dir`. */
+/* `n` sprites from `v`, `step` sixteenths of a square the way of `dir` (an
+   even number). */
 static void v_nudge(unsigned char v, unsigned char n, unsigned char dir,
                     signed char step)
 {
-    signed char dx = dir_dx[dir] * step, dy = dir_dy[dir] * step;
+    signed char dx, dy;
     unsigned int px;
+
+    step >>= 1;
+    dx = dir_px[dir] * step;
+    dy = dir_dy[dir] * step;
 
     for (; n; --n, ++v) {
         px = ((unsigned int)vs_xh[v] << 8 | vs_x[v]) + dx;
@@ -449,7 +471,12 @@ static void foe_place(unsigned char i)
 
     foe_sprites(i);
     for (q = 0; q < fn; ++q) {
-        v_put(fv + q, foe_x[i] + (q & 1), foe_y[i] + (q >> 1));
+        /* A big one's four stand on its front row, the top two over the
+           bottom two (fp_skip: what stands in front never cuts those). */
+        v_put(fv + q, foe_x[i] + (q & 1), foe_y[i] + (fn >> 2));
+        if (fn - q > 2) {
+            vs_y[fv + q] -= 16;
+        }
         vs_col[fv + q] = fq_colour;
     }
 }
@@ -497,11 +524,11 @@ static void vanish(unsigned char v, unsigned char n)
 /* Sprite(s) lean `dir` and come back: a blow struck. */
 static void lunge(unsigned char v, unsigned char n, unsigned char dir)
 {
-    v_nudge(v, n, dir, 3);
+    v_nudge(v, n, dir, 4);
     frame();
-    v_nudge(v, n, dir, 3);
+    v_nudge(v, n, dir, 4);
     pause(3);
-    v_nudge(v, n, dir, -6);
+    v_nudge(v, n, dir, -8);
     frame();
 }
 
@@ -1383,6 +1410,11 @@ static unsigned char foe_start(void)
     const unsigned char *stand = size == 1 ? wall : roomy;
 #endif
 
+    if (fq_hold & FH_PLACED) {          /* placed: where it stood */
+        mx = fp_x[MAX_PARTY + cur];
+        my = fp_y[MAX_PARTY + cur];
+        return 1;
+    }
     for (tries = 0; tries < START_TRIES; ++tries) {
         mx = (unsigned char)(rand() % (FW - size + 1));
         my = (unsigned char)(rand() % (START_ROWS - size + 1));
@@ -1442,6 +1474,10 @@ static void party_start(void)
         cy = hy0 + form_y[i];
         x = cx;
         y = cy;
+        if (fq_hold & FH_PLACED) {      /* placed: where they stood */
+            x = fp_x[i];
+            y = fp_y[i];
+        }
         for (k = 0; !stand_ok(x, y, i) && k < 16; ++k) {
             if (k < 8) {
                 x = cx + dir_dx[k];
@@ -1584,8 +1620,8 @@ static void fly(unsigned char kind)
     static unsigned char ax, ay, py;
     static signed char sx, sy;
 
-    dx = ((int)lx - ox) << 4;
-    dy = ((int)ly - oy) << 4;
+    dy = ((int)ly - oy) << 3;
+    dx = (((int)lx - ox) << 4) - dy;
     ax = lx < ox ? ox - lx : lx - ox;
     ay = ly < oy ? oy - ly : ly - oy;
     sx = (ax << 1) < ay ? 0 : lx < ox ? -1 : 1;
@@ -1599,13 +1635,13 @@ static void fly(unsigned char kind)
     }
     vs_col[V_SHOT] = shot_colour[kind];
     py = vs_y[V_SHOT];
-    px = 24 + ((unsigned int)ox << 4);
+    px = vs_x[V_SHOT] | (unsigned int)vs_xh[V_SHOT] << 8;
     n = path_n << 1;
     for (k = 1; k <= n; ++k) {
         at = px + dx * k / n;
         vs_x[V_SHOT]  = (unsigned char)at;
         vs_xh[V_SHOT] = (unsigned char)(at >> 8) & 1;
-        /* (by the low byte: 8 rows down is +128, no signed char) */
+        /* (by the low byte: 8 rows down is +64, no signed char) */
         vs_y[V_SHOT]  = py + (unsigned char)(dy * k / n);
         frame();
     }
@@ -1845,18 +1881,14 @@ static unsigned char open9(const unsigned char *w)
    never on the leader's square; then, where the field has some, one to
    three patches of slow ground (a puddle, a thicket) on open squares that
    are quicker to cross than they would be. The field's file says what it
-   may scatter (FI_SCAT, from assets/fields.txt). */
-static unsigned char rock5[5];
+   may scatter (FI_SCAT, from assets/fields.txt): what each looks like, its
+   class, goes in the field's grid before it is painted (fp_paint()). */
+static unsigned char rock2[2];
 
 static void put(unsigned char x, unsigned char y, const unsigned char *e)
 {
-    unsigned char *s = F_SCREEN + (unsigned int)y * 80 + (x << 1);
-
-    s[0]  = e[0];
-    s[1]  = e[1];
-    s[40] = e[2];
-    s[41] = e[3];
-    flag_at(x, y) = e[4];
+    f_class(x, y) = e[0];
+    flag_at(x, y) = e[1];
 }
 
 static void scatter(void)
@@ -1865,12 +1897,15 @@ static void scatter(void)
     unsigned char n, nb = 0, ns = 0, tries, x, y, f;
     unsigned char *w;
 
-    memcpy(rock5, F_INFO + FI_ROCK, 4);
-    rock5[4] = FF_BLOCK;
-    blk[nb++] = rock5;
+    if (fq_hold & FH_PLACED) {          /* placed: the caller's squares */
+        return;
+    }
+    rock2[0] = F_INFO[FI_ROCK];
+    rock2[1] = FF_BLOCK;
+    blk[nb++] = rock2;
     for (n = 0; n < F_INFO[FI_NSCAT]; ++n) {
-        e = F_INFO + FI_SCAT + n * 5;
-        if (e[4] == FF_BLOCK) {
+        e = F_INFO + FI_SCAT + (n << 1);
+        if (e[1] == FF_BLOCK) {
             blk[nb++] = e;
         } else {
             slw[ns++] = e;
@@ -1904,7 +1939,7 @@ static void scatter(void)
         y = (unsigned char)(rand() % FH);
         e = slw[(unsigned char)rand() % ns];
         f = flag_at(x, y);
-        if ((f & FF_KIND) == FF_OPEN && (f & FF_SLOW) < (e[4] & FF_SLOW)
+        if ((f & FF_KIND) == FF_OPEN && (f & FF_SLOW) < (e[1] & FF_SLOW)
             && (x != F_INFO[FI_HX] || y != F_INFO[FI_HY])) {
             put(x, y, e);
             if (!--n) {
@@ -2264,7 +2299,9 @@ static void set_up(void)
             roomy[n] = wall[n] | wall[n + 1]
                      | wall[n + RIM_W] | wall[n + RIM_W + 1];
         }
+        fp_skip = 2;            /* a big one's top two are never cut */
     }
+    fp_paint();
 #ifndef FIGHT_BOT
     if (fq_hold & FH_BACK) {
         /* A fight set aside, carried on: the field is as it was (the
@@ -2499,9 +2536,11 @@ again:
                                    && wall_at(hx, ny))) {
                         /* (Nor between two corners of wall.) */
                         /* Unsigned: off the top or the left wraps to 255.
-                           The gaps in the middle of the sides are the way
-                           out, for the whole party. */
-                        if (fq_flee && ny == FH / 2 && nx >= FW) {
+                           An open square at either side is the way out,
+                           for the whole party: a field has them in the
+                           middle row, a placed one wherever its rock
+                           leaves them. */
+                        if (fq_flee && nx >= FW) {
                             /* Out by a side: off the field until the
                                rest of the party is out too. */
                             for (key = 0; key < 8; ++key) {

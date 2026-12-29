@@ -38,7 +38,10 @@ make run              the open world in VICE, from its disk
 make run PROG=owarena the multicolour arena, from its disk
 make playtown TOWN=id play-test one town of assets/towns.txt (TOWN=made5
                       for a layout of the made towns' pool, TOWN=gen for
-                      home's); AT=x,y to start on a square
+                      home's); AT=x,y to start on a square, PARTY=1-4
+                      for that many of the party
+make playdeep DUN=id  play-test a dungeon from the top of its first level
+                      (DUN=crown, stair or pit); PARTY=1-4 as above
 make test             every case against its golden, and the checks
 make bless            accept current output as the new goldens
 make assets           regenerate the C and assembly built from assets/
@@ -57,6 +60,17 @@ made town, whichever layout it is dealt (mkowsave says which). Leaving
 the town puts him on Keldmarch outside it (outside Millford, for a town
 across the sea, and outside home's made town for an island's), and F1
 saves to the copy, not to `dist/openworld.d81`.
+
+`make playdeep` does the same for a dungeon (`build/playdeep.d81`): the
+lone warrior at the top of the first level of the Hollow Crown
+(`DUN=crown`, the default), the Drowned Stair (`stair`) or Blackpit
+(`pit`). Going up out of it puts him on Keldmarch outside the Hollow
+Crown, whichever dungeon it was.
+
+Either takes `PARTY=N` for a party of N instead of the lone warrior
+(Alaric, then Mira, an archer, Zed, a wizard, and Bryn, a warrior, at
+level 1 with nothing in hand): to see the party walk about the hero in a
+town or a dungeon, as `make playdeep PARTY=3`.
 
 `tools/isoreport.py` lists, town by town, what the oblique view hides
 from the player: doors on north and west walls, chests that do not show,
@@ -92,7 +106,8 @@ CLAUDE.md covers what the harness can do (`--keys`, `--poke`, `--peek`,
 
 ```
 src/openworld.c     the bootstrap: the splash, the lands, then an engine
-src/ow/             the engine (built twice, ow-cpu and ow-reu) and its overlays
+src/ow/             the engine (built twice, ow-cpu and ow-reu): the overworld
+src/owiso.c, src/iso/  the towns and, built again, the dungeons (owdeep)
 src/owtown.c        the screens of text: shops, inns, help, a fight
 src/owtalk.c        a conversation
 src/owparty.c       the party's making, for a new game, and the party screen (I)
@@ -152,9 +167,10 @@ Everything that fights lives in `src/lib/bestiary.c`, typed in
 - `wanderers[]` -- each with `from`, the level it starts turning up at, and
   kept in that order: `battle_wander()` (`src/lib/ow_fight.c`) picks evenly
   from those the hero has reached and stops at the first it has not. The
-  dungeons show them on the map, and keep their own copy of what that needs: each one's
-  picture, colour and speed in `src/ow/foes.s` (natives too), and `from` in
-  `src/ow/dungeon.c`. Change a wanderer and change those.
+  maps keep their own copies of what they need of each: its picture, colour
+  and speed in `src/ow/roam.s` (the overworld's; natives too), and its
+  `from`, picture and colour in `src/owiso.c` (the dungeons'). Change a
+  wanderer and change those.
 - `keepers[]`, one per dungeon, and `maldrath`, which is two squares by two.
 
 A `Monster` is its stats, its glyph and colour, its speed in tenths of a move
@@ -162,7 +178,7 @@ a turn, its size, and optionally a ranged attack: `shot` (strength), `reach`
 (squares) and `kind` (`SHOT_ARROW`, `SHOT_FIRE`, `SHOT_WATER` or
 `SHOT_BOLT`). Leave those out and it only closes in. Its pictures are
 `assets/monsters.txt`'s, which `tools/mkfields.py` makes into the fight's
-sprite files (and the dungeon's, `src/ow/foe_art.s`). Then try it in the
+sprite files (and the maps', `src/ow/roam_art.s` and `src/iso/deep_foes.s`). Then try it in the
 arena.
 
 ## Balance notes

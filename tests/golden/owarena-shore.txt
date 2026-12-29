@@ -1,22 +1,22 @@
     +----------------------------------------+
-  0 |abababababababababababababababababababab|
-  1 |cdcdcefgfgfgfghdcdcdcdcefgfgfgfgfghdcdcd|
-  2 |abijakmnmnmnmnqbijababikmnmnmnmnmnqbijab|
-  3 |fgfgflopopopoprgfgfgfgflopopopopoprgfgfg|
-  4 |stw@mnmnmnmnmnmnmnmnmnmnmnmnmnmnmnmnmy[£|
-  5 |uvxpopopopopopopopopopopopopopopopopoz]v|
-  6 |stwnmnmnm3mnmnm3mnmnmnmnmnmnmnmnmnmnmyst|
-  7 |uvxpopop45opop45opopopopopopopopopopozuv|
-  8 |^_"nmnmnmnmnmnmnmnmnm@mnm3mnmnmnmnmnm$^_|
-  9 | !#popopopopopopopopopop45opopopopopo% !|
- 10 |stwnmnmnmnmnmnmnmnmnmnmnmnmnm3mnmnmnmyst|
- 11 |uvxpopopopopopopopopopopopop45opo% ! &uv|
- 12 |stwn()*+mnmnm3mnmnmnmnmnmnmnmnmnmy,-01st|
- 13 |uv'!rgflopop45opopopopopopopopo% &./2-uv|
- 14 |st,-wnmnmnmnmnmnm@67mnmnm@mnmnmy,-,-01[£|
- 15 |uv./'! !#popopopop89opopo% ! ! &././2-]v|
- 16 |st0101,-wnmnmnmnmnmnmnmnmy,-,-,-0101stst|
- 17 |uv2-2-./xpopopopopopopopoz./././2-2-uvuv|
+  0 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+  1 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+  2 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+  3 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+  4 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+  5 |@@@@@@@@@+uyuyuyuyuyuyuyuyuyuyuyuyuyuyuv|
+  6 |@@@@@@@'hkyu@.).).,uyuyuyuyutw"*).,shkv@|
+  7 |@@@@@@'hkr.)w"*).).)w"*).).).  m.)&hk^@@|
+  8 |@@@@@@l[r.).  m.).).  @.).).).).).l[^@@@|
+  9 |@@@@'hk).).).).).).).).).)w"*).)&hkv@@@@|
+ 10 |@@@'hkr.).).).).).).).).).  m.)&hk^@@@@@|
+ 11 |@@'hkr.,utw"*).@.,ut.).@.).).%bhk^@@@@@@|
+ 12 |@'hk£ae.).  m.).).).).).).,shjhk^@@@@@@@|
+ 13 |@l[£afut.).).).).).).).%adal[l[^@@@@@@@@|
+ 14 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+ 15 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+ 16 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
+ 17 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
  18 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|
  19 |A█wYmO█grbQOr██████KP█32████████████████|
  20 |█22/22█████18/18█████16/16█6██·██3█·█40█|

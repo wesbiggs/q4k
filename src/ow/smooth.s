@@ -64,7 +64,7 @@
 
         .export _sm_init, _sm_draw_all, _sm_shores, _sm_build, _sm_shift, _sm_edge, _sm_edge_row, _sm_edge_col, _sm_commit
         .export _sm_sprite, _sm_animate, _sm_show
-        .export _sm_redraw_box, _sm_shores_rect, _sm_torus
+        .export _sm_shores_rect
         .export _sm_vcopy, _vc_src, _vc_dst, _vc_n, _vc_sstep, _vc_dstep
         .import vault_enter, vault_leave
         .import ow_tune_irq, gen_on, gen_preempt
@@ -74,24 +74,20 @@
         .export _sm_colend, _sm_irqline, _sm_irqend, _sm_splitline
         .export _sm_say_raw, _sm_ink, _sm_text_clear, _sm_guard, sm_guard
         .export _sm_rows, _sm_npclim, _sm_scdir     ; (stlow.s: the window)
-        .export _ow_mt0, _ow_chq        ; (stlow.s: the keeper's bob)
         .export _sm_quit
-.if OW_REU
-        .export _sm_reu_keep
-.endif
 
         .import ow_qvar, ow_rnd, ow_sprites, ow_nsprites, ow_font
         .import _ow_spr1, _ow_spr2
-        .export _sm_tileset, _sm_blank, _sm_offtile
+        .export _sm_tileset, _sm_blank
         .export _sm_npcs, _sm_npc_n, _sm_npc_x, _sm_npc_y, _sm_tunic, _sm_skin
         .export _sm_npc_ox, _sm_npc_oy, _sm_npc_ptr, _sm_npc_col, _sm_sproff
         .export _sm_vx, _sm_vxh, _sm_vy, _sm_mxdrops   ; (for tests)
-        .export _sm_mxwant, _sm_mxdirty
+        .export _sm_mxwant
         .importzp ptr1, ptr2, ptr3, ptr4, sp, sreg, tmp1, tmp2, tmp3, tmp4
         .export _sm_stack
-        .export sm_char_at, sm_cx, sm_cy, ow_chcol  ; (foes.s: the fog)
+        .export sm_char_at, sm_cx, sm_cy, ow_chcol  ; (wfog.s: the fog)
         .export sm_fromreu      ; (and 0: the next flip coloured from the
-                                ; screen, as after sm_redraw_box)
+                                ; screen, as after sm_redraw)
 
 SCRA     = $4000
 SCRB     = $4400
@@ -170,17 +166,14 @@ ts_mc1:     .res 1
 ts_mc2:     .res 1
 ts_nchars:  .res 1              ; 0 is 256
 ow_nwater:  .res 1              ; water character pairs to animate
-_sm_offtile: .res 1             ; what is beyond the map
 ts_nmt:     .res 1              ; metatiles
 ow_water:   .res 16             ; those pairs
-_ow_mt0:
 ow_mt0:     .res 64             ; each tile code's metatile ($60 + index) ...
 ow_mt1:     .res 64             ; ... and its variant's
         .export ow_nflag, ow_bsel, ow_binv   ; (for tests)
 ow_nflag:   .res 64             ; what it is to its neighbours
 ow_bsel:    .res 64             ; which of their flags give it an edge ...
 ow_binv:    .res 64             ; ... set or clear
-_ow_chq:
 ow_chq:     .res 128            ; each metatile's characters, 32 a quarter
 ow_blend:   .res 512            ; and its edges', 16 a metatile
 den:        .res 1              ; $10, or 0 while the screen is blanked
@@ -196,8 +189,8 @@ skin_on:    .res 1              ; $80 while sprite 7 is shown, or 0
 _sm_npc_n:  .res 1
 _sm_npc_x:  .res 7
 _sm_npc_y:  .res 7
-_sm_npc_ox: .res 7              ; and pixels from there, signed (a dungeon's
-_sm_npc_oy: .res 7              ; monsters gliding from square to square)
+_sm_npc_ox: .res 7              ; and pixels from there, signed (a roaming
+_sm_npc_oy: .res 7              ; monster gliding from square to square)
 spr_ready:  .res 1              ; a new plan for the interrupt to take up
 camx:       .res 2              ; the camera, in pixels
 camy:       .res 2
@@ -254,16 +247,13 @@ _sm_sh_x0:  .res 1              ; the squares sm_shores_rect does
 _sm_sh_y0:  .res 1
 _sm_sh_x1:  .res 1
 _sm_sh_y1:  .res 1
-offflag:    .res 1              ; the flags of what is beyond the map
-rowlen:     .res 1              ; fill_n's count
 xend:       .res 1              ; sm_shores_rect's last flag index
-_sm_torus:  .res 1              ; WORLD is the overworld's wrapping window
 _vc_src:    .res 2              ; sm_vcopy's arguments
 _vc_dst:    .res 2
 _vc_n:      .res 1
 _vc_sstep:  .res 1
 _vc_dstep:  .res 1
-_sm_box_c0: .res 1              ; sm_redraw_box's characters, on the screen
+_sm_box_c0: .res 1              ; wfog.s's wf_draw's characters, on the screen
 _sm_box_c1: .res 1
 _sm_box_r0: .res 1
 _sm_box_r1: .res 1
@@ -300,28 +290,12 @@ sm_char_at:
         asl     a
         sta     qofs            ; * 32, the quadrant's table in ow_chq
 
-        lda     #0
-        sta     bmask
-        lda     _sm_torus       ; the overworld's window wraps: no edge
-        beq     @bound
-        lda     ty
+        lda     ty              ; WORLD is a window that wraps: no edge
         and     #63
         tay
         lda     tx
         and     #63
-        jmp     @inmap
-@bound: lda     ty
-        sec
-        sbc     #BIAS / 2
-        cmp     #64
-        bcs     @sea
-        tay
-        lda     tx
-        sec
-        sbc     #BIAS / 2
-        cmp     #64
-        bcs     @sea
-@inmap: ora     rowlo,y
+        ora     rowlo,y
         sta     ptr2
         lda     rowhi,y
         sta     ptr2+1
@@ -335,9 +309,7 @@ sm_char_at:
         lda     (ptr2),y
         sta     bmask
         txa
-        jmp     @code           ; (not a BIT skip: the load below is 3 bytes)
-@sea:   lda     _sm_offtile
-@code:  sec
+        sec
         sbc     #TBASE
         and     #63
         tax
@@ -422,37 +394,21 @@ sm_char_at:
 ; void sm_shores(void) -- SHORE from WORLD (see the top): for each square
 ; that takes edges (ow_bsel), a bit for each neighbour that makes one,
 ; north first and then clockwise. Three rows of neighbour flags (ow_nflag)
-; roll down the map, so every neighbour is a load, a mask and a rotate. In a
-; place, beyond the map is the set's offmap tile (sea, or the forest round a
-; town or the castle); on the overworld (sm_torus) WORLD is a window that wraps both
-; ways, row 63 beside row 0 and column 63 beside column 0, so the flags
-; wrap too. Only the columns asked for, and one either side, are read.
+; roll down the map, so every neighbour is a load, a mask and a rotate.
+; WORLD is a window that wraps both ways, row 63 beside row 0 and column 63
+; beside column 0, so the flags wrap too. Only the columns asked for, and one either side, are read.
 
 ; Row A of the map as flags into `below`, columns sm_sh_x0 - 1 to sm_sh_x1
 ; + 1 (at index column + 1). A is $FF for the row above row 0 and 64 for
-; the one below row 63: on the torus those are rows 63 and 0, and in a
-; place they are off the map.
+; the one below row 63: rows 63 and 0.
 loadrow:
-        ldx     _sm_torus
-        beq     :+
         and     #63
-        bpl     @have           ; (always)
-:       cmp     #64
-        bcc     @have
-        lda     offflag         ; a row off the map
-        ldx     _sm_sh_x0
-:       sta     below,x
-        cpx     xend
-        beq     @done
-        inx
-        bne     :-
-@done:  rts
-@have:  tay
+        tay
         lda     rowlo,y
         sta     ptr3
         lda     rowhi,y
         sta     ptr3+1
-        ldy     _sm_sh_x0       ; no column off the map or wrapped: the
+        ldy     _sm_sh_x0       ; no column wrapped: the
         beq     @slow           ; quick way, with the column in Y and
         lda     xend            ; the index (the column + 1) from it
         cmp     #65
@@ -471,27 +427,21 @@ loadrow:
 @slow:  ldx     _sm_sh_x0       ; the index: the column + 1
 @col:   txa
         sec
-        sbc     #1              ; the column: -1 ($FF) to 64
-        ldy     _sm_torus
-        beq     :+
+        sbc     #1              ; the column: -1 ($FF) to 64,
         and     #63             ; wrapped
-        bpl     @in             ; (always)
-:       cmp     #64
-        bcc     @in
-        lda     offflag         ; off the map's side
-        jmp     @st
-@in:    tay
+        tay
         lda     (ptr3),y
         sec
         sbc     #TBASE
         and     #63
         tay
         lda     ow_nflag,y
-@st:    sta     below,x
+        sta     below,x
         cpx     xend
         beq     @done
         inx
         jmp     @col
+@done:  rts
 
 ; above = cur, cur = below, for the columns in hand.
 roll:   ldx     _sm_sh_x0
@@ -513,17 +463,9 @@ _sm_shores:
         sta     _sm_sh_x1
         sta     _sm_sh_y1
 ; void sm_shores_rect(void) -- the same for the squares sm_sh_x0-x1 by
-; sm_sh_y0-y1 only (x0 <= x1, y0 <= y1): where a roof came off or went on,
-; or a column or row the overworld's window has just taken in, and a square
-; round it. The rest is left as it was.
+; sm_sh_y0-y1 only (x0 <= x1, y0 <= y1): a column or row the overworld's
+; window has just taken in, and a square round it. The rest is left as it was.
 _sm_shores_rect:
-        lda     _sm_offtile     ; beyond the map: what the set says is there
-        sec
-        sbc     #TBASE
-        and     #63
-        tax
-        lda     ow_nflag,x
-        sta     offflag
         lda     _sm_sh_x1
         clc
         adc     #2
@@ -542,9 +484,9 @@ _sm_shores_rect:
         clc
         adc     #1
         jsr     loadrow
-        ldy     sy              ; the row above's, for the rises (on the
-        dey                     ; torus, which wraps; ptr3 is the row
-        tya                     ; below's, from loadrow)
+        ldy     sy              ; the row above's, for the rises
+        dey                     ; (wrapped; ptr3 is the row below's, from
+        tya                     ; loadrow)
         and     #63
         tay
         lda     rowlo,y
@@ -569,8 +511,6 @@ _sm_shores_rect:
         and     #$3E            ; ... only on grass and forest ($60, $61
         cmp     #$20            ; and a level's, src/lib/elev.s) ...
         bne     @nat
-        lda     _sm_torus       ; ... and only on the overworld
-        beq     @nat
         txa                     ; Lower is a code at or past the next
         and     #$C0            ; level's: $A0 for the highest, $E0 for
         adc     #$5F            ; the middle (C is set: + $60)
@@ -717,11 +657,9 @@ _sm_stack:
         sta     sp+1
         rts
 
-; A row of 40 from (cx, cy) into ptr1; or of rowlen (fill_n).
+; A row of 40 from (cx, cy) into ptr1.
 fill_row:
-        lda     #40
-        sta     rowlen
-fill_n: lda     #0
+        lda     #0
         sta     cnt
 @l:     jsr     char_at
         ldy     cnt
@@ -729,7 +667,7 @@ fill_n: lda     #0
         inc     cx
         iny
         sty     cnt
-        cpy     rowlen
+        cpy     #40
         bne     @l
         rts
 
@@ -813,7 +751,7 @@ colour_tail_b:
         .segment "CODE"
 .else
 ; OW-REU colours a flip from the REU, and needs a copy from the screen only
-; for a redraw (sm_draw_all, sm_redraw_box): one copy will do, made to read
+; for a redraw (sm_draw_all, wfog.s's): one copy will do, made to read
 ; whichever screen that is by colour_for, in the main loop, beforehand.
 colour_a:
         COLCOPY SCRA
@@ -1148,72 +1086,6 @@ _sm_draw_all:
         jmp     colour_a
 :       jmp     colour_b
 .endif
-
-; void sm_redraw_box(void) -- the back screen as the front, but for the
-; characters sm_box_c0-c1 by sm_box_r0-r1, drawn from the map: for a flip
-; that changes a little of what is on the map without moving. The colour of
-; that flip comes from the screen, as sm_redraw's.
-_sm_redraw_box:
-        lda     _sm_front       ; the front copied, sprite pointers and all
-        beq     :+
-        lda     #>SCRB
-        .byte   $2C
-:       lda     #>SCRA
-        sta     ptr3+1
-        eor     #(>SCRA) ^ (>SCRB)
-        sta     ptr2+1
-        ldy     #0
-        sty     ptr3
-        sty     ptr2
-        ldx     #4
-:       lda     (ptr3),y
-        sta     (ptr2),y
-        iny
-        bne     :-
-        inc     ptr3+1
-        inc     ptr2+1
-        dex
-        bne     :-
-        lda     _sm_box_c1      ; how many a row
-        sec
-        sbc     _sm_box_c0
-        clc
-        adc     #1
-        sta     rowlen
-        lda     _sm_box_r0
-        sta     dir             ; the row, here
-@row:   ldy     dir             ; the back screen's row, from c0
-        lda     rowlo40,y
-        clc
-        adc     _sm_box_c0
-        sta     ptr1
-        lda     _sm_front
-        beq     :+
-        lda     #>SCRA
-        .byte   $2C
-:       lda     #>SCRB
-        adc     rowhi40,y
-        sta     ptr1+1
-        lda     _sm_ox
-        clc
-        adc     _sm_box_c0
-        sta     cx
-        lda     _sm_oy
-        clc
-        adc     dir
-        sta     cy
-        jsr     fill_n
-        lda     dir
-        cmp     _sm_box_r1
-        beq     :+
-        inc     dir
-        bne     @row
-:
-.if OW_REU
-        lda     #0
-        sta     built_reu
-.endif
-        rts
 
 ; The map's rows from the map into the screen whose page is in A.
 draw_page:
@@ -1662,36 +1534,6 @@ _sm_vcopy:
         jsr     vault_leave
         jmp     @chunk
 @end:   jmp     vault_leave
-
-.if OW_REU
-; void __fastcall__ sm_reu_keep(unsigned char out) -- the overworld's map
-; and edges (SHORE and WORLD, 8K) into the REU (out = 1) or back from it
-; (0), so that coming out of a town or a dungeon builds nothing again.
-REU_KEEP = $2000                ; past what the scroll uses
-_sm_reu_keep:
-        tax
-        sei
-        lda     #<SHORE
-        sta     r_c64
-        lda     #>SHORE
-        sta     r_c64+1
-        lda     #<REU_KEEP
-        sta     r_addr
-        lda     #>REU_KEEP
-        sta     r_addr+1
-        lda     #<$2000
-        sta     r_len
-        lda     #>$2000
-        sta     r_len+1
-        lda     #FETCH
-        cpx     #0
-        beq     :+
-        lda     #STASH
-:       jsr     reu_go
-        cli
-        rts
-
-.endif
 
 ; ---------------------------------------------------------------------------
 ; void sm_npcs(void) -- the people's sprites from the camera just committed
@@ -2400,12 +2242,12 @@ _sm_scdir:  .byte 0             ; (the CPU's shift's: nothing here)
 _sm_tileset:
         sta     ptr1
         stx     ptr1+1
-        ldy     #6              ; the header: colours, counts, off the map
+        ldy     #5              ; the header: colours, counts
 :       lda     (ptr1),y
         sta     ts_bg,y
         dey
         bpl     :-
-        lda     #7
+        lda     #6
         jsr     skip
         lda     ts_bg
         sta     $D021

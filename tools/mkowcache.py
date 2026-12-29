@@ -3,7 +3,7 @@
 """The open world's REU load cache (src/lib/ow_cache.s): what the build knows.
 
 Every file the open world loads through the cache (the engines, their
-overlays and .hi files, OW-DATA, owtown, owparty, the tile sets, the fight
+overlays and .hi files, OW-DATA, owtown, owparty, the tile set, the fight
 module and its fields and sprites, the tunes) has a place in the REU decided
 here: a directory entry in bank 0, at OWC_DIR plus 8 times a hash of its
 name (or the first free entry after it, where the loader goes on to when

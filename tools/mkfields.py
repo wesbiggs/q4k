@@ -8,16 +8,25 @@
                                       f.<field> and s.<monster>
     tools/mkfields.py --preview PNG   a picture of all of it, to look at
 
-A field (assets/fields.txt) is drawn here, not on the C64: its squares are
-the smooth-scrolling prototype's metatiles (tools/mkoverworld.py reads the
-set, and its rules for the edges between terrains are applied here as
-src/ow/smooth.s applies them), and what comes out is the finished screen,
-the characters it uses, their colours and what can be walked on, laid out
-so that one LOAD at $4000 puts all of it where the VIC and the fight read
-it (include/q4k/fight.h has the addresses):
+A field (assets/fields.txt) is seen in the oblique view, as owiso sees a
+town (docs/isotown.md), and painted on the C64 (src/fight/paint.s), since
+the fight scatters boulders, bushes and puddles on it afresh each time: as
+owdeep paints a dungeon level (tools/mkdeep.py, whose machinery this uses),
+nothing on it stands more than a level, so each character of the picture
+is a function of the classes (what a square looks like) of three squares
+near it, and a table gives it. Each field has its own classes (six at
+most, the black beyond it one), characters, table and masks (which of a
+sprite's pixels what stands in front of it hides), from
+assets/iso_fields.txt; paint() here paints as paint.s does, and iso()
+checks it against tools/mkiso.py's drawing of the field, plain and with
+things scattered on it. One LOAD at $4000 puts all of it where the VIC and
+the fight read it (include/q4k/fight.h has the addresses):
 
-    $4000  the screen: 18 rows of field, a row of solid black, 6 of spaces
-    $4400  the field's facts: FI_* in fight.h
+    $4000  the screen: black, with a row of solid black under the field and
+           6 rows of spaces, the field's picture painted over the black
+    $4400  the field's facts: FI_* in fight.h and here (what paint.s reads
+           is laid out from FI_GRID on; its table, from FI_POOL on, becomes
+           sprite blocks once the field is painted)
     $4800  its characters, 88 at most (character 0 is the solid one): the
            fight draws the party's names in the last 40 of the 128, $58-$7F
            (src/fight/names.s); the letters go after them, at $4C00, from
@@ -29,27 +38,29 @@ top right, bottom left, bottom right, twice).
 """
 
 import os
+import random
 import sys
 
 import figures
-import mkoverworld as ow
+import mkdeep
+import mkiso
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = os.path.join(ROOT, "assets", "fields.txt")
+ISO_ART = os.path.join(ROOT, "assets", "iso_fields.txt")
 SPRITES = os.path.join(ROOT, "assets", "monsters.txt")
 TILES = os.path.join(ROOT, "assets", "tiles.txt")
 OUT_S = os.path.join(ROOT, "src", "fight", "fight_data.s")
-OUT_FOES = os.path.join(ROOT, "src", "ow", "foe_art.s")
 OUT_ROAM = os.path.join(ROOT, "src", "ow", "roam_art.s")
+OUT_DEEPFOES = os.path.join(ROOT, "src", "iso", "deep_foes.s")
 
-# The monsters the open world's dungeons show on the map (src/ow/dungeon.c's
-# A_*, in this order): two frames each, in the dungeon's overlay.
+# The monsters the dungeons show on the map (src/owiso.c's k_art, in this
+# order): owdeep's, deep_foes.s.
 FOE_ART = ["rat", "goblin", "wolf", "wasp", "bandit", "skeleton", "ogre",
            "wraith", "drake", "keeper"]
 # And the overworld's (src/ow/roam.s): the dungeon's, then what comes up out
 # of the deep sea, packed to two bytes a row (roam.s's sea_art: 10 on).
 ROAM_ART = FOE_ART + ["serpent", "eagle", "seacrab", "kraken"]
-FOE_FRAMES = 1          # src/ow/dungeon.c's: the slot has room for one
 
 # Each monster's sprites are a file on the disk, s.<n>: a number, so that a
 # directory gives nothing away (include/q4k/fight.h's FIGHT_SPR_*, which
@@ -68,17 +79,34 @@ GLYPH_SPRITES = [("T_RAT", "rat"), ("T_GOBLIN", "goblin"),
 NUM_DEFINES = [("FIGHT_SPR_BASE", "rat"), ("FIGHT_SPR_WASP", "wasp"),
                ("FIGHT_SPR_KEEPER", "keeper"), ("FIGHT_SPR_SEA", "serpent")]
 
-FW, FH = 20, 9
+FW, FH = 15, 9
 SCREEN, INFO, CHARS, MONSPR = 0x4000, 0x4400, 0x4800, 0x5000
 MAXCHARS = 0x58         # the fight draws the party's names in $58-$7F
                         # (src/fight/names.s)
 FONT_SPACE = 0xA0           # the ROM's space, where the fight puts the letters
 # The facts, from INFO: fight.h's FI_*.
-FI_PAL, FI_HX, FI_HY, FI_MX, FI_MY, FI_ROCK, FI_NCHARS = 0, 3, 4, 5, 6, 7, 11
-FI_NSCAT, FI_SCAT, SCAT_MAX = 12, 13, 3
-FI_COLOUR, FI_FLAGS = 32, 160
+FI_PAL, FI_HX, FI_ROCK, FI_WALL, FI_NCHARS = 0, 3, 7, 8, 11
+FI_SCAT, SCAT_MAX, FI_POOLB = 13, 3, 19
+FI_COLOUR, FI_FLAGS, FI_GRID, FI_KEEP, FI_MASKS = 32, 120, 256, 465, 481
+FI_MGG, FI_MG, FI_TA, FI_TB = 545, 551, 557, 563
+FI_TAB0, FI_TAB1 = 592, 808     # src/fight/paint.s has these by heart
+FI_POOL = 576           # from here on, sprite blocks once the field is painted
+# The blocks paint.s cuts sprites into: $5700-$57FF (the module's), and the
+# table's room once the field is painted (include/q4k/fight.h).
+POOL = [0x5C, 0x5D, 0x5E, 0x5F] + [(INFO + FI_POOL - 0x4000) // 64 + k
+                                   for k in range(7)]
+# Which of a multicolour byte's bits a mask's nybble keeps (its top bit the
+# byte's left pixel).
+KEEP = [sum(3 << (6 - 2 * i) for i in range(4) if not n >> (3 - i) & 1)
+        for n in range(16)]
+assert FI_SCAT + 2 * SCAT_MAX <= FI_POOLB and FI_POOLB + len(POOL) <= FI_COLOUR
+assert FI_COLOUR + MAXCHARS <= FI_FLAGS
+assert FI_FLAGS + FW * FH <= FI_GRID and FI_GRID + (FW + 4) * (FH + 2) <= FI_KEEP
+assert FI_KEEP + 16 <= FI_MASKS and FI_MASKS + 64 <= FI_MGG
+assert FI_TB + 6 <= FI_POOL <= FI_TAB0 and FI_POOL % 64 == 0
+assert FI_TAB0 + 216 <= FI_TAB1 and FI_TAB1 + 216 <= 0x400
 DEEP_CH = '"'            # the deep sea, which assets/tiles.txt has no glyph for
-MAST_CH = "0"           # the deck's mast and hatch (field_tiles.txt's own)
+MAST_CH = "0"           # the deck's mast and hatch
 HATCH_CH = "8"
 HULL_CH = {"7": "hullnw", "9": "hullne", "1": "hullsw", "3": "hullse"}
                         # the hull aslant, as a keypad points
@@ -139,6 +167,8 @@ def read_fields():
                     scat.append((n, int(c) if c else 0))
         if len(scat) > SCAT_MAX:
             die("%s: %d kinds of scatter at most" % (f[1], SCAT_MAX))
+        if f[2] not in ("outdoors", "underground"):
+            die("%s: %s: outdoors or underground, not %s" % (FIELDS, f[1], f[2]))
         fields.append({"name": f[1], "set": f[2], "ground": f[3],
                        "size": 2 if "size" in f else 1,
                        "shut": "shut" in f, "sea": "sea" in f,
@@ -146,173 +176,255 @@ def read_fields():
     return fields
 
 
-_sets = {}
+# The oblique view (assets/iso_fields.txt): what a square's glyph is, the
+# painter's class.
+SCATTER_GLYPH = {"oak": "t", "puddle": "~"}     # what the fight scatters,
+ROCK_GLYPH = "o"                                # and the boulder
+WALL_GLYPH = "#"                                # a placed fight's rock
+SEA_GLYPH = '"'                 # the deep sea, under a monster at sea
+RAIL_GLYPH = "r"                # the hull, aslant (fields.txt's 7 9 1 3)
+OFF = "off"                     # beyond the field: black, class 0
+MAXCLASS = 6                    # a field's classes, OFF one of them
+# The picture: 10 rows of 39 characters (a row above the back squares for
+# what stands up there), from screen row OY and column OX; the parts of it
+# that are in no square's reach are character 0, solid black.
+OY, OX = 4, 1
+PROWS, PCOLS = FH + 1, 2 * (FW - 1) + (FH - 1) + 3
+# The class grid, with a border of OFF: x from -2 to 16, y from -1 to 9 (the
+# squares the painter reads; one further out it paints character 0).
+GW, GH = FW + 4, FH + 2
 
 
-def tile_set(name):
-    if name not in _sets:
-        ow.SET_FILE[name] = name + ".txt"
-        _sets[name] = ow.build(name)
-    return _sets[name]
+def gi(x, y):
+    """A square's place in the class grid (FI_GRID)."""
+    return (y + 1) * GW + x + 2
 
 
-def art_glyph(rows):
-    return tuple(sum(ow.PIX[ch] << (6 - 2 * k) for k, ch in enumerate(r))
-                 for r in rows)
+def iso_art(fd):
+    """The art for this field: its columns, the overrides for its tile set
+    and then its name applied, and its palette."""
+    mkiso.SCALE = 1
+    palette, surfaces, columns = mkiso.read_art(ISO_ART, 1)
+    cols = {k: v for k, v in columns.items()
+            if "@" not in k and not k.startswith("palette")}
+    for at in ("@" + fd["set"], "@" + fd["name"]):
+        for k, v in columns.items():
+            if k.endswith(at) and not k.startswith("palette"):
+                cols[k[:-len(at)]] = v
+        palette = columns.get("palette" + at, palette)
+    cols["offmap"] = cols[OFF]
+    return palette, surfaces, cols
+
+
+def classes(fd, tiles):
+    """The field's glyphs, by square, and its classes: OFF first, then as
+    they come, then what may be scattered."""
+    ground = {t[0]: ch for ch, t in tiles.items()}.get(fd["ground"])
+    if ground is None:
+        die("%s: no glyph for %s in %s" % (fd["name"], fd["ground"], TILES))
+    grid = []
+    for r in fd["rows"]:
+        row = []
+        for ch in r:
+            if ch == "@":
+                ch = ground
+            elif ch == "m":
+                ch = SEA_GLYPH if fd["sea"] else ground
+            elif ch in HULL_CH:
+                ch = RAIL_GLYPH
+            row.append(ch)
+        grid.append(row)
+    gl = [OFF]
+    for row in grid:
+        for g in row:
+            if g not in gl:
+                gl.append(g)
+    extra = [] if fd["sea"] else [ROCK_GLYPH]
+    for n, _ in fd["scatter"]:
+        if n not in SCATTER_GLYPH:
+            die("%s: what does a %s look like? (SCATTER_GLYPH)" % (fd["name"], n))
+        extra.append(SCATTER_GLYPH[n])
+    for g in extra:
+        if g not in gl:
+            gl.append(g)
+    if len(gl) > MAXCLASS:
+        die("%s: %d kinds of square (%s), %d at most"
+            % (fd["name"], len(gl), " ".join(gl), MAXCLASS))
+    return grid, gl
+
+
+def paint(cls, gl, tab0, tab1):
+    """What src/fight/paint.s does, square for square: the picture's
+    characters, by row, from the class grid (FI_GRID's layout)."""
+    G = len(gl)
+    out = []
+    for r in range(PROWS):
+        d = FH - r                      # the depth of the row's squares
+        y = r - 1
+        row = []
+        for c in range(PCOLS):
+            x, p = (c - d) >> 1, (c - d) & 1
+            if not -1 <= x <= FW:
+                row.append(0)
+                continue
+            if p:
+                a, b, e = cls[gi(x, y)], cls[gi(x, y + 1)], cls[gi(x + 1, y + 1)]
+            else:
+                a, b, e = cls[gi(x - 1, y)], cls[gi(x, y)], cls[gi(x, y + 1)]
+            row.append((tab1 if p else tab0)[(a * G + b) * G + e])
+        out.append(row)
+    return out
+
+
+def iso(fd, tiles, scatters=8):
+    """The oblique view's half of a field: its classes and grid, its
+    characters (0 solid black), the table, the masks and the palette,
+    checked against mkiso.py's drawing of the field and of the field with
+    things scattered on it."""
+    name = fd["name"]
+    palette, surfaces, cols = iso_art(fd)
+    grid, gl = classes(fd, tiles)
+    for g in gl:
+        if g not in cols:
+            die("%s: no column %r in %s" % (name, g, ISO_ART))
+    mkdeep.GLYPHS = gl
+    offs = mkdeep.neighbours(cols, surfaces)
+    if offs != {0: [(-1, 0), (0, 0), (0, 1)], 1: [(0, 0), (0, 1), (1, 1)]}:
+        die("%s: the painter (src/fight/paint.s) has the neighbourhoods by "
+            "heart, and they have changed" % name)
+    tab = mkdeep.table(offs, cols, surfaces, palette)
+    solid = tab[(0, 0, 0, 0)]
+    if solid != (tuple([0xFF] * 8), 0):
+        die("%s: beyond the field is not solid black" % name)
+    chars = [solid] + sorted(set(tab.values()) - {solid})
+    if len(chars) > MAXCHARS:
+        die("%s: %d characters, %d at most" % (name, len(chars), MAXCHARS))
+    num = {k: i for i, k in enumerate(chars)}
+    G = len(gl)
+    tab0, tab1 = ([num[tab[(p, a, b, e)]] for a in range(G) for b in range(G)
+                   for e in range(G)] for p in (0, 1))
+    cls = [0] * (GW * GH)
+    for y in range(FH):
+        for x in range(FW):
+            cls[gi(x, y)] = gl.index(grid[y][x])
+
+    fill = surfaces[cols[OFF]["top"]]   # (where nothing is drawn: black)
+
+    def check(g, what):
+        # drawn with two squares of OFF round it, where the painter's
+        # picture is from row 1 and column 5
+        pad = [[OFF] * (FW + 4)] + [[OFF] * 2 + r + [OFF] * 2 for r in g] \
+            + [[OFF] * (FW + 4)]
+        pic, y0 = mkdeep.drawn(pad, cols, surfaces)
+        c = [0] * (GW * GH)
+        for y in range(FH):
+            for x in range(FW):
+                c[gi(x, y)] = gl.index(g[y][x])
+        mine = paint(c, gl, tab0, tab1)
+        for r in range(PROWS):
+            for col in range(PCOLS):
+                if not -1 <= (col - FH + r) >> 1 <= FW:
+                    continue            # (in no square's reach: black)
+                want = mkdeep.cell_key(pic, r + 1, col + 5, fill, palette[0])
+                if chars[mine[r][col]] != want:
+                    die("%s: %s: the painter's character at row %d, column "
+                        "%d is not mkiso.py's" % (name, what, r, col))
+
+    check(grid, "as it is")
+    rng = random.Random(name)
+    tall = [g for g in gl if cols[g]["h"] > 0]
+    for k in range(scatters):
+        g = [row[:] for row in grid]
+        for _ in range(6):
+            g[rng.randrange(FH)][rng.randrange(FW)] = rng.choice(gl[1:])
+        check(g, "scattered (%d)" % k)
+
+    # The masks: as mkdeep.py's, on this field's tall glyphs.
+    msk = mkdeep.masks(cols, surfaces) if tall else [(0,) * 16] * 4
+    tallbits = sum(1 << i for i, g in enumerate(gl) if cols[g]["h"] > 0)
+    return {"palette": palette, "gl": gl, "cls": cls, "chars": chars,
+            "tab0": tab0, "tab1": tab1, "masks": msk, "tall": tallbits}
+
+
+def flags_of(fd, tiles):
+    """What can be walked on, square by square: FLAG and the cost (SLOW)."""
+    kind = {ch: (t[0], t[2]) for ch, t in tiles.items()}
+    ground = fd["ground"]
+    out = []
+    for r in fd["rows"]:
+        row = []
+        for ch in r:
+            if ch == "@" or (ch == "m" and not fd["sea"]):
+                n, k = ground, "pass"
+            elif ch == "m" or ch == DEEP_CH:
+                n, k = "deep", "water"
+            elif ch == MAST_CH or ch in HULL_CH:
+                n, k = "mast", "block"      # (the hull: half sea, half rail)
+            elif ch == HATCH_CH:
+                n, k = "hatch", "pass"
+            elif ch in kind:
+                n, k = kind[ch]
+            else:
+                die("%s: what is %r?" % (fd["name"], ch))
+            row.append(FLAG.get(k, 2) | SLOW.get(n, 0) << 2)
+        out.append(row)
+    return out
 
 
 def compose(fd, tiles):
     """One field: its file's bytes (without the load address), and the
     pieces a preview wants."""
-    st = tile_set(fd["set"])
-    codes = st["codes"]
     name = fd["name"]
-    if fd["ground"] not in st["by_name"]:
-        die("%s: no %r in %s" % (name, fd["ground"], fd["set"]))
-
-    # The squares: a tile name each, and what stands where.
-    grid, rocks = [], []
     hx = hy = mx = my = None
     for y, r in enumerate(fd["rows"]):
-        row = []
         for x, ch in enumerate(r):
             if ch == "@":
                 hx, hy = x, y
-                row.append(fd["ground"])
             elif ch == "m":
                 mx, my = x, y
-                row.append("deep" if fd["sea"] else fd["ground"])
-            elif ch == DEEP_CH:
-                row.append("deep")
-            elif ch == MAST_CH:
-                row.append("mast")
-            elif ch == HATCH_CH:
-                row.append("hatch")
-            elif ch in HULL_CH:
-                row.append(HULL_CH[ch])
-            elif ch == "o":
-                rocks.append((x, y))
-                row.append(fd["ground"])
-            elif ch in tiles and tiles[ch][0] in st["by_name"]:
-                row.append(tiles[ch][0])
-            else:
-                die("%s: row %d: no tile for %r in %s"
-                    % (name, y + 1, ch, fd["set"]))
-        grid.append(row)
     if hx is None or mx is None:
         die("%s: wants an @ and an m" % name)
-
-    slot = lambda n: (codes[n] - ow.TILE_BASE) & 63
-    # Beyond the field is more of whatever is at its edge: no edge there.
-    at = lambda x, y: grid[min(max(y, 0), FH - 1)][min(max(x, 0), FW - 1)]
-
-    local = {}                  # (glyph, colour) -> character
-    glyphs = [(tuple([0xFF] * 8), 0)]   # 0: solid, and black
-
-    def char(key):
-        if key not in local:
-            local[key] = len(glyphs)
-            glyphs.append(key)
-        return local[key]
-
-    screen = [[0] * (FW * 2) for _ in range(FH * 2)]
-    for y in range(FH):
-        for x in range(FW):
-            n = grid[y][x]
-            s = slot(n)
-            sel, inv = st["bsel"][s], st["binv"][s]
-            mask = 0
-            if sel:
-                # North, then clockwise: mkoverworld's N..NW.
-                for bit, (dx, dy) in enumerate(((0, -1), (1, -1), (1, 0),
-                                                (1, 1), (0, 1), (-1, 1),
-                                                (-1, 0), (-1, -1))):
-                    if st["nflag"][slot(at(x + dx, y + dy))] & sel:
-                        mask |= 1 << bit
-                mask ^= inv
-            # Which of a tile's two drawings: a hash of the square.
-            v = (x * 7 + y * 13 + (x * y) % 5 + (x ^ y)) & 1
-            m = (st["mt1"] if v else st["mt0"])[s]
-            for q in range(4):
-                e = ow.qvar(q, mask)
-                c = st["blend"][m * 16 + q * 4 + e - 1] if e else st["quads"][m][q]
-                g, col = st["charlist"][c]
-                screen[y * 2 + (q >> 1)][x * 2 + (q & 1)] = char((g, 8 | col))
-
-    # The boulder, on this field's ground: its - pixels are the ground's.
-    # A character has one colour of its own, so either the boulder has its
-    # colour and the ground's own-colour pixels under it go -- or, where the
-    # ground is mostly that colour (sand), which would leave a square hole
-    # in it, the boulder's lit side takes the ground's colour instead. The
-    # rest of what the fight scatters is drawn the same way.
-    ground = st["art"][st["by_name"][fd["ground"]][0]]
-    gcols = st["cols"][st["by_name"][fd["ground"]][0]]
-    mostly = sum(r.count("c") for r in ground) * 4 > 16 * 8
-
-    def overlay(oname):
-        if oname not in st["overlays"]:
-            die("%s: %s has no %s drawn `on` anything"
-                % (name, fd["set"], oname))
-        ocols, orows_ = st["overlays"][oname]
-        out = []
-        for q in range(4):
-            col = gcols[q] if mostly else ocols[q]
-            rows = ["".join((g if g != "c" or col == gcols[q] else ".")
-                            if o == "-" else o
-                            for o, g in zip(orow[(q & 1) * 4:(q & 1) * 4 + 4],
-                                            grow[(q & 1) * 4:(q & 1) * 4 + 4]))
-                    for orow, grow in zip(orows_[(q >> 1) * 8:(q >> 1) * 8 + 8],
-                                          ground[(q >> 1) * 8:(q >> 1) * 8 + 8])]
-            rows = ow.grounded(rows, q, st["ground"])
-            out.append(char((art_glyph(rows), 8 | col)))
-        return out
-
-    rock = overlay("boulder")
-    scat = [(overlay(n), FLAG["block"] if not c else SLOW_LEVEL[c] << 2)
-            for n, c in fd["scatter"]]
-    for x, y in rocks:
-        for q in range(4):
-            screen[y * 2 + (q >> 1)][x * 2 + (q & 1)] = rock[q]
-
-    if len(glyphs) > MAXCHARS:
-        die("%s: %d characters, %d at most" % (name, len(glyphs), MAXCHARS))
-
-    kind = {t[0]: t[2] for t in tiles.values()}
-    kind["deep"] = "water"              # (the overworld set's own code)
-    kind["mast"] = "block"              # (the deck's, field_tiles.txt)
-    kind["hatch"] = "pass"
-    for n in HULL_CH.values():
-        kind[n] = "block"               # (half sea, half rail)
-    flags = [[FLAG.get(kind.get(n), 2) | SLOW.get(n, 0) << 2
-              for n in row] for row in grid]
-    for x, y in rocks:
-        flags[y][x] = 2
-
+    flags = flags_of(fd, tiles)
     check(fd, flags, hx, hy, mx, my)
+    v = iso(fd, tiles)
+    gl = v["gl"]
 
     blob = bytearray(0x0C00)
-    for y in range(FH * 2):
-        blob[y * 40:y * 40 + 40] = bytes(screen[y])
     for i in range(19 * 40, 1000):
         blob[i] = FONT_SPACE
     info = INFO - SCREEN
-    blob[info + FI_PAL:info + FI_PAL + 3] = bytes(st["palette"])
-    blob[info + FI_HX:info + FI_HX + 4] = bytes([hx, hy, mx, my])
-    blob[info + FI_ROCK:info + FI_ROCK + 4] = bytes(rock)
-    blob[info + FI_NSCAT] = len(scat)
-    for k, (chars, flag) in enumerate(scat):
-        at_ = info + FI_SCAT + k * 5
-        blob[at_:at_ + 5] = bytes(chars + [flag])
-    blob[info + FI_NCHARS] = len(glyphs)
-    for i, (g, col) in enumerate(glyphs):
-        blob[info + FI_COLOUR + i] = col
+    put = lambda at, data: blob.__setitem__(slice(info + at, info + at
+                                                  + len(data)), bytes(data))
+    put(FI_PAL, v["palette"])
+    put(FI_HX, [hx, hy, mx, my])
+    put(FI_ROCK, [0 if fd["sea"] else gl.index(ROCK_GLYPH)])
+    # A placed fight's rock and floor (fight.h's FH_PLACED): the wall's
+    # class, and the ground's under the leader.
+    put(FI_WALL, [gl.index(WALL_GLYPH) if WALL_GLYPH in gl else 0,
+                  v["cls"][gi(hx, hy)]])
+    put(FI_NCHARS, [len(v["chars"]), len(fd["scatter"])])
+    for k, (n, c) in enumerate(fd["scatter"]):
+        put(FI_SCAT + 2 * k, [gl.index(SCATTER_GLYPH[n]),
+                              FLAG["block"] if not c else SLOW_LEVEL[c] << 2])
+    put(FI_COLOUR, [col & 7 | 8 for _, col in v["chars"]])
+    put(FI_POOLB, POOL)
+    put(FI_KEEP, KEEP)
+    put(FI_FLAGS, [f for row in flags for f in row])
+    put(FI_GRID, v["cls"])
+    put(FI_MASKS, [b for m in v["masks"] for b in m])
+    G = len(gl)
+    put(FI_MGG, [a * G * G for a in range(MAXCLASS)])
+    put(FI_MG, [a * G for a in range(MAXCLASS)])
+    put(FI_TA, [2 * (v["tall"] >> c & 1) for c in range(MAXCLASS)])
+    put(FI_TB, [v["tall"] >> c & 1 for c in range(MAXCLASS)])
+    put(FI_TAB0, v["tab0"])
+    put(FI_TAB1, v["tab1"])
+    for i, (g, _) in enumerate(v["chars"]):
         blob[CHARS - SCREEN + i * 8:CHARS - SCREEN + i * 8 + 8] = bytes(g)
-    for y in range(FH):
-        for x in range(FW):
-            blob[info + FI_FLAGS + y * FW + x] = flags[y][x]
-    return blob, {"screen": screen, "glyphs": glyphs,
-                  "palette": st["palette"], "hx": hx, "hy": hy,
-                  "mx": mx, "my": my}
+    # The picture as the fight paints it, for the preview.
+    v["screen"] = paint(v["cls"], gl, v["tab0"], v["tab1"])
+    v.update({"hx": hx, "hy": hy, "mx": mx, "my": my})
+    return blob, v
 
 
 def check(fd, flags, hx, hy, mx, my):
@@ -403,15 +515,18 @@ def skin_blocks(sprites):
 
 
 def arrows(sprites):
-    """The eight arrows by DIR_*, as rows of strings."""
+    """The eight arrows by DIR_*, as rows of strings: each pointing the way
+    it flies on the screen, where a field is seen aslant -- a step down the
+    field is a step down and left on the screen, a step down and left is
+    mostly left, and so on (fight.h; fight.c's dir_px)."""
     up = sprites["arrow"][1][0]
     right = sprites["arrow_r"][1][0]
     ur = sprites["arrow_ur"][1][0]
     flip = lambda rows: [r[::-1] for r in rows]   # left for right
-    return [("down", up[::-1]), ("up", up),
+    return [("down", flip(ur[::-1])), ("up", ur),
             ("left", flip(right)), ("right", right),
-            ("down-left", flip(ur[::-1])), ("down-right", ur[::-1]),
-            ("up-left", flip(ur)), ("up-right", ur)]
+            ("down-left", flip(right)), ("down-right", ur[::-1]),
+            ("up-left", flip(ur)), ("up-right", right)]
 
 
 def monsters(sprites, order):
@@ -535,37 +650,31 @@ def write_roam(sprites):
     open(OUT_ROAM, "w").write("\n".join(out))
 
 
-def write_foes(sprites):
+def write_deep_foes(sprites):
+    """owdeep's copy (src/owiso.c's dress()): the same pictures, sixteen
+    rows of three bytes, as isodraw.s's iso_mask() reads a person's."""
     out = ["; GENERATED from assets/monsters.txt by tools/mkfields.py -- do "
            "not edit.",
            "",
-           "; The monsters on a dungeon's map (src/ow/dungeon.c's A_*): "
-           "FOE_FRAMES each,",
-           "; 64 bytes a block, in the dungeon's overlay, which is in the "
-           "engine's VIC",
-           "; bank (cfg/c64-openworld.cfg's OVDART, aligned to a block).",
+           "; The monsters on owdeep's map (src/owiso.c, ISO_DEEP), in "
+           "FOE_ART's order:",
+           "; sixteen rows each, as iso_mask() takes a person's sprite "
+           "(48 bytes), in LOW.",
            "",
-           "        .export _foe_art, _foe_blank",
-           '        .segment "OVDART"',
-           "_foe_art:"]
+           "        .export _deep_foe_art",
+           '        .segment "DEEPDATA"',
+           "_deep_foe_art:"]
     for name in FOE_ART:
         size, frames = sprites[name]
         if size != 1:
             die("%s: a dungeon's monster is one square" % name)
-        for fr in frames[:FOE_FRAMES]:
-            out.append("        .byte " + ",".join("$%02X" % x
-                                                   for x in block(fr))
-                       + "   ; " + name)
-    out.append("; A monster out of the party's sight (dungeon.c's fog): nothing.")
-    out.append("_foe_blank:")
-    out.append("        .res 64, 0")
+        b = block(frames[0])
+        if any(b[48:]):
+            die("%s: a dungeon's monster is sixteen rows" % name)
+        out.append("        .byte " + ",".join("$%02X" % x for x in b[:48])
+                   + "   ; " + name)
     out.append("")
-    out.append("; Sprites: the VIC sees bank 1, $4000-$7FFF, and the hero's")
-    out.append("; skin's blocks are at $7E80, the corners' at $7F00 (smooth.s).")
-    out.append("        .assert * <= $7E80, lderror, "
-               "\"foe_art: over the skin's and the corners' sprites\"")
-    out.append("")
-    open(OUT_FOES, "w").write("\n".join(out))
+    open(OUT_DEEPFOES, "w").write("\n".join(out))
 
 
 # --- a picture ---------------------------------------------------------------
@@ -581,39 +690,73 @@ MONCOL = {"rat": 8, "goblin": 3, "wolf": 15, "wasp": 7, "bandit": 10,
           "arrow_r": 7, "arrow_ur": 7}
 
 
+def sprite_at(x, y):
+    """Where a sprite on square (x, y) is, in the picture's pixels (hires
+    x): its feet on the middle of the square's ground (mkiso.py's
+    sprite_xy()). src/fight/fight.c's v_put() adds the picture's place on
+    the screen and the VIC's offsets."""
+    d = FH - 1 - y
+    return 16 * x + 8 * d + 4, 8 * (PROWS - 1 - d) - 10
+
+
+def mask_at(v, x, y):
+    """The mask for a sprite on (x, y): by whether the two squares in front
+    of it stand up (src/fight/paint.s's)."""
+    cls = v["cls"]
+    k = (v["tall"] >> cls[gi(x, y + 1)] & 1) << 1 \
+        | (v["tall"] >> cls[gi(x + 1, y + 1)] & 1)
+    return v["masks"][k]
+
+
 def preview(path, fields, tiles, sprites, order):
     from PIL import Image
-    img = Image.new("RGB", (320, len(fields) * 152 + 80), (0, 0, 0))
+    PH = PROWS * 8 + 8
+    img = Image.new("RGB", (320, len(fields) * PH + 80), (0, 0, 0))
     px = img.load()
 
-    def sprite(rows, x0, y0, own):
+    def sprite(rows, x0, y0, own, hide=(0,) * 16):
         for y, r in enumerate(rows):
             for x, ch in enumerate(r):
-                if ch != ".":
+                if ch != "." and not (y < 16 and hide[y] >> (7 - x) & 1):
                     c = RGB[{"k": 0, "s": 10, "t": own}[ch]]
-                    px[x0 + x * 2, y0 + y] = px[x0 + x * 2 + 1, y0 + y] = c
+                    if 0 <= x0 + x * 2 < 319 and 0 <= y0 + y < img.height:
+                        px[x0 + x * 2, y0 + y] = px[x0 + x * 2 + 1, y0 + y] = c
 
     for n, fd in enumerate(fields):
-        blob, p = compose(fd, tiles)
-        pal = p["palette"]
-        for cy in range(FH * 2):
-            for cx in range(FW * 2):
-                g, col = p["glyphs"][p["screen"][cy][cx]]
+        blob, v = compose(fd, tiles)
+        pal = v["palette"]
+        top = n * PH
+        for cy in range(PROWS):
+            for cx in range(PCOLS):
+                g, col = v["chars"][v["screen"][cy][cx]]
                 for r in range(8):
                     for k in range(4):
-                        v = (g[r] >> (6 - 2 * k)) & 3
-                        c = RGB[[pal[0], pal[1], pal[2], col & 7][v]]
-                        x, y = cx * 8 + k * 2, n * 152 + cy * 8 + r
+                        q = (g[r] >> (6 - 2 * k)) & 3
+                        c = RGB[[pal[0], pal[1], pal[2], col & 7][q]]
+                        x, y = (OX + cx) * 8 + k * 2, top + cy * 8 + r
                         px[x, y] = px[x + 1, y] = c
-        for k, name in enumerate(monsters(sprites, order)):
-            size, frames = sprites[name]
-            if (size == 2) == (fd["size"] == 2):
-                sprite(frames[0], 8 + (k % 10) * 32, n * 152 + 16
-                       + (k // 10) * 32, MONCOL.get(name, 1))
-        for k, name in enumerate(STATIC):
-            sprite(sprites[name][1][0], (p["hx"] - 1 + k) * 16,
-                   n * 152 + p["hy"] * 16, MONCOL[name])
-    y0 = len(fields) * 152 + 8
+        mon = [m for m in monsters(sprites, order)
+               if (sprites[m][0] == 2) == (fd["size"] == 2)][0]
+        if fd["size"] == 2:
+            for q in range(4):
+                x, y = v["mx"] + (q & 1), v["my"] + 1
+                sx, sy = sprite_at(x, y)
+                fr = sprites[mon][1][0]
+                sprite([r[(q & 1) * 8:(q & 1) * 8 + 8]
+                        for r in fr[(q >> 1) * 16:(q >> 1) * 16 + 16]],
+                       OX * 8 + sx,
+                       top + sy - 16 * (q < 2), MONCOL.get(mon, 1),
+                       mask_at(v, x, y) if q >= 2 else (0,) * 16)
+        else:
+            sx, sy = sprite_at(v["mx"], v["my"])
+            sprite(sprites[mon][1][0], OX * 8 + sx, top + sy,
+                   MONCOL.get(mon, 1), mask_at(v, v["mx"], v["my"]))
+        for k, cname in enumerate(STATIC[:4]):
+            x, y = v["hx"] - 1 + k, v["hy"]
+            sx, sy = sprite_at(x, y)
+            sprite(sprites[cname][1][0], OX * 8 + sx, top + sy,
+                   MONCOL[cname], mask_at(v, x, y))
+    y0 = len(fields) * PH + 8
     for k, name in enumerate(order):
         size, frames = sprites[name]
         for f in range(2):
@@ -688,7 +831,7 @@ def main():
         return
     check_sprite_nums(sprites, order)
     write_static(sprites)
-    write_foes(sprites)
+    write_deep_foes(sprites)
     write_roam(sprites)
     if not args:
         return
@@ -707,7 +850,8 @@ def main():
         assert unpack(packed, FIELD_SIZE) == blob
         open(os.path.join(out, "f." + fd["name"]), "wb").write(
             bytes([PACKED & 255, PACKED >> 8]) + packed)
-        print("mkfields: f.%-9s %3d characters" % (fd["name"], len(p["glyphs"])))
+        print("mkfields: f.%-9s %3d characters, %d kinds of square"
+              % (fd["name"], len(p["chars"]), len(p["gl"])))
     for name in monsters(sprites, order):
         size, frames = sprites[name]
         data = b"".join(b for fr in frames for b in blocks(size, fr))

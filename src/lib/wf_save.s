@@ -2,7 +2,8 @@
 ;
 ; The save's writing, for the engine's F1 (src/ow/engine.c's save_game())
 ; and owiso's (src/owiso.c): in OW-DATA in an engine (OWDATA: no engine
-; address, so the two engines' OW-DATA stay alike), in MAIN in owiso. The
+; address, so the two engines' OW-DATA stay alike), in MAIN in owiso (LOW in
+; owdeep). The
 ; land fog it sends is src/ow/wfog.s's.
 
         .segment "OWDATA"

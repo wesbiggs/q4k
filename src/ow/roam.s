@@ -2,7 +2,7 @@
 ;
 ; Open world: the monsters that roam the overworld. They turn up at the edge
 ; of the screen as the hero walks, on what the walk has just brought into
-; view, and come at the hero the way a dungeon's monsters do (foes.s), a
+; view, and come at the hero the way a dungeon's monsters do, a
 ; turn for every step; one that gets beside them is a fight.
 ;
 ; Where it runs: under the KERNAL, in two halves, each a file of its own,
@@ -53,7 +53,7 @@
 
         .export rm_sig, rm_sig2, rm_run
         .include "zeropage.inc"
-        .import roam_art, k_art, k_colour, k_speed
+        .import roam_art
         .import _hx, _hy, _moving, _dir, _dirdx, _dirdy, _speed, _boat
         .import _land, _enc_always, _looking, _rand
         .import _sm_npc_n, _sm_npc_x, _sm_npc_y, _sm_npc_ox, _sm_npc_oy
@@ -80,7 +80,7 @@ T_DEEP    = $95
 OWF_WANDER = 0                  ; (q4k/ow.h)
 OWF_SEA   = 5
 OWF_ROAM  = 6
-THINK_LINE = 190                ; foes.s's: no turn later on the raster
+THINK_LINE = 190                ; no turn starts later on the raster
 
 ; Scratch, in cc65's (none of it kept across a call: the caller is C)
 cx        = ptr1
@@ -105,6 +105,33 @@ R_MOVE  = 3
 R_SHOW  = 4
 R_IDLE  = 5
 R_CAN   = 8
+
+; bestiary.c's wanderers[] and natives[], as far as the map needs them, by
+; kind (OWG_FOE_KIND: the wanderers', then the natives' from NATIVE): the
+; picture (tools/mkfields.py's FOE_ART, in roam_art.s's order), the colour
+; and the speed. Change a monster there and here.
+A_RAT = 0
+A_GOBLIN = 1
+A_WOLF = 2
+A_WASP = 3
+A_BANDIT = 4
+A_SKELETON = 5
+A_OGRE = 6
+A_WRAITH = 7
+A_DRAKE = 8
+A_KEEPER = 9
+        .segment "RODATA"       ; (OW-DATA, which has the room ROAM has
+                                ; not)
+k_art:  .byte   A_RAT, A_GOBLIN, A_WOLF, A_WASP, A_BANDIT, A_BANDIT
+        .byte   A_SKELETON, A_SKELETON, A_OGRE, A_WRAITH, A_DRAKE
+        .byte   A_GOBLIN, A_BANDIT, A_OGRE, A_WRAITH, A_RAT, A_WRAITH
+        .byte   A_DRAKE, A_KEEPER, A_OGRE, A_KEEPER
+k_colour:
+        .byte   8, 3, 15, 7, 2, 10, 1, 15, 14, 4, 2      ; TC_*, or their own
+        .byte   7, 9, 5, 7, 9, 5, 7, 8, 12, 3
+k_speed:
+        .byte   13, 10, 15, 22, 10, 10, 8, 8, 7, 12, 17
+        .byte   11, 14, 8, 16, 9, 10, 12, 12, 7, 9
 
         .segment "ROAMHEAD"
 ; First, where a dungeon's fog clears it: that this is here (roamcall.s).
@@ -578,7 +605,7 @@ spawn:  lda     cx
         and     #15
         cmp     top
         bcs     @wand
-@kind:  sta     t               ; its picture, colour and speed (foes.s's)
+@kind:  sta     t               ; its picture, colour and speed
         tay
         cpy     #NATIVE
         bcc     :+
@@ -680,7 +707,7 @@ idle:   lda     _looking
 @rts:   rts
 
 ; Every monster a frame nearer its square: the squares it went this turn
-; times the hero's pixels a frame (foes.s's foe_glide). anyg if any is not
+; times the hero's pixels a frame. anyg if any is not
 ; there yet.
 glide:  lda     #0
         sta     anyg
@@ -720,7 +747,7 @@ glide:  lda     #0
 @done:  rts
 
 ; Carry clear if there is time for a square of a turn before the frame's
-; interrupt, at line 252 (as foes.s's foe_room has it).
+; interrupt, at line 252.
 room:   lda     #$35            ; (the I/O for a moment, the KERNAL still out)
         sta     $01
         lda     $D011
@@ -774,7 +801,7 @@ turn:   ldx     think
 
         .segment "ROAMHI"
 
-; Monster X a square nearer the hero (foes.s's foe_closer): straight at them
+; Monster X a square nearer the hero: straight at them
 ; if it can, else along the longer way, else the other. In A: 1 if it went
 ; (and is drawn where it was, to glide on), 0 if it could not, 2 if it is
 ; beside them already.

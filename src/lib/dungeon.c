@@ -7,8 +7,11 @@
 #include <q4k/isles.h>
 #include <q4k/tiles.h>
 
-#define MIN_W     3
-#define MIN_H     3
+/* Rooms 5 to 10 squares wide and 4 to 7 deep, corridors 3 wide: in the
+   oblique view (owdeep) the rock in front of a narrower way hides it. */
+#define MIN_W     5
+#define MIN_H     4
+#define SLACK     2     /* rock between two rooms, at least */
 
 unsigned char dun_up_x, dun_up_y;
 unsigned char dun_dn_x, dun_dn_y;
@@ -32,30 +35,43 @@ static void carve(unsigned char x, unsigned char y)
     }
 }
 
-static void carve_room(unsigned char i)
+/* A room, or the 3 by 3 round a square of a corridor. */
+static unsigned char bx, by, bw, bh;
+
+static void carve_box(void)
 {
     unsigned char x, y;
 
-    for (y = 0; y < rh[i]; ++y) {
-        for (x = 0; x < rw[i]; ++x) {
-            carve(rx[i] + x, ry[i] + y);
+    for (y = 0; y < bh; ++y) {
+        for (x = 0; x < bw; ++x) {
+            carve(bx + x, by + y);
         }
     }
 }
 
-/* An L-shaped corridor: along x, then along y. */
+static void carve3(unsigned char x, unsigned char y)
+{
+    bx = x - 1;
+    by = y - 1;
+    bw = bh = 3;
+    carve_box();
+}
+
+/* An L-shaped corridor, 3 wide: along x, then along y. It runs between
+   rooms' middles, which are never nearer the edge than 2, so the level's
+   border stays rock. */
 static void corridor(unsigned char x1, unsigned char y1,
                      unsigned char x2, unsigned char y2)
 {
     while (x1 != x2) {
-        carve(x1, y1);
+        carve3(x1, y1);
         x1 += (x1 < x2) ? 1 : -1;
     }
     while (y1 != y2) {
-        carve(x1, y1);
+        carve3(x1, y1);
         y1 += (y1 < y2) ? 1 : -1;
     }
-    carve(x1, y1);
+    carve3(x1, y1);
 }
 
 static unsigned char overlaps(unsigned char n, unsigned char x, unsigned char y,
@@ -63,10 +79,10 @@ static unsigned char overlaps(unsigned char n, unsigned char x, unsigned char y,
 {
     unsigned char i;
 
-    /* One cell of slack on every side, so rooms never share a wall. */
+    /* SLACK squares of rock between rooms, so they never share a wall. */
     for (i = 0; i < n; ++i) {
-        if (x < rx[i] + rw[i] + 1 && x + w + 1 > rx[i] &&
-            y < ry[i] + rh[i] + 1 && y + h + 1 > ry[i]) {
+        if (x < rx[i] + rw[i] + SLACK && x + w + SLACK > rx[i] &&
+            y < ry[i] + rh[i] + SLACK && y + h + SLACK > ry[i]) {
             return 1;
         }
     }
@@ -111,7 +127,11 @@ void dungeon_build(unsigned char index, unsigned char level)
         ry[rooms] = y;
         rw[rooms] = w;
         rh[rooms] = h;
-        carve_room(rooms);
+        bx = x;
+        by = y;
+        bw = w;
+        bh = h;
+        carve_box();
         ++rooms;
     }
 

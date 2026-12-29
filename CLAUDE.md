@@ -22,19 +22,17 @@ in that tag's history.
 
 | What | Start at |
 |---|---|
-| Keys, the main loop, what every area does | `src/ow/engine.c` (head lists the keys) |
+| The overworld's keys and main loop | `src/ow/engine.c` (head lists the keys) |
 | Scrolling, the screen, raster splits, text window, corners, multiplexer, REU path | `src/ow/smooth.s` (head) |
-| Core + overlays, the slot, the jump table (`ov_*`, `OVU_*`) | `src/ow/engine.h`, `src/ow/ovl.s`, `tools/owslots.py` |
+| Core + overlay, the slot, the jump table (`ov_*`, `OVU_*`) | `src/ow/engine.h`, `src/ow/ovl.s`, `tools/owslots.py` |
 | Overworld: window, streaming, ships, land fog | `src/ow/world.c`, `src/ow/wfog.s` |
 | Monsters roaming the overworld | `src/ow/roam.s`, `src/ow/roamcall.s` |
-| Towns, castle, roofs, people, talk trigger | `src/ow/town.c` |
-| Dungeons, their monsters, their fog | `src/ow/dungeon.c`, `src/ow/foes.s` |
-| What towns and dungeons both do (a place built, a step, loot found), a copy in each overlay | `src/ow/place.h` |
+| Into a town or a dungeon: the engine shows neither, but hands over to owiso or owdeep (below) | `into_town()`, `into_dungeon()` in `src/ow/engine.c` |
 | Party's lines in the text window, code below `$0801` | `src/ow/stlow.s`, `src/ow/stname.s` (the names, in Puyallup) |
 | The fight's panel: the names in Puyallup, as the party's lines | `src/fight/names.s`, `show_party()` in `src/fight/fight.c` |
 | `L`, looking about the map | `src/ow/look.s` |
 | Bootstrap, splash, building the lands | `src/openworld.c`, `src/lib/ow_splash.s`, `src/lib/ow_boot.s` |
-| Loader, program hand-off, STOP handling | `src/lib/ow_run.s`, `src/lib/ow_back.c`, `include/q4k/ow.h` (`OWB`) |
+| Loader, program hand-off, STOP handling | `src/lib/ow_run.s`, `src/lib/ow_back.s`, `include/q4k/ow.h` (`OWB`) |
 | Loading icon (resident at `$CF14`) | `src/lib/ow_disk.s` |
 | REU load cache | `src/lib/ow_cache.s`, `ow_cinit.s`, `tools/mkowcache.py`, `include/q4k/owcache.inc` |
 | The game block, saves | `include/q4k/owgame.h`, `src/lib/owgame.c`, `tools/mkowsave.py`, `tools/owsaveconv.py` |
@@ -47,11 +45,11 @@ in that tag's history.
 | The story's gates and the quest | `src/lib/gift.c`, `src/lib/quest.c`, `refuse()` in the engine |
 | Fights: setting up, paying, spoils | `src/lib/ow_fight.c` |
 | The fight module, rules and balance constants | `src/fight/fight.c` (top), `include/q4k/fight.h`, `src/fight/head.s` |
-| The fight's screen and sprite multiplexer | `src/fight/mux.s` (head) |
-| Fields and monster sprites | `tools/mkfields.py`, `assets/fields.txt`, `assets/monsters.txt` |
+| The fight's screen and sprite multiplexer; its field painted, sprites cut by what is in front | `src/fight/mux.s` (head), `src/fight/paint.s` |
+| Fields (in the oblique view) and monster sprites | `tools/mkfields.py`, `assets/fields.txt`, `assets/iso_fields.txt`, `assets/monsters.txt` |
 | Bestiary | `src/lib/bestiary.c`, `include/q4k/battle.h` (DEVELOPERS.md "Monsters") |
 | Land generator and its Python model | `src/lib/isle_gen.s`, `tools/isleref.py`, `tools/checkisle.py` |
-| Town generator and model | `src/lib/tgen.s`, `tools/townref.py` |
+| Town generator and model (the game's made towns are drawn from its layouts, ahead: `tools/mktownpool.py`) | `src/lib/tgen.s`, `tools/townref.py` |
 | Open sea's islands | `include/q4k/isles.h`, `src/lib/ow_isles.c`, `src/isl/isl_draw.s` |
 | Roads and model | `src/lib/ow_roads.s`, `src/roads/roads.s` (ow-roads module), `tools/roadref.py` |
 | Tile sets, edges, fonts | `assets/*tiles*.txt`, `tools/mkoverworld.py`, `tools/mkowfont.py`, `tools/mkowpfont.py` |
@@ -60,6 +58,7 @@ in that tag's history.
 | Memory map, every program | `docs/memmap.html` (drawn by `tools/mkmemmap.py`; `blocks()` there names each block), `cfg/*.cfg`, `build/*.map` |
 | Test harness | `tools/screendump.py`, `tools/test.sh`, `tests/golden/` |
 | Towns in the oblique (2.5D) view: owiso, loaded over the engine (every town; the made towns' pool: `tools/mktownpool.py`) | `docs/isotown.md`, `src/owiso.c`, `src/iso/`, `tools/mkiso.py`, `assets/iso.txt`, `assets/isofigs.txt` (the party facing each way) |
+| Dungeons in that view: owdeep (owiso.c built with `ISO_DEEP`: every dungeon), its painter, its bands of monsters, its chests; fights in it (placed: on its own squares), the plan | `docs/isotown.md` ("the plan"), `src/owiso.c` (head, `hand_off()`, `crowd()`), `src/iso/deepfoe.s`, `src/iso/deep.s`, `tools/mkdeep.py`, `assets/iso_deep.txt`, `placed_field()` in `src/lib/ow_fight.c` |
 
 ## Conventions
 
@@ -104,7 +103,7 @@ by how much). Room is usually found by moving code to assembly, to
   what every program leaves alone and what a save is. ld65 does not clear
   it. Put a new field last. If a field moves or the block grows, update all
   of: `OWG_ADDR`, `OWG_SIZE`, the engines' cfg (`_party`, BSS end),
-  `foes.s`'s `FOE_A`, `stlow.s`'s base, `tools/mkowsave.py`,
+  `deepfoe.s`'s `FOE_A`, `ow_back.s`'s and `ow_play.s`'s `G_*`, `stlow.s`'s base, `tools/mkowsave.py`,
   `tools/test.sh`'s `party+N` peeks and pokes (goldens' `.cmd`s too), and add a version step to
   `tools/owsaveconv.py` (bump `OWG_MAGIC`; the bootstrap takes only the
   current version).
@@ -130,7 +129,10 @@ by how much). Room is usually found by moving code to assembly, to
   while owparty or owtown's help runs, and is loaded again and carried on.
   Whatever of the fight lasts from one turn to the next must be in its
   `FSTATE` (`fight.c`), or a fight carried on loses it; `head.s` keeps that
-  inside `FIGHT_KEEP`.
+  inside `FIGHT_KEEP`. A placed fight (owdeep's: `ow.h`'s `OW_PLACED`)
+  hands its squares over in the same room before the fight, and its rock
+  in the last `OW_WALLS` bytes, past what a fight set aside takes
+  (`ow_fight.c` checks), so that one carried on still has it.
 - **`local[]` is the font image** (`src/lib/local.s`): install the charset
   (`charset_install()`) before anything writes a map. In an engine it is at
   `$8000` and in no file.
@@ -139,17 +141,22 @@ by how much). Room is usually found by moving code to assembly, to
   drawing any glyph above `$91`.
 - **String literals go to RODATA (COMMON) whatever `#pragma rodata-name`
   says**: use `static const char[]` under the pragma.
+- **No program's C stack may be in `$8800-$9F4B`**: `ow_back(0)`, the way
+  back to the engine, loads OW-DATA there before it reads its argument,
+  which is on the C stack, and then loads whatever the overwritten
+  argument points to (owdeep's stack, moved out of MAIN, is at
+  `$CD00-$CE34` for this).
 - **OW-CPU's MAIN must stop four bytes short of `$4000`**: cc65's startup
   pushes `main()`'s arguments there before `sm_stack()` moves the stack
   (`smooth.s` asserts it).
 - **`ow-data` must be byte-identical from both engines' links** (the
   Makefile fails otherwise): data only, no code or engine addresses. Code
   there reaches back through vectors the overlay sets.
-- **Overlays**: the core calls an overlay only through `ovl.s`'s jump table;
-  an overlay asks for another by setting `ov_want` and returning, never by
-  loading it. `OWSTART` (start-up code in the slot) may be called only by
-  `main()` before the first overlay loads, and the `.hi` is loaded only by
-  `main()`. `tools/owslots.py` enforces this at link time. A new overlay is
+- **The overlay** (the world's, the only one): the core calls it only
+  through `ovl.s`'s jump table. `OWSTART` (start-up code in the slot) may be
+  called only by `main()` before the overlay loads over it, and the `.hi` is
+  loaded only by `main()`. `tools/owslots.py` enforces this at link time. A
+  new overlay is
   a file in `OWPARTS`, a segment and memory area in the cfg, a table in
   `ovl.s` and a line in `owslots.py`'s `SEGS`.
 - **Only the loader stub or the bootstrap may call the icon at `$CF14`**,
@@ -246,8 +253,9 @@ people in sight).
 **Generators have Python models, draw for draw** (`isleref.py`,
 `townref.py`, `roadref.py`). Change both or the checks fail.
 
-**`bestiary.c` is copied in part**: `foes.s` (picture, colour, speed) and
-`dungeon.c` (the wanderers' `from`). Change a monster in all three.
+**`bestiary.c` is copied in part**: `roam.s` (the overworld's: picture,
+colour, speed) and `owiso.c` (owdeep's: `from`, picture, colour). Change a
+monster in all three.
 
 **The fight module's block** (`Fight`, `include/q4k/fight.h`) is laid down
 again in `block.c`, and `head.s` refuses a link if it moved or changed
@@ -319,13 +327,20 @@ option). What to know before using it:
   round a `make`** (the objects end up newer than the sources). Don't edit
   `screendump.py` while a run is going.
 - A build dir from before `--create-full-dep` has no `.d` files: clean it.
-- **A town is owiso, loaded over the engine**, which is loaded again on
-  the way out: a poke to an engine label does not outlast a town
+- **A town is owiso, loaded over the engine**, which is loaded again only
+  on the way out (a shop, a talk or a fight goes straight back to owiso or
+  owdeep, `ow_back.s`): a poke to an engine label does not outlast a town
   (`enc_always` and `still` are in page 2, `ow.h`'s `OW_ENC` and
   `OW_STILL`, so that they do), and the engine empties the keyboard's
   buffer as it starts, so keys typed ahead of it are lost: type them with
   `--then` at a stage. Keys typed across loads from the emulated drive may
   want `--key-timeout`.
+- **So is a dungeon, owdeep** (every one, the castle's too), the same
+  way. Wait for it with `--until-peek
+  '$CF05=209'` (owdeep's scratch byte 5 is `$D0` + the level). A sea
+  cave left by owdeep falls in as the engine starts (`OWG_FELL`); up out
+  of the castle's, the engine starts the castle on its stair
+  (`OWG_STAIR`).
 - `make playtown TOWN=id` (DEVELOPERS.md) starts a save inside one town;
   in a test wait for it with `--until-peek area=N`, not `--stage 2`.
 

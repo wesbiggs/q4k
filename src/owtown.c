@@ -42,8 +42,8 @@
  * fight_music()), carrying on with the engine's if it is the same song.
  *
  * It reads and writes the game through the game block (q4k/owgame.h), and
- * when it is done the engine is loaded back (ow_back()) and carries on from
- * there: in the same town, where the hero stood. Everything the engine
+ * when it is done owiso, owdeep or the engine is loaded back (ow_back()) and
+ * carries on from there: in the same town, where the party stood. Everything the engine
  * keeps is rebuilt from the disk on the way (OW-DATA, which this program
  * writes over, is loaded again), or is still in memory: the vault under the
  * I/O area and the music under the KERNAL are not reached. Linked with
@@ -281,21 +281,21 @@ int main(void)
         break;
     case OWB_SPOILS:            /* what the fight just won left */
         ow_spoils();
-        OWB->mode = OWB_BACK;   /* (and then the engine) */
+        OWB->mode = OWB_BACK;   /* (and then on) */
         break;
     }
     scr_off();                  /* the text screen, as ow_back() wants it */
-    /* (no drive: no wait) back to the engine, or to this program again
-       for a fight's spoils (OWB_SPOILS, which ow_fight() sets), or to the
-       screen a fight is set aside for (ow_next()) */
+    /* (no drive: no wait) back to where the party is, or to this program
+       again for a fight's spoils (OWB_SPOILS, which ow_fight() sets), or
+       to the screen a fight is set aside for (ow_next()) */
     t = ow_next();
-    owt_nowait = ow_cached(t ? t : (const char *)"ow-data");
-    owt_music_off();            /* paused, for the engine to carry on with */
+    owt_nowait = ow_cached(t ? t : ow_home());
+    owt_music_off();            /* paused, for the next to carry on with */
     if (quest_stage != stage) {
         OW_NEWTASK = 1;         /* for the engine to say */
     }
     owg_out();
-    ow_back(t);                 /* the engine, which carries on from the
-                                   game block (owgame.h) */
+    ow_back(t);                 /* which carries on from the game block
+                                   (owgame.h) */
     return 0;
 }

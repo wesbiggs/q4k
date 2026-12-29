@@ -3,29 +3,25 @@
 ; than the VIC has.
 ;
 ; The fight asks for up to sixteen sprites (vs_*: the party, six monsters or
-; the four quarters of a big one, a shot, the cursor) and the VIC shows
-; eight, two of which are the field's rounded corners: so the six others'
-; registers are used again further down the screen once what they were
-; showing has been drawn. mx_plan() works out who gets which, in the main
-; program; the raster interrupt only carries it out.
-;
-; The corners, as the open world's (src/ow/smooth.s): the field is black
-; outside a quarter circle of three squares' radius in each corner. Real
-; sprites 0 and 1, hi-res, black, doubled both ways (48 by 42), in front of
-; everything (the lower a sprite's number, the nearer it is drawn), are the
-; top two to line 92 and then, from an interrupt at LINE_CNR, the bottom
-; two, whose pictures are at SPR_CORNER (src/fight/corners.s).
+; the four quarters of a big one, a shot, the cursor, the party's skins) and
+; the VIC shows eight: so their registers are used again further down the
+; screen once what they were showing has been drawn. mx_plan() works out
+; who gets which, in the main program; the raster interrupt only carries it
+; out. Before it does, src/fight/paint.s's fp_cut gives whoever has
+; something standing in front of them a copy of their block with that cut
+; out, and fp_back puts their own back after.
 ;
 ; The plan. The sprites wanted are sorted by how high they stand. The first
-; six take real sprites 2-7, in order, and are set before the frame
+; eight take real sprites 0-7, in order, and are set before the frame
 ; begins. Each one after that wants the real sprite given out longest ago
 ; (they are given out in turn, so that is the next in turn as well), which
 ; is free once the raster is 22 lines past the y it was given: a sprite at
 ; y is drawn on lines y+1 to y+21. If the newcomer stands at least 3 lines
 ; below that it gets an `event` -- on that line the interrupt rewrites that
 ; sprite's registers -- and otherwise there is no room for it this frame.
-; Squares are 16 lines apart and a sprite 21 tall, so the seventh sprite on
-; two neighbouring rows is the one that goes, and when any did the next plan
+; Rows of squares are 8 lines apart and a sprite 21 tall, so the ninth
+; sprite on three neighbouring rows is the one that goes, and when any did
+; the next plan
 ; starts its sort one sprite on, so that among those level with each other
 ; it is another's turn: a crowd flickers, and nobody vanishes.
 ;
@@ -33,7 +29,7 @@
 ; (rank_of, after fight.c's V_*), but whoever's turn it is (mx_act, which
 ; the fight sets) and their skin rank 0, as the cursor and a shot do: 0
 ; must be shown, and the higher the rank the sooner it is left out. A newcomer
-; with no room looks at the six it would follow, and if any of them ranks
+; with no room looks at the eight it would follow, and if any of them ranks
 ; higher, the highest (the first of them, if level) is left out instead and
 ; the plan is made again without it, as often as that takes: so in a crowd
 ; it is the waiting members' skins that go first, then the monsters, then
@@ -48,14 +44,12 @@
 ; The frame. One raster interrupt, moved down the screen:
 ;
 ;   line 251  below the last text row: the background back to the field's,
-;             the new plan if there is one, the corners at the top, the
-;             first six sprites, and
+;             the new plan if there is one, the first eight sprites, and
 ;             the music and the effects, once a frame (ow_tune.s, as
 ;             the open world's engines call it), and the KERNAL's own work
 ;             (the keyboard, the clock) through $EA31
 ;   events    each on the line its sprite comes free; several at once when
-;             their lines are within two of each other; and the corners
-;             going down, at LINE_CNR, in among them
+;             their lines are within two of each other
 ;   line 198  inside the solid black row under the field: the background to
 ;             black, for the text. Nothing shows of when, in a row with no
 ;             background in it, so it needs no stable raster.
@@ -68,7 +62,7 @@
         .export _mx_font, _mx_colour, _mx_start, _mx_stop
         .export _mx_plan, _mx_wait
         .importzp ptr1, ptr2
-        .import ow_tune_irq
+        .import ow_tune_irq, fp_cut, fp_back
 
 NV       = 16                   ; sprites to ask for
 MAX_SKIN = 4                    ; the last four: the party's skins
@@ -81,13 +75,7 @@ FI_COLOUR = 32
 
 LINE_TOP  = 251                 ; the frame's first interrupt
 LINE_TEXT = 198                 ; the background goes black
-LINE_CNR  = 100                 ; the corners go down (from 93 to 150)
-NREAL     = 6                   ; real sprites for the plan: 2-7
-SPR_CORNER = $5C                ; (include/q4k/fight.h)
-CNR_XL    = 24                  ; the field: 40 columns, rows 0-17
-CNR_XR    = 24 + 320 - 48       ; (past 255)
-CNR_YT    = 50                  ; lines 51-92
-CNR_YB    = 51 + 18 * 8 - 43    ; lines 152-194
+NREAL     = 8                   ; real sprites for the plan: all of them
 TALL      = 22                  ; lines from a sprite's y until it is done
 MARGIN    = 3                   ; and from there to the next one's y
 
@@ -104,8 +92,8 @@ _mx_drops: .res 1
 _mx_most:  .res 1
 
 ; The two plans, sixteen entries each (the second's are at +16): what to
-; write, and for the seventh entry on, the line to write it on. Entry j uses
-; real sprite real_of[j].
+; write, and for the ninth entry on, the line to write it on. Entry j uses
+; real sprite j mod 8.
 p_x:    .res 32
 p_y:    .res 32
 p_msb:  .res 32                 ; its bit of $D010, or 0
@@ -120,7 +108,6 @@ phase:  .res 1                  ; which interrupt is next: 0 top, 1 an
                                 ; event, 2 the text's
 evi:    .res 1                  ; the next event's entry
 evend:  .res 1                  ; one past the last
-cdown:  .res 1                  ; the corners have gone down this frame
 d010:   .res 1                  ; $D010 as it stands
 bgcol:  .res 1
 
@@ -153,8 +140,7 @@ oldirq: .res 2
 
 bits:   .byte $01,$02,$04,$08,$10,$20,$40,$80
 nbits:  .byte $FE,$FD,$FB,$F7,$EF,$DF,$BF,$7F
-ena:    .byte $03,$07,$0F,$1F,$3F,$7F,$FF   ; the corners, and n of the plan's
-real_of: .byte 2,3,4,5,6,7,2,3,4,5,6,7,2,3,4,5   ; an entry's real sprite
+ena:    .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF   ; n of the plan's on
 ; How soon each is left out (fight.c): the party, the monsters, the shot,
 ; the cursor, the party's skins.
 rank_of: .byte 1,1,1,1, 2,2,2,2,2,2, 0, 0, 3,3,3,3
@@ -165,6 +151,7 @@ rank_of: .byte 1,1,1,1, 2,2,2,2,2,2, 0, 0, 3,3,3,3
 ; void mx_plan(void) -- see the top of the file.
 
 _mx_plan:
+        jsr     fp_cut          ; (src/fight/paint.s)
         lda     #0              ; whatever was ready is withdrawn: after
         sta     pending         ; this the interrupt will not swap plans
         sta     nexcl
@@ -237,7 +224,7 @@ _mx_plan:
         bcc     @take           ; (its line is not looked at)
         cpy     #NV
         bcs     @drop
-        stx     tmpx            ; when the one six before is done
+        stx     tmpx            ; when the one eight before is done
         ldx     asgv-NREAL,y
         lda     ord,x
         tax
@@ -267,12 +254,12 @@ _mx_plan:
         sta     p_line,y
         lda     _vs_xh,x
         beq     :+
-        stx     tmpx
-        ldx     m
-        lda     real_of,x
-        tax
-        lda     bits,x
-        ldx     tmpx
+        lda     m
+        and     #7
+        sty     tmpx
+        tay
+        lda     bits,y
+        ldy     tmpx
 :       sta     p_msb,y
         inc     m
         bne     @next           ; (always)
@@ -280,7 +267,7 @@ _mx_plan:
 @next:  inc     k
         jmp     @as
 
-        ; No room for X, entry Y: whichever of the six before ranks highest,
+        ; No room for X, entry Y: whichever of the eight before ranks highest,
         ; if higher than X, is left out in its place, and the plan made
         ; again.
 @bump:  jsr     rank
@@ -327,7 +314,7 @@ _mx_plan:
         sta     rot
 :       lda     #1
         sta     pending
-        rts
+        jmp     fp_back         ; their own blocks back (paint.s)
 
 ; Sprite X's rank, in A; X kept. (No one's turn is $FF: then X - 12 is $FF
 ; only for the cursor, which ranks 0 anyway.)
@@ -370,13 +357,7 @@ irq:    lda     $D019
         sta     $D012
         jmp     $EA81
 
-events: lda     cdown           ; the corners down?
-        bne     :+
-        lda     $D012
-        cmp     #LINE_CNR - 2
-        bcc     :+
-        jsr     corners_down
-:       ldx     evi
+events: ldx     evi
         cpx     evend
         beq     @sched
         lda     p_line,x        ; an event, if its line is here
@@ -385,9 +366,7 @@ events: lda     cdown           ; the corners down?
         cmp     $D012
         bcs     @sched
 @e:     txa
-        and     #15
-        tay
-        lda     real_of,y
+        and     #7
         tay                     ; Y: the real sprite
         lda     p_ptr,x
         sta     SPRPTR,y
@@ -419,21 +398,13 @@ events: lda     cdown           ; the corners down?
 @go:    sta     $D012           ; raster went by and the next interrupt
         jmp     $EA81           ; would come at once, in the wrong phase
 
-; The next interrupt after the top's or an event's: the corners going down,
-; or the next event, whichever is first, at phase 1 (carry clear); else the
-; text's (carry set). The line is in A, for the caller to write to $D012.
-sched:  lda     #$FF
-        ldx     cdown
-        bne     :+
-        lda     #LINE_CNR
-:       ldx     evi
+; The next interrupt after the top's or an event's: the next event, at
+; phase 1 (carry clear); else the text's (carry set). The line is in A, for
+; the caller to write to $D012.
+sched:  ldx     evi
         cpx     evend
-        beq     :+
-        cmp     p_line,x
-        bcc     :+
-        lda     p_line,x
-:       cmp     #$FF
         beq     @text
+        lda     p_line,x
         ldx     #1
         stx     phase
         clc
@@ -442,17 +413,6 @@ sched:  lda     #$FF
         stx     phase
         lda     #LINE_TEXT
         sec
-        rts
-
-corners_down:
-        lda     #CNR_YB
-        sta     $D001
-        sta     $D003
-        lda     #SPR_CORNER + 2
-        sta     SPRPTR
-        lda     #SPR_CORNER + 3
-        sta     SPRPTR + 1
-        inc     cdown
         rts
 
 top:    lda     bgcol
@@ -464,43 +424,48 @@ top:    lda     bgcol
         sta     cur
         lda     #0
         sta     pending
-:       lda     #CNR_YT         ; the corners at the top
-        sta     $D001
-        sta     $D003
-        lda     #SPR_CORNER
-        sta     SPRPTR
-        lda     #SPR_CORNER + 1
-        sta     SPRPTR + 1
-        ldx     cur
-        lda     #0
-        sta     cdown
-        ; The first six, whether the plan has that many or not: the ones
+:       ldx     cur
+        ; The first eight, whether the plan has that many or not: the ones
         ; it has not are not enabled.
-        .repeat NREAL, S
-        lda     p_x + S,x
-        sta     $D004 + 2 * S
-        lda     p_y + S,x
-        sta     $D005 + 2 * S
-        lda     p_ptr + S,x
-        sta     SPRPTR + 2 + S
-        lda     p_col + S,x
-        sta     $D029 + S
-        .endrepeat
+        ldy     #0              ; Y: twice the real sprite
+        sty     d010
+@first: lda     p_x,x
+        sta     $D000,y
+        lda     p_y,x
+        sta     $D001,y
+        lda     d010            ; ($D010: their bits)
+        ora     p_msb,x
+        sta     d010
+        tya
+        lsr     a
+        tay
+        lda     p_ptr,x
+        sta     SPRPTR,y
+        lda     p_col,x
+        sta     $D027,y
+        tya
+        asl     a
+        tay
+        inx
+        iny
+        iny
+        cpy     #2 * NREAL
+        bne     @first
+        lda     d010
+        sta     $D010
+        ldx     cur
         ldy     p_cnt,x
         cpy     #NREAL + 1
         bcs     @more
-        ; Six or fewer: only their bits of $D010 count.
-        lda     ena,y
+        lda     ena,y           ; eight or fewer
         sta     $D015
-        jsr     msbs
         txa                     ; (no events)
         sta     evi
         sta     evend
-        bcc     @out            ; (always: msbs clears carry)
+        bcc     @out            ; (always)
 @more:  lda     #$FF
         sta     $D015
-        jsr     msbs
-        tya                     ; the events: entries 6 to count - 1
+        tya                     ; the events: entries 8 to count - 1
         clc
         adc     cur
         sta     evend
@@ -513,20 +478,6 @@ top:    lda     bgcol
         inc     _mx_frame
         jsr     ow_tune_irq     ; the music and the effects (ow_tune.s)
         jmp     $EA31
-
-; $D010 for the first six entries of the plan at X, and the right corner's.
-; Carry clear.
-msbs:   lda     p_msb,x
-        ora     p_msb + 1,x
-        ora     p_msb + 2,x
-        ora     p_msb + 3,x
-        ora     p_msb + 4,x
-        ora     p_msb + 5,x
-        ora     #$02
-        sta     d010
-        sta     $D010
-        clc
-        rts
 
 ; ---------------------------------------------------------------------------
 ; void mx_font(void) -- the letters: the ROM's lowercase set, its first 128
@@ -609,8 +560,8 @@ _mx_start:
         sta     $D01B
         sta     $D010
         sta     $D020
-        sta     $D027           ; the corners' black
-        sta     $D028
+        sta     $D017
+        sta     $D01D
         sta     $D025           ; the sprites' black
         sta     phase
         sta     pending
@@ -619,15 +570,8 @@ _mx_start:
         sta     p_cnt + 16
         lda     #10             ; and light red
         sta     $D026
-        lda     #$FC            ; all multicolour but the corners, which
-        sta     $D01C           ; are doubled
-        lda     #$03
-        sta     $D017
-        sta     $D01D
-        lda     #CNR_XL
-        sta     $D000
-        lda     #<CNR_XR
-        sta     $D002
+        lda     #$FF            ; all multicolour
+        sta     $D01C
         lda     INFO + FI_PAL
         sta     bgcol
         sta     $D021

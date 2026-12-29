@@ -47,7 +47,7 @@
 # nearer masked (tools/mkiso.py's mask_of()), so the pens do not matter
 # to them.
 #
-# The buildings (a closed area with a door, found as town.c finds them) are
+# The buildings (a closed area with a door, found by mkiso.py) are
 # drawn twice: roofed, from outside, as the columns house, housedoor (a
 # door with open ground south of it) and housedoorside (east of it); and
 # open, from inside, as their own glyphs -- the walls cut down to a row, as

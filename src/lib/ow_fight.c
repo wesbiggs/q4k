@@ -8,7 +8,12 @@
  * party's level, a dungeon's depth, and over the sea a quarter of the time
  * the land's own), on the field for the ground it happened on; a keeper
  * is fought in a dungeon room and Maldrath in its lair, with no gap in the
- * sides; the dead, when L wakes them, as battle_undead() has them. The pay, the levels, the stones and waking in Millford are the
+ * sides; the dead, when L wakes them, as battle_undead() has them. A
+ * placed fight (q4k/ow.h's OW_PLACED: owdeep's keeper) is fought on the
+ * squares where the party met it, which owdeep leaves under the KERNAL:
+ * their rock written over f.floor before the module is loaded
+ * (placed_field()), everyone's square into the module after
+ * (FIGHT_PLACE), and as many foes as stood there. The pay, the levels, the stones and waking in Millford are the
  * game's too (battle.c's award(), q4k.c's keeper_beaten() and died()).
  *
  * The module is loaded at $5400 and its field and sprites below it, over
@@ -50,6 +55,7 @@
 static Monster foe;
 static char foe_name[FIGHT_NAME];
 static unsigned char foes;
+#define placed OW_PLACED  /* FH_PLACED: a placed fight (ow.h's OW_PLACED) */
 
 /* battle.c's: the experience each level wants, and what a level gives. */
 static const unsigned int level_at[] = {
@@ -187,6 +193,70 @@ static void __fastcall__ pick_sea(unsigned char which)
     pick(&sea_wanderers[i].m, (unsigned char)(1 + rand() % most));
     sea_sprite = sea_sprites[i];
 }
+
+/* A placed fight's field (q4k/ow.h's OW_PLACED, fight.h's FH_PLACED): the
+   dungeon's floor (f.floor), loaded packed where the module unpacks it
+   from, before the module is loaded (which leaves it be): unpacked, its
+   squares made rock or floor as owdeep left them under the KERNAL
+   (OW_WALLS_AT), and packed again, as it is, for the module to unpack
+   the same. Up here with the choosing, which the module goes over. */
+#define F_PACKED ((unsigned char *)0xC000)
+#define F_SIZE   0x0C00
+
+#pragma rodata-name (push, "HIDATA")
+static const char placed_name[] = "f.floor";
+#pragma rodata-name (pop)
+
+#pragma bss-name (push, "HIDATA")       /* (its locals too: BSS is full) */
+static void placed_field(void)
+{
+    unsigned char *src = F_PACKED, *dst = F_SCREEN;
+    unsigned char n, x, y, i, b, c, fl;
+    unsigned char w[OW_WALLS];
+
+    while (!ow_cload(placed_name, 0)) {
+        cputsxy(1, 12, "Put the disk back and press a key.");
+        cgetc();
+    }
+    while (dst < F_SCREEN + F_SIZE) {   /* (fight.c's unpack()) */
+        n = *src++;
+        if (n < 128) {
+            memcpy(dst, src, ++n);
+            src += n;
+        } else {
+            n -= 125;
+            memset(dst, *src++, n);
+        }
+        dst += n;
+    }
+    aside_get(w, (const void *)OW_WALLS_AT, OW_WALLS);
+    dst = F_INFO + FI_GRID + F_GW + 2;  /* (square 0, 0) */
+    i = 0;
+    for (y = 0; y < FH; ++y) {
+        for (x = 0; x < FW; ++x) {
+            b = i >> 3;
+            c = F_INFO[FI_FLOOR];
+            fl = FF_OPEN;
+            if (w[b] & (1 << (i & 7))) {
+                c = F_INFO[FI_WALL];
+                fl = FF_BLOCK;
+            }
+            dst[x] = c;
+            F_INFO[FI_FLAGS + i] = fl;
+            ++i;
+        }
+        dst += F_GW;
+    }
+    src = F_SCREEN;                     /* packed: runs of 128 as they are */
+    dst = F_PACKED;
+    for (n = 0; n < F_SIZE / 128; ++n) {
+        *dst++ = 127;
+        memcpy(dst, src, 128);
+        dst += 128;
+        src += 128;
+    }
+}
+#pragma bss-name (pop)
 
 #pragma code-name (pop)
 
@@ -335,7 +405,8 @@ static const unsigned char roam_ground[] = {
 #define AS_FOE   ((Monster *)(OW_ASIDE_AT + 2))
 #define AS_FIGHT ((Fight *)(OW_ASIDE_AT + 2 + sizeof(Monster)))
 typedef char st_aside[2 * (2 + sizeof(Monster) + FIGHT_KEEP
-                           <= OW_ASIDE_SIZE) - 1];
+                           <= OW_ASIDE_SIZE - OW_WALLS) - 1];
+/* (a placed fight's rock past it, OW_WALLS_AT: kept while it is aside) */
 
 void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
 {
@@ -398,8 +469,12 @@ void __fastcall__ ow_fight(unsigned char kind, unsigned char arg)
     fight_music(kind == OWF_KEEPER || kind == OWF_DRAGON);
 
 load:
-    /* From here the module is over everything above $4000. */
     clrscr();
+    if (placed) {
+        placed_field();         /* (the field first: up in HIGH) */
+    }
+    /* From here the module and its field are over everything above
+       $4000. */
     while (!ow_cload(kind == OWF_SEA ? SEA_FIGHT_FILE : FIGHT_FILE, 0)) {
         cputsxy(1, 12, "Put the disk back and press a key.");
         cgetc();
@@ -413,7 +488,7 @@ load:
         strcpy(foe_name, f->name);
         f->sprite[0] = 's';     /* (loaded again, below) */
         f->carry = OWB->song == f->song;
-        f->hold = FH_ASIDE | FH_BACK;
+        f->hold = FH_ASIDE | FH_BACK | placed;
         goto party_in;
     }
     strcpy(f->name, foe_name);
@@ -440,7 +515,12 @@ load:
     f->xp_each  = foe.xp;
     f->to_level = party_level < MAX_LEVEL
                 ? level_at[party_level] - party_xp : 0;
-    f->hold   = FH_ASIDE;       /* (I and ?) */
+    f->hold   = FH_ASIDE | placed;  /* (I and ?) */
+    if (placed) {
+        /* where everyone stands, and how many foes */
+        aside_get(FIGHT_PLACE, (const void *)OW_PLACE_AT, OW_PLACE - 1);
+        aside_get(&f->count, (const void *)(OW_PLACE_AT + OW_PLACE - 1), 1);
+    }
 party_in:
     memcpy(f->party, party, sizeof(party));
     f->party_count = party_count;
@@ -454,7 +534,16 @@ party_in:
     f->quiet  = G->quiet;
     /* The field and the sprites through the REU cache (ow_cache.s), which
        the module does not link: an empty sprite name tells it they are in. */
-    while (!ow_cload(f->field, 0) || !ow_cload(f->sprite, 0)) {
+    for (;;) {                  /* (a placed one's field is in) */
+        if (!placed) {
+            if (!ow_cload(f->field, 0)) {
+                goto again;
+            }
+        }
+        if (ow_cload(f->sprite, 0)) {
+            break;
+        }
+again:
         cputsxy(1, 12, "Put the disk back and press a key.");
         cgetc();
     }
@@ -485,6 +574,13 @@ party_in:
         OWB->mode = r == FIGHT_PARTY ? OWB_PARTY : OWB_HELP;
         return;
     }
+    if (placed) {               /* where they stand, for owdeep (the */
+        for (i = party_count; i--; ) {  /* corner, in 0's, last) */
+            OW_STOOD[i] = OW_STOOD[0] + FIGHT_STOOD[i];
+            OW_STOOD[4 + i] = OW_STOOD[4] + FIGHT_STOOD[4 + i];
+        }
+    }
+    OW_PLACED = 0;              /* (a placed one's squares used up) */
 
     /* What came of it, in words: the engine has none. */
     clrscr();
@@ -546,6 +642,7 @@ party_in:
         }
         line(4, COLOR_LIGHTRED, "The party falls.");
         line(6, COLOR_GRAY3, "You wake in Millford, lighter of purse.");
+        memset(OW_STOOD, 0, 4); /* (nobody where they fell) */
         G->area  = AREA_TOWN;
         G->place = TOWN_MILLFORD;
         G->land  = ISLE_HOME;

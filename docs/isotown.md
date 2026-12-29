@@ -28,11 +28,12 @@ to keep walking. The view scrolls smoothly, a step over eight frames, as
 the game's does. The party, as the game block has it (up to four, their
 skins, tunics and names), follows the hero. A building's roof comes off
 when you step into it, and goes back on when you step out, as in the
-game's towns. Under the map are the party's lines, as the engine's.
+towns the engine used to draw. Under the map are the party's lines, as the engine's.
 
 Where it stands (the steps are in "Making it the game's", below):
-every town is owiso's; the engine's town overlay (`src/ow/town.c`) only
-hands over to it.
+every town is owiso's, and the engine draws none. The three dungeons are `owdeep`'s, owiso built again
+for them (below, "Dungeons and fights in the game: the plan"), which
+paints each level as the game's generator builds it.
 Bumping into someone talks, shops or rests at the inn (owtalk, owtown),
 Garrett's gate is shut to an unarmed party, and `I`, `?`, `P`, `M`,
 `+`, `SPACE`, `F1`, `F3`, `N` and RUN/STOP do what they do in the
@@ -47,6 +48,10 @@ the way it goes (from behind, the front or the side: `assets/isofigs.txt`). Not 
 | In VICE: the gate (the party behind the arrow) | Up the street, the party following | Inside the inn |
 |---|---|---|
 | ![](isotown/vice-gate.png) | ![](isotown/vice-street.png) | ![](isotown/vice-inn.png) |
+
+| owdeep: the Hollow Crown's first level | Its third, and the keeper (in red, for now) |
+|---|---|
+| ![](isotown/vice-deep.png) | ![](isotown/vice-keeper.png) |
 
 ## The idea that makes it cheap
 
@@ -100,9 +105,9 @@ The largest a town can be (40 × 25) would be a map of 4.3 KB.
 
 ## Against the engine
 
-What the oblique view costs, against what the engine's town overlay
-(`src/ow/town.c`, in the overlay slot with `tgen.s` and the towns' maps)
-uses for the same job, for Millford:
+What the oblique view costs, against what the engine's town overlay (since
+retired: `src/ow/town.c`, in the overlay slot with `tgen.s` and the towns'
+maps) used for the same job, for Millford:
 
 | | The engine | The oblique view | |
 |---|---|---|---|
@@ -192,7 +197,7 @@ Other ways, with the same art (`--ridge`, `--pitch`, `--overhang`;
 
 The overhang costs the most characters, its edges falling between rows.
 
-**Taking a roof off** works as in the game (`src/ow/town.c`): only the
+**Taking a roof off**: only the
 building you step into (its doorway or its floor) opens. For each
 building `mkiso.py` draws the town again with that building's roof off
 and its walls cut down to a level, the rest as they were, and keeps the
@@ -406,6 +411,150 @@ pixels, as the game has them. The boulders and the trees stand up and
 can hide someone behind them, which the fight would have to show (the
 masks would do it, a square at a time).
 
+### Dungeons and fights in the game: the plan
+
+Both are to be drawn this way, leaving the overworld the only place the
+party walks that is not. Decided: the dungeons first; their levels
+painted on the C64 as the generator builds them (not a pool drawn
+ahead), so they stay as varied as they are; and the fields narrowed to
+15 squares by 9, which is what fits 40 columns (a rule change: less
+room to run and to shoot across).
+
+**The painter** (`tools/mkdeep.py`). A level is drawn as the scene's,
+at scale 1 and cut down to a level, so that no rock hides the floor
+behind it. Then every character is painted by three squares at most:
+the one whose ground its row is and two of its neighbours, which two
+depending on the character's parity (`(-1,0) (0,0) (0,1)` or
+`(0,0) (0,1) (1,1)`, x east and y south), and each face's art is tiled
+from the face, not the screen. So a character is a table's: for six
+glyphs (floor, rock, not yet seen, the way down, the way up, a chest)
+that is 2 × 6³ = 432 entries and 50 characters, and painting a 48 by 32
+level, 128 by 33 characters, is three loads and a lookup each. As the fog
+lifts off a square, the six characters it paints are painted again.
+`mkdeep.py --check N` paints N random levels by the table and compares
+them with `mkiso.py`'s drawing of the whole (the test suite's
+`deep-painter`). What has not been seen is a black block a level high
+(`?` in `assets/iso_deep.txt`), so it hides what is behind it as rock
+does, and shows nothing.
+
+Steps, each to be played and tested before the next:
+
+1. **Done**: the painter's table, checked (above).
+2. **Done**: `owdeep`, `src/owiso.c` built again with `ISO_DEEP` (its
+   head says what differs), a program of the open world as `owiso` is,
+   sharing its scrolling, multiplexer and masks (`src/iso/`). It builds
+   a level with the game's generator (`dungeon_build()`,
+   `src/lib/dungeon.c`), works out each square's flags
+   and paints the map from the table (`src/iso/deep.s`; the table, the
+   characters and the masks made by `mkdeep.py --emit`), and lets the
+   party walk it, smooth as in a town. A sprite is hidden only by the
+   two squares in front of it, so a square's mask is one of four, by
+   whether each stands up (`mkdeep.py`'s `masks()`). The engine
+   hands over (`engine.c`'s `into_dungeon()`: `OWB_DEEP`, or `OWB_BACK` where
+   they stood); `+` and `-` take the stairs, up from
+   the first level is out to the world, and the keeper (for now a figure
+   in red) is walked into for the fight. A level takes about a second:
+   the generator 0.45 s, the flags 0.2 s, the painting 0.4 s, with the
+   last view up and the music going. Checked on the Hollow Crown's
+   levels: the map and the flags are, byte for byte, what `mkdeep.py`
+   paints.
+   Its monsters, its loot, the sea caves and the castle's dungeon came
+   after (4 and 5, below); it has no `L` yet.
+3. **Done**: the fog. The classic game's sight (round the hero, along the
+   corridors, the room come into), but three rays each way, seeing what is beside them too, for
+   corridors the generator now cuts three wide (rooms 5-10 by 4-7), so
+   that a corridor is seen its whole width, walls and all; a ray cast
+   from the last square, along the step's way, is not cast again (its
+   fog is the same, checked bit for bit on three walks). It is kept in
+   the game block's `OWG_FOG`, so that what is seen stays seen between
+   owdeep and the engine (whose one ray a way sees less now: owdeep's,
+   before the wider rays, was checked against it on a walk, bit for bit),
+   and the map and flags are checked against `mkdeep.py`'s painting of
+   what was seen. What is new is kept in a box
+   for each source (round the hero, each ray, the room), and drawn a row at a time: only what is round the hero as a
+   step sets out, so that its screens show it; the rays, the room and
+   their drawing while the step plays, a row at each turn of the main
+   loop, shown at the next step's screens, or the screen redrawn once
+   the party stands. A step's own share is some 10,000 cycles, a row
+   2,000-12,000. Over a 50-step walk through three rooms (the
+   `openworld-deep` golden's level, then west, south and east) the
+   frames a step stood waiting on its screen are as many as without
+   the fog, 4 on PAL, 7 on NTSC; the frames the party stood between
+   steps with a key typed, 5-6 against 4 on NTSC, 7-12 against 2 on
+   PAL, most of them a start from standing, the keys typed ten at a
+   time.
+4. The monsters, in groups of one kind, each of them on the map as a
+   sprite of its own, masked by what is nearer as the party is; a group
+   out of the hero's sight is not on the map and does not move. One in
+   sight comes for the party, a square a step, and once all of it is
+   close it starts a fight: not on a field of its own but **where they
+   meet** (a placed fight). owdeep
+   leaves the 15 by 9 squares round the party and the foes under the
+   KERNAL (`hand_off()`: their rock, seen or not, and everyone's square:
+   `q4k/ow.h`'s `OW_PLACED`); owtown writes the rock
+   over `f.floor` before it loads the module (`ow_fight.c`'s
+   `placed_field()`), and the module starts everyone where they stood
+   and scatters nothing (`fight.h`'s `FH_PLACED`), any open square on a
+   side being a way out; then back to owdeep (`OWB_BACK`), the dead gone.
+   Running the fight in owdeep itself, with no load and no change of
+   screen, does not fit: the rules are some 14K, owdeep has under 1K
+   free. **Done**: the placed fight, the keeper's and the groups';
+   owdeep's third file, `owdeep.lo` (`$B300-$CCFF`), for what has no
+   room in MAIN or HIGH (the generator, moved out of MAIN, the hand-off,
+   the groups' placing, waking and pictures, the chests; the C stack, which
+   static locals keep shallow, down to `$CD00-$CE34`, and the names'
+   drawing moved to `$92D2`, past the map); the groups (`owiso.c`'s `crowd()`,
+   the game block's six a level, each its leader's square
+   and kind, over the sea a quarter of them the land's natives, how many
+   it is told each time), their turns in
+   `src/iso/deepfoe.s`, a group at each turn of the main loop while a
+   step plays; the keeper not hostile until the party has talked to them
+   (walked into, the talk, then the fight), and once met (`OWG_MET`) a
+   foe that starts the fight when the hero is close and in its sight.
+5. The rest of a dungeon. **Done**: the stairs between levels; the
+   chests (stepped onto, each a `looted[]` bit,
+   and left open once taken, a glyph of the painter's own, `c`:
+   `chests()`, `chest()`, and `deep.s`'s `deep_redo()` for the square);
+   the sea caves (made for the level they were found at, `isl_peek()`;
+   the chest at the end owtown's to give, `OWB_HOARD`; falling in on the
+   way out, which the engine does as it starts, `OWG_FELL`); the
+   castle's own dungeon (its chest the Sigil's, open once the Sigil is
+   held; up out of it onto the castle's stair, which the engine hands to
+   `owiso` as it starts, `OWG_STAIR`). **To come**: `L`.
+6. **Done**: the engine's dungeon overlay is gone, with its tile set,
+   its gliding monsters and its fog, and nothing is loaded for a dungeon
+   but owdeep: the hand-over is the core's, `into_dungeon()` in
+   `src/ow/engine.c`.
+
+Then the fights:
+
+7. **Done**: the fields at 15 by 9: `FW` in `fight.h`,
+   `assets/fields.txt` and `mkfields.py`, the way out and where each
+   side starts, and the balance looked at again (`tools/balance.py`: a
+   lone warrior's fights against the four keepers took as many rounds
+   and draughts as before, give or take one, so the rules stand).
+8. **Done**: the fields drawn this way, painted on the C64 as a
+   dungeon's level is, so that what the fight scatters on them
+   (boulders, bushes, puddles) is still in a different place every
+   time. `mkfields.py` writes into each field's file what it is made of
+   (each square's class, what it looks like: six at most, the black
+   beyond it one), the characters, the painter's table and the masks,
+   from `assets/iso_fields.txt` (a bush, a boulder, a wall cut down to a
+   level, and the ground); the fight scatters on the classes and
+   `src/fight/paint.s` paints the picture, 39 characters by 10 (its
+   `paint()` in `mkfields.py`, checked against `mkiso.py`'s drawing of
+   each field, plain and scattered on). A sprite is cut by the two
+   squares in front of it, as owdeep's: every plan, `mux.s` has
+   `paint.s` copy each one with something in front of it, cut, into a
+   spare block (the old corners' four, and seven where the painter's
+   table was), and puts its own block back after. The field is a
+   parallelogram on black, so the rounded corners went, which gives the
+   multiplexer all eight sprites: rows of squares are half as far apart
+   as they were, so a crowd is three rows now, not two. A big monster's
+   four sprites stand on its front row as a block. The module has 12
+   bytes to spare (the interrupt's sprites set in a loop paid for it,
+   and what the painter reads is the field's file's, not the module's).
+
 ## What it would take to make it the game's
 
 The experiment draws each town **offline**, in Python. The game can't
@@ -442,18 +591,17 @@ work that way everywhere:
   settled.
 
 - **People who walk.** The party follows the hero; the town's people
-  stand. Walking them (the game's towns do, in `town.c`) needs their
+  stand. Walking them needs their
   squares in the squares' table to change, and a mask looked up for each
   every step, which the program already does.
 
 ## Making it the game's
 
 1. **Done**: `owiso` on the game's disk (and in the REU's cache), Millford
-   in and out from the open world. The engine's town overlay hands over
-   in `t_enter()` (`town.c`), whose slot has room where the world's has
-   none, so going in loads the overlay first; coming back from another
-   program in Millford goes the same way, to the engine, to the overlay,
-   to `owiso` where the party stood.
+   in and out from the open world. The engine hands over (`into_town()` in
+   `engine.c`); coming back from another program goes straight to
+   `owiso` (or `owdeep`), each of the party where they stood
+   (`ow_back()`, `OW_STOOD`).
 2. Talk, shops and inns, Garrett's gate, the engine's other keys
    (**done**: `talk_to()`, `gate_shut()`, `command()` in `owiso.c`; the
    town's loot is `+`, as in the engine, and `N` and `F3` load OW-DATA
@@ -464,8 +612,7 @@ work that way everywhere:
    as `tools/figures.py`'s `bob()`), and `fidget()` dresses everyone shown
    again in it, only while the party stands (a step's frames have enough
    to do). Still to do: `1`/`2`, the slow walk (the step's script is eight frames; a slow one sixteen).
-   The engine's townsfolk do not walk about, and `L` does nothing in its
-   towns either.
+   `L` does nothing in a town.
 3. The castle, Wardlow and Ashcombe drawn (**done**): water, carpet,
    chests, the stair, the throne, the locked door, the drawbridge,
    shelves, books, the forest and the magic sign in `assets/iso.txt`, and
@@ -475,7 +622,7 @@ work that way everywhere:
    as the pool's own, so a wall on the map's last row shows. owiso opens
    the castle's chests when stepped on (`arrived()`), says where its
    stair is, and puts a party come up from below on it (`OWB_ISO` with
-   `arg` 1, from `t_enter()`). From the south, the stair room and the
+   `arg` 1, from `into_town()`). From the south, the stair room and the
    alcoves of the throne room's chests are behind walls: the hero there
    is the arrow. A taken chest is drawn open: for each chest the town's
    file has a patch of the characters that change when it is drawn open
@@ -497,13 +644,16 @@ work that way everywhere:
    grass (it was wood, two levels tall, which hid the south wall and the
    way out).
    Each is drawn into `w.N` on the disk, with its game map and people
-   (every town's file has them now, and owiso no longer links
-   `town_maps.c`); `t_enter()` hands every made town to owiso
-   (`ISO_TOWN()`), whose `deal()` picks its layout from the seed and the
+   (every town's file has them now); owiso's `deal()` picks its layout from the seed and the
    town, `town_name()` names it as the engine did, and `talk_to()` makes
-   home's item shop sell magic. The engine's generator (`tgen.s`) is
-   left in the town overlay, unused, until step 5.
-5. Retire the town overlay, and send `ow_back()` straight to `owiso`.
+   home's item shop sell magic. The generator (`tgen.s`) is in neither
+   engine now; `isletest` still checks its model against it.
+5. The town overlay is gone (**done**), with its two tile sets and its
+   maps: nothing is loaded for a town but owiso and the town's file. The
+   way back from a shop, a talk, a screen or a fight is straight to
+   `owiso` or `owdeep` (`ow_home()` in `src/lib/ow_back.s`), not by way of
+   the engine, which is loaded only on the way out, or for a tune that is
+   not the one under the KERNAL.
    The tests are done: the goldens that walk a town walk owiso's, and
    the test settings a town's trip would lose (`enc_always`, `still`)
    are in page 2.
@@ -514,7 +664,7 @@ work that way everywhere:
 drive emulation, about one walk into a town in twelve (and now and then
 the load after a talk) stops on a black screen with the disk icon: the
 engine loads the town's tune and then owiso straight after (`play_for()`,
-then `ow_leave()` in `src/ow/town.c`), and as owiso's name goes to the
+then `ow_leave()`), and as owiso's name goes to the
 drive, UNLISTEN sends its last byte with EOI and the KERNAL waits at
 `$ED55` for the drive's acknowledgement, which it has missed (the stack:
 the stub's LOAD, `$F4CB`, the serial OPEN's `$F657`, UNLISTEN, LISTEN's
@@ -533,12 +683,14 @@ Millford on the emulated drive to try RUN/STOP during a LOAD, runs with
 | | |
 |---|---|
 | The program, its keys and its memory | `src/owiso.c` (head), `cfg/c64-owiso.cfg`; a town's file, `cfg/iso-town.cfg` |
-| Which towns it draws, and the hand-over | `include/q4k/isotowns.h` (generated), `t_enter()` in `src/ow/town.c` |
+| The dungeons' program, owdeep: owiso.c with `ISO_DEEP`, the painter, its memory | `src/owiso.c` (head), `src/iso/deep.s` (head), `cfg/c64-owdeep.cfg`; the hand-over, `into_dungeon()` in `src/ow/engine.c` |
+| The made towns' pool, and the hand-over | `include/q4k/isotowns.h` (generated), `into_town()` in `src/ow/engine.c` |
 | A step, smooth: its script, the flips' screens drawn | `walk()`, `service()` in `owiso.c`; `mx_script()` and the interrupt in `src/iso/isomux.s` |
 | The window copy, colour RAM, unpacking | `src/iso/isodraw.s` |
 | The people's sprites, multiplexed, and the text window's split | `src/iso/isomux.s` (head), its `mx_plan()` |
 | The text window's lines | `say()`, `names()` and `party_lines()` in `owiso.c`; its letters, `text_set()` in `tools/mkiso.py` |
 | The geometry and the art | `assets/iso.txt` (head); the dungeon's `assets/iso_deep.txt` |
 | The dungeon and the fight drawn as pictures | `assets/iso_scenes.txt` (head), `tools/mkiso.py --scene` |
+| The dungeon painter's table, and its check | `tools/mkdeep.py` (head), `assets/iso_deep.txt` |
 | The drawing, the roofs and their patches, the character set, the people's masks, the packing | `tools/mkiso.py` (head) |
-| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h`; a town's `src/iso/t_NAME.s` |
+| What it makes (generated, checked in) | `src/iso/iso_data.s`, `.h`; a town's `src/iso/t_NAME.s`; `mkdeep.py`'s `src/iso/deep_data.s`, `.h`, `.inc` |

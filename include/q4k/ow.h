@@ -69,13 +69,14 @@ typedef struct {
 
 /* The open world's other programs -- the party's making (src/owparty.c),
    the talk, the shops and the inns, all in src/owtown.c -- take the engine's place
-   for a while and load it back when they are done, and the engine carries
+   for a while and load it back when they are done (or owiso or owdeep, in
+   a town or a dungeon: ow_back()), and it carries
    on from the game block (owgame.h), which says where it was. This block
    says what the program is for. Its own, past the bootstrap's (which ends
    at $02EC), so that the bootstrap's layout does not move. */
 #define OWB_NONE  0
 #define OWB_TALK  1             /* a conversation: npc */
-#define OWB_BACK  2             /* (done: the engine carries on) */
+#define OWB_BACK  2             /* (done: carry on from the game block) */
 #define OWB_NEW   3             /* the party's making, then Millford */
 #define OWB_QUICK 4             /* a lone warrior outside Millford: tests */
 #define OWB_SHOP  5             /* a shop: arg is its kind (SHOP_*) */
@@ -91,8 +92,12 @@ typedef struct {
 #define OWB_HOARD 12            /* a sea cave's chest, taken: arg the
                                    cave's level (shop.c's cave_hoard()) */
 #define OWB_ISO   13            /* (the engine to owiso) into a town drawn
-                                   in the oblique view, at its gate; from
-                                   ow_back() (OWB_BACK), where they stood */
+                                   in the oblique view, at its gate (from
+                                   ow_back(), OWB_BACK, where they stood) */
+#define OWB_DEEP  14            /* (the engine to owdeep) into a dungeon,
+                                   at the top of its first level (from
+                                   ow_back(), OWB_BACK, where they stood
+                                   on G->depth) */
 
 #define OWF_WANDER 0            /* what wanders out at you, on npc's ground */
 #define OWF_KEEPER 1            /* a dungeon's keeper: npc the dungeon */
@@ -146,10 +151,14 @@ unsigned char __fastcall__ ow_cached(const char *name);
    build's, or laid out anew (src/lib/ow_cinit.s). */
 void ow_cinit(void);
 
-/* From another program of the open world's back to the engine, which
-   carries on from the game block (src/lib/ow_back.c), with `next` 0; or
-   to the program `next` names (ow_next()'s). Does not return. */
+/* From another program of the open world's back to where the party is
+   (src/lib/ow_back.s), with `next` 0: owiso or owdeep, if they stand in a
+   town or a dungeon, else the engine; it carries on from the game block.
+   Or to the program `next` names (ow_next()'s). Does not return. */
 void __fastcall__ ow_back(const char *next);
+/* The file ow_back(0) would load first: "owiso", "owdeep" or, for the
+   engine, "ow-data" (for ow_cached()). */
+const char *ow_home(void);
 
 /* A floppy disk blinking in the middle of the screen, from now until an
    engine has the screen: the machine is busy. */
@@ -229,11 +238,39 @@ unsigned char ow_reu_detect(void);
 /* And their still (the engine's: no water flowing, nobody bobbing), for
    the same reason. Past OW_ENC. */
 #define OW_STILL      (*(unsigned char *)0x02F5)
+
+/* A placed fight: FH_PLACED (fight.h), the next fight (owtown's OWB_FIGHT, src/lib/
+   ow_fight.c) is fought where the party stands, on the squares round it
+   (owdeep's, src/owiso.c's hand_off()), not on a field of its own. What it
+   needs is under the KERNAL, in the room a fight set aside takes
+   (OW_ASIDE_AT), which is free until then: everyone's square, from
+   OW_PLACE_AT (OW_PLACE: fight.h's FIGHT_PLACE, and how many foes), and
+   which of the field's squares are rock, at OW_WALLS_AT, a bit each, past
+   what a fight set aside keeps there, so that a fight carried on still has
+   them. Its value is fight.h's FH_PLACED, the bit owtown hands the module
+   on. owtown clears it once the fight is over. Zero from a reset. ($02F6,
+   before it, is free.) */
+#define OW_PLACED     (*(unsigned char *)0x02F7)
+
+/* Where each of the party stands (x[4], then y[4], owiso's squares; x 0:
+   not known), left by owiso and owdeep (go()) for themselves, back from
+   another program; both read it once, as they start (stood()). For a
+   placed fight owdeep leaves its squares' corner instead, in x[0] and
+   y[0], and owtown makes everyone's square at its end of that. */
+#define OW_STOOD      ((unsigned char *)0x02F8)
+
 #define OW_ASIDE_AT   0xF2E8    /* to $F3FF: 280 bytes */
 #define OW_ASIDE_SIZE 280
+#define OW_PLACE_AT   OW_ASIDE_AT
+#define OW_PLACE      (2 * 10 + 1)  /* x[10], y[10] (the party's four, the
+                                       foes' six), how many foes */
+#define OW_WALLS      17            /* 15 by 9 squares, a bit each, the
+                                       square y * 15 + x bit x & 7 of byte
+                                       (y * 15 + x) >> 3 */
+#define OW_WALLS_AT   (OW_ASIDE_AT + OW_ASIDE_SIZE - OW_WALLS)
 void __fastcall__ aside_get(void *dst, const void *src, unsigned char n);
 
-/* The program ow_back() is to load instead of the engine, or 0: owtown
+/* The program ow_back() is to load instead of ow_home()'s, or 0: owtown
    for a fight's spoils (OWB_SPOILS) or for a fight set aside (OW_ASIDE),
    or owparty for its party screen (src/lib/ow_next.c). */
 const char *ow_next(void);

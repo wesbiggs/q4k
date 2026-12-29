@@ -474,9 +474,7 @@ _box_grow:
         rts
 
 ; void wf_draw(void) -- the characters sm_box_c0-c1 by sm_box_r0-r1 of the
-; front screen drawn there and then from the map, with their colour (as
-; the dungeon's fog draws while the hero stands still: foes.s's
-; paint_row): what the look has just shown. The caller forgets any shift
+; front screen drawn there and then from the map, with their colour: what the look has just shown. The caller forgets any shift
 ; made for the next step (pre_dir), which starts again from this screen.
         .export _wf_draw
         .import _sm_box_c0, _sm_box_c1, _sm_box_r0, _sm_box_r1

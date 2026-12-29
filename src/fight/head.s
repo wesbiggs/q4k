@@ -13,6 +13,8 @@
         .import         __BSS_RUN__, __BSS_SIZE__
         .import         _party, _fq_end
         .import         __FSTATE_RUN__, __FSTATE_SIZE__, __DATA_SIZE__
+        .import         __FPLACE_RUN__, _mem_x, _mem_y
+        .export         _fp_x, _fp_y
         .importzp       ptr1
 .ifndef NO_NAMES
         .import         fn_draw
@@ -36,6 +38,19 @@
         .assert __FSTATE_RUN__ = _fq_end + 1, lderror, "FSTATE is not after the block"
         .assert __FSTATE_RUN__ + __FSTATE_SIZE__ - _party <= 240, lderror, "the fight's state: see FIGHT_KEEP"
         .assert __DATA_SIZE__ = 4, lderror, "the fight's DATA is more than rand()'s"
+; A placed fight's squares, which the caller writes once the module is
+; loaded (fight.h's FH_PLACED and FIGHT_PLACE): after the state, not kept
+; with it, as only the fight's start reads them. (Not FIGHTBOT's, whose
+; state is longer, and which nothing calls placed.)
+.ifndef NO_NAMES
+        .assert __FPLACE_RUN__ = $58EC, lderror, "FPLACE has moved: see fight.h's FIGHT_PLACE"
+; And where the party stands at the end, which the caller reads.
+        .assert _mem_x = $58A6 && _mem_y = $58AA, lderror, "mem_x has moved: see fight.h's FIGHT_STOOD"
+.endif
+
+        .segment "FPLACE"
+_fp_x:  .res    10              ; the party's four, then the foes' six
+_fp_y:  .res    10
 
         .segment "CODE"
 

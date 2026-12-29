@@ -3,31 +3,27 @@
 ;
 ; The view moves as the hero would, a square a step, but the party stays
 ; where it stood, drawn as the last of the people (after the overworld's
-; ship, or a dungeon's monsters), and no time passes: nothing wanders out,
-; nothing comes, nothing more is seen (the overlays' fog and monsters wait
-; while `looking`), and what has not been seen is still cloud or dark. SPACE
+; ship and the monsters), and no time passes: nothing wanders out,
+; nothing comes, nothing more is seen (the overlay's fog and monsters wait
+; while `looking`), and what has not been seen is still cloud. SPACE
 ; puts the view back on the party, RUN/STOP (or L again) ends the look there.
-; The overlay says whether it may start (OVU_LOOK), moves the overworld's
-; view (OVU_STEP: wx, wy and the streaming) and puts its window back
-; (OVU_HOME, OVU_END); the rest is here, in TAIL, past BSS: a file of its
+; The overlay moves the view (OVU_STEP: wx, wy and the streaming) and puts
+; its window back (OVU_HOME, OVU_END); the rest is here, in TAIL, past BSS: a file of its
 ; own (ow-cpu.tl, ow-reu.tl) that main() loads after the .hi. In assembly:
 ; in C it was twice the room TAIL has.
 
-        .export _look_start, _look_step, _look_after, _look_key, _look_can
+        .export _look_start, _look_step, _look_after, _look_key
         .export _look_far
         .import _looking, _look_how, _wx, _wy, _hx, _hy, _dir
-        .import _area, _area_w, _area_h, _dirdx, _dirdy, _boat
+        .import _boat
         .import _sm_npc_n, _sm_npc_x, _sm_npc_y
         .import _sm_npc_ptr, _sm_npc_col, _sm_tunic, _sm_npcs, _sm_ink
         .import _ov_use, _hero_frame, _sm_say, _st_step, _pre_dir
         .import _place_camera, _sm_draw_all, _frame, _sm_frame
         .import pusha
 
-AREA_HOME = 0                   ; (owgame.h)
-BIAS      = 32                  ; (engine.h)
 NONE      = $FF
-OVU_LOOK  = 2                   ; (engine.h)
-OVU_STEP  = 3
+OVU_STEP  = 3                   ; (engine.h)
 OVU_HOME  = 4
 OVU_END   = 5
 HERO_Y    = 138                 ; the hero's sprites' line (sm_init)
@@ -39,46 +35,14 @@ lk_wy:  .res 1
 lk_hx:  .res 1
 lk_hy:  .res 1
 lk_dir: .res 1
-lk_n:   .res 1                  ; the people there were
 _look_far: .res 1               ; squares the view has gone, to 255
 n:      .res 1
 k:      .res 1
 
-; unsigned char __fastcall__ look_can(unsigned char d) -- whether the view
-; may go that way: anywhere on the overworld, which wraps; within a place's
-; map.
-_look_can:
-        tax
-        lda     _area
-        beq     @yes            ; (AREA_HOME)
-        lda     _hx
-        clc
-        adc     _dirdx,x
-        sec
-        sbc     #BIAS
-        cmp     _area_w
-        bcs     @no
-        lda     _hy
-        clc
-        adc     _dirdy,x
-        sec
-        sbc     #BIAS
-        cmp     _area_h
-        bcs     @no
-@yes:   ldx     #0
-        lda     #1              ; (last: cc65 tests the flags A leaves)
-        rts
-@no:    lda     #0
-        tax
-        rts
-
 ; The party's figure, the last of the people, if the view is near enough
 ; to show it: the engine's squares repeat every 128 of the world's, and the
 ; world is 256 by 256.
-mark:   ldy     lk_n
-        lda     _area
-        bne     @put
-        ldy     _sm_npc_n
+mark:   ldy     _sm_npc_n
         lda     _look_far       ; (farther, and the party might be drawn
         cmp     #100            ; 128 squares off, where the engine's
         bcc     @put            ; squares repeat)
@@ -105,14 +69,8 @@ mark:   ldy     lk_n
         sty     _sm_npc_n
 @done:  jmp     _sm_npcs
 
-; void look_start(void) -- L: if the overlay says so (not with seven people
-; in a town, who leave no sprite for the party; not while a dungeon's
-; monster comes for a fight).
+; void look_start(void) -- L.
 _look_start:
-        lda     #OVU_LOOK
-        jsr     _ov_use
-        tax
-        beq     @no
         .repeat 2, i            ; wx, wy, hx, hy, dir: lk_wx ...
         lda     _wx+i
         sta     lk_wx+i
@@ -125,8 +83,6 @@ _look_start:
         sta     lk_hy
         lda     _dir
         sta     lk_dir
-        lda     _sm_npc_n
-        sta     lk_n
         lda     #0
         sta     _look_far
         sta     $D001           ; the hero's sprites off the screen
@@ -139,10 +95,8 @@ _look_start:
         lda     #<_look_how
         ldx     #>_look_how
         jmp     _sm_say
-@no:    rts
 
-; void look_step(void) -- the view a square on (the core has moved hx, hy
-; in a place; the overworld's moves wx, wy).
+; void look_step(void) -- the view a square on (the overlay moves wx, wy).
 _look_step:
         lda     #OVU_STEP
         jsr     _ov_use
@@ -197,11 +151,7 @@ back:   stx     k
         lda     #HERO_Y
         sta     $D001
         sta     $D00F
-        lda     _area
-        beq     :+
-        lda     lk_n
-        sta     _sm_npc_n
-:       jsr     _st_step        ; the party's lines back
+        jsr     _st_step        ; the party's lines back
         jmp     @draw
 @home:  jsr     mark
 @draw:  lda     #NONE

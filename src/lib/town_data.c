@@ -9,9 +9,7 @@ const char *const town_names[NUM_TOWNS] = {
     "Ashcombe",
 };
 
-/* The people's and the inns' ids and names, for owtown and owtalk:
-   not in the engines (OW_TOWN, the Makefile's ow_town_data.o). */
-#ifndef OW_TOWN
+/* The people's and the inns' ids and names, for owtown and owtalk. */
 #pragma rodata-name (push, "TALKDATA")
 static const char id_coyle[] = "coyle";
 static const char id_smith[] = "smith";
@@ -58,29 +56,4 @@ const char *const npc_names[9] = {
 const char *const inn_names[NUM_INNS] = {
     "The Plough and Harrow",
     "The Salt Lantern",
-};
-#endif /* OW_TOWN */
-
-const TownEnt town_ents[NUM_TOWN_ENTS] = {
-    { 29,  0, ENT_NPC, 0 },
-    {  3,  2, ENT_NPC, 1 },
-    { 10,  3, ENT_SHOP, SHOP_ITEM },
-    { 10,  8, ENT_NPC, 2 },
-    { 16, 11, ENT_INN, 0 },
-    {  5,  5, ENT_SHOP, SHOP_BOW },
-    { 21,  5, ENT_NPC, 3 },
-    { 13,  9, ENT_NPC, 4 },
-    { 12, 10, ENT_NPC, 5 },
-    {  5, 15, ENT_SHOP, SHOP_WEAPON },
-    { 21, 15, ENT_SHOP, SHOP_ARMOUR },
-    { 15,  9, ENT_NPC, 6 },
-    {  4, 13, ENT_NPC, 7 },
-    { 13, 20, ENT_INN, 1 },
-    { 10,  3, ENT_NPC, 8 },
-    {  3, 12, ENT_SHOP, SHOP_BOW },
-    { 17, 12, ENT_SHOP, SHOP_MAGIC },
-};
-
-const unsigned char town_ent_first[NUM_TOWNS + 1] = {
-    0, 5, 11, 14, 17
 };

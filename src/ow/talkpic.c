@@ -77,6 +77,10 @@ static char name[41];                   /* who, in ASCII, kept: npc_names[]'
 static unsigned char x0, cols;          /* the words' column and width, cells */
 static unsigned char row;               /* the words' next row */
 static char line[41];
+/* (in the charset's spare glyphs: CLAUDE.md) */
+#pragma rodata-name (push, "CHDATA1")
+static const char s_hint[] = "Number to ask, RUN/STOP leaves";
+#pragma rodata-name (pop)
 
 /* The bitmap of a talk with no portrait (q4k/scrbm.h): where the
    portrait's would be. */
@@ -209,7 +213,7 @@ void ts_ready(unsigned char npc)
             }
             memset(NAMEBUF, 0x20, 720);         /* the text screen, empty */
             at(0, HINT_ROW, 40, COLOR_GRAY2);
-            str_lit(line, "Number to ask, RUN/STOP leaves");
+            str_lit(line, s_hint);
             pt_line(line);
             row = SAY_TOP;
             return;

@@ -44,12 +44,12 @@
 #define NUM_DUNGEONS 3
 /* The dungeon below the castle, where the Iron Sigil is kept: one level,
    nobody at the bottom, and the Sigil's chest where the stairs would have
-   been (dungeon_build()). Its stairs are in the castle (town.c), and its
+   been (dungeon_build()). Its stairs are in the castle (owiso.c), and its
    way out goes back up them. After the sea caves' (q4k/isles.h's
    NUM_DUNGEONS + ISL_CELLS), as a dungeon index is NUM_DUNGEONS + a cell
    for those. Its chest's looted[] bit is DUN_CASTLE_BIT, the Drowned
    Stair's fourth level's third, which neither it nor a sea cave uses
-   (src/ow/islmark.s, stlow.s's isl_base). */
+   (src/ow/islmark.s, owiso.c's isl_base). */
 #define DUN_CASTLE     19
 #define DUN_CASTLE_BIT 23
 /* No dungeon is deeper than this: dungeon_deep[] must stay within it, since

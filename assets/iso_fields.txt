@@ -1,0 +1,316 @@
+# The oblique view's fight fields (src/fight/: tools/mkfields.py).
+# The format and the geometry are assets/iso.txt's. A field is painted on
+# the C64 as a dungeon level is (tools/mkdeep.py): nothing stands more than
+# a level, so a character is painted by three squares at most and a table
+# of their glyphs gives it. Each field has six glyphs at most, the black
+# beyond it (`off`) one of them (mkfields.py picks them from its rows and
+# what it scatters).
+#
+# Outdoors the colours are the open world's fields' (green, light green,
+# blue); underground (the lair, the floor) the dungeons', and at sea (the
+# deck) the sea's blue, the boards' brown and light blue. A column or
+# palette named @<look> or @<field> (assets/fields.txt's) is for that
+# look's fields or that field alone, the field's own first.
+
+palette green lightgreen blue
+palette @underground gray1 gray2 brown
+palette @deck blue brown lightblue
+
+# --- The ground -------------------------------------------------------------
+
+surface grass none
+........
+..a.....
+........
+.....a..
+........
+........
+.a......
+........
+
+surface forest black
+........
+.....a..
+..c.....
+........
+.a....c.
+........
+....a...
+c.......
+
+surface sand yellow
+cccccccc
+ccc.cccc
+cccccccc
+cccccc.c
+cccccccc
+c.cccccc
+cccccccc
+cccc.ccc
+
+surface swamp blue
+........
+.cc..a..
+cccc....
+.cc...cc
+.....cc.
+..a.....
+.cc.....
+cccc..a.
+
+surface water cyan
+bbbbbbbb
+bbccbbbb
+bcbbcbbb
+bbbbbbbb
+bbbbbbbb
+bbbbbccb
+bbbbcbbb
+bbbbbbbb
+
+surface deep none
+........
+..bb....
+........
+......bb
+........
+....bb..
+........
+bb......
+
+surface boards black
+aaaaaaaa
+cccccccc
+aaaaaaaa
+aaaaaaaa
+cccccccc
+aaaaaaaa
+aaaaaaaa
+cccccccc
+
+surface hatch black
+cccccccc
+cacacacc
+cccccccc
+cacacacc
+cccccccc
+cacacacc
+cccccccc
+cccccccc
+
+surface flags black
+........
+..a.....
+aaaaaaaa
+....a...
+........
+......c.
+aaaaaaaa
+a.......
+
+surface black black
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+cccccccc
+
+# --- What stands up, a level high --------------------------------------------
+
+# A bush: a crown, cut down to a level.
+surface leaves black
+..c.....
+.c..c..c
+....c...
+c......c
+..c..c..
+.....c..
+.c.c....
+c......c
+
+surface leavesfront black
+.c..c.c.
+c.c...cc
+.c.cc.c.
+c...c..c
+.cc..c.c
+c..c.c..
+.c..c..c
+cccccccc
+
+surface leavesside black
+c.cc.c.c
+.c.cc.cc
+cc.c.c.c
+.cc.cc.c
+c.c.c.cc
+cc.cc.c.
+.c.c.cc.
+cccccccc
+
+# A boulder: pale stone, its faces in shadow.
+surface stonetop white
+ccccccca
+cccccccc
+ccaccccc
+cccccccc
+cccccacc
+cccccccc
+accccccc
+cccccccc
+
+surface stone white
+cacacaca
+acacacac
+cacacaca
+acacacac
+cacacaca
+acacacac
+cacacaca
+aaaaaaaa
+
+surface stoneside white
+aaaaaaaa
+aaaaaaaa
+aacaaaaa
+aaaaaaaa
+aaaaacaa
+aaaaaaaa
+aaaaaaaa
+aaaaaaaa
+
+surface stonetop@underground black
+aaaaaaa.
+aaaaaaaa
+aacaaaaa
+aaaaaaaa
+aaaaacaa
+aaaaaaaa
+.aaaaaaa
+aaaaaaaa
+
+surface stone@underground black
+bbbbbbbb
+bcbbbcbb
+bbbbbbbb
+bbbcbbbb
+bbbbbbbb
+bbbbbbcb
+bcbbbbbb
+cccccccc
+
+surface stoneside@underground black
+bbbbbbbb
+bbbbbbbb
+bbcbbbbb
+bbbbbbbb
+bbbbbcbb
+bbbbbbbb
+bbbbbbbb
+cccccccc
+
+# The dungeon's rock (assets/iso_deep.txt's).
+surface rocktop black
+cccccccc
+ccbccccc
+cccccccc
+cccccbcc
+cccccccc
+cbcccccc
+cccccccc
+ccccccbc
+
+surface rockface black
+bbbbbbbb
+abbbabbb
+abbbabbb
+cccccccc
+bbbbbbbb
+bbabbbab
+bbabbbab
+cccccccc
+
+surface rockside black
+bbbbbbbb
+babbbabb
+bbbbbbbb
+cccccccc
+bbbbbbbb
+bbbabbba
+bbbbbbbb
+cccccccc
+
+# The ship: its rail, red, and the mast, white.
+surface railtop red
+cccccccc
+caaaaaac
+cccccccc
+cccccccc
+caaaaaac
+cccccccc
+cccccccc
+cccccccc
+
+surface railfront red
+cccccccc
+aaaaaaaa
+acaaacaa
+acaaacaa
+acaaacaa
+aaaaaaaa
+cccccccc
+........
+
+surface railside red
+caaaaaaa
+acaaaaaa
+aacaaaaa
+aaacaaaa
+aaaacaaa
+aaaaacaa
+aaaaaaca
+aaaaaaac
+
+surface masttop white
+aaaaaaaa
+aaaccaaa
+aaccccaa
+acccccca
+acccccca
+aaccccaa
+aaaccaaa
+aaaaaaaa
+
+surface mastfront white
+aaaccaaa
+aaaccaaa
+aaaccaaa
+aaaccaaa
+aaaccaaa
+aaaccaaa
+aaaccaaa
+aaaccaaa
+
+# --- The glyphs ----------------------------------------------------------------
+
+column . 0 top=grass
+column F 0 top=forest
+column , 0 top=sand
+column % 0 top=swamp
+column ~ 0 top=water
+column " 0 top=deep
+column = 0 top=boards
+column 8 0 top=hatch
+column _ 0 top=flags
+column off 0 top=black
+column t 1 top=leaves front=leavesfront side=leavesside
+column o 1 top=stonetop front=stone side=stoneside
+column o @underground 1 top=stonetop@underground front=stone@underground side=stoneside@underground
+column # 1 top=rocktop front=rockface side=rockside
+column r 1 top=railtop front=railfront side=railside
+column 0 1 top=masttop front=mastfront side=railside
+# A block of no colour, for the painter's probing (mkdeep.py's touched())
+column ? 1 top=black front=black side=black

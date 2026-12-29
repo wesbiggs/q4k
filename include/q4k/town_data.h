@@ -9,7 +9,6 @@
 #define TGEN_W      21
 #define TGEN_H      19
 #define NUM_TOWNS   4
-#define NUM_TOWN_ENTS 17
 #define NUM_INNS    2
 
 #define ENT_NPC     0
@@ -43,18 +42,8 @@ typedef struct {
 #define NPC_VANE        7
 #define NPC_ASH         8
 
-/* town_maps.c: run-length encoded (rle_unpack()), town_w by
-   town_h each, with where you arrive. */
-extern const unsigned char *const town_map[NUM_TOWNS];
-extern const unsigned char town_w[NUM_TOWNS];
-extern const unsigned char town_h[NUM_TOWNS];
-extern const unsigned char town_sx[NUM_TOWNS];
-extern const unsigned char town_sy[NUM_TOWNS];
-
 /* town_data.c */
 extern const char *const   town_names[NUM_TOWNS];
-extern const TownEnt       town_ents[NUM_TOWN_ENTS];
-extern const unsigned char town_ent_first[NUM_TOWNS + 1];
 extern const char *const   npc_ids[9];
 extern const char *const   npc_names[9];
 /* The id is what the dialogue daemon knows the inn by. */

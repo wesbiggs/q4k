@@ -1,0 +1,1 @@
+dist/openworld.prg --disk dist/openworld.d81 --fastdisk --splash quick --lbl build/ow-cpu.lbl --poke still=1 --keys dddssssssssssssssssdsssssaasaaaaaa+ --stage 2 --until-peek $CF05=209 --settle 60 --timeout 180

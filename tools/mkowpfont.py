@@ -6,7 +6,7 @@ The engine's text window (src/ow/stname.s) draws each member's name in the
 intro's font, Puyallup (assets/fonts/puyallup.cvt, its 12-point size), on
 its bottom twelve lines. stname.s renders them once as the engine starts,
 from this table, which it includes in its start-up code (OWSTART, loaded
-over by the first overlay), so the table costs the engine no room of its
+over by the overlay), so the table costs the engine no room of its
 own while it runs.
 
 The glyphs are the ones a name can be typed with (src/lib/ow_party.c):

@@ -6,7 +6,7 @@
 
 The open world's fight (src/fight/) has an autoplayer: the module built
 again with FIGHT_BOT (FIGHTBOT on the arena's disk) plays the party, eight
-ways, on a 20 by 9 field. This pokes the multicolour arena (src/owarena.c)
+ways, on a 15 by 9 field. This pokes the multicolour arena (src/owarena.c)
 with a fight, a party, its level and its arms -- the arms each keeper was
 meant for, by the land whose shops sell them -- has it fight `--runs` times,
 and reads back how many it won and lost, and how many draughts and rounds

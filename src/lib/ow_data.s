@@ -1,4 +1,4 @@
-; GENERATED from assets/*tiles.txt and overworld.txt by tools/mkoverworld.py -- do not edit.
+; GENERATED from assets/tiles.txt and overworld.txt by tools/mkoverworld.py -- do not edit.
 
         .export _ow_spr1, _ow_spr2, _ow_pass
         .export ow_rnd, ow_qvar, ow_sprites, ow_nsprites, _ow_skins
@@ -73,7 +73,7 @@ ow_rnd:
         .byte $02,$C3,$14,$A2,$16,$BB,$F1,$83,$5F,$94,$87,$EC,$F1,$2F,$51,$7C
         .byte $B7,$FD,$62,$A6,$ED,$3D,$39,$55,$8F,$15,$59,$4E,$1E,$EB,$8E,$7A
 
-; (The tile sets are files of their own: mkoverworld.py --sets.)
+; (The tile set is a file of its own: mkoverworld.py --sets.)
 
 ; The sprites, 64 bytes a frame from block 64 (smooth.s's SPRITES): the
 ; hero as each class, two frames each (assets/monsters.txt, as the fight

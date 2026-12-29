@@ -25,25 +25,15 @@
 ;    Anything said while it is hidden brings it back, to stay.
 ;  - A new game opens with a greeting (nothing has happened in it yet).
 ;  - F1 and F3 ask first, Y or N, as the game does.
-;  - A dungeon's chest is opened by standing on it, if it was never taken,
-;    and a taken one is drawn open (chestopen, in WORLD only: local[] keeps
-;    the chest, so that L there says it is empty).
-;  - The keeper idles between two frames, as everyone else does: his
-;    characters swapped with keeperbob's (assets/dungeon_tiles.txt).
 
         .export _st_show, _st_start, _st_step, _st_toggle, _st_save, _st_load
         .export _sm_say
-        .export _st_look, _st_arrived, _st_chests, _st_bob
-        .import _party, _area, _hx, _hy, _sm_ox, _sm_oy, _sm_frame
-        .import _sm_text_clear, _sm_redraw_box, _sm_npcs, _sm_commit
-        .import _next_frame, _ov_look, _sm_say_raw, _sm_draw_all, _sm_ink
+        .import _party, _sm_frame, _sm_text_clear, _sm_npcs, _sm_commit
+        .import _next_frame, _sm_say_raw, _sm_draw_all, _sm_ink
         .import _sm_rows, _sm_npclim, _sm_scdir, _yes, _save_game, _rebuild
-        .import _sm_box_c0, _sm_box_c1, _sm_box_r0, _sm_box_r1
         .import _pre_dir, _frame
-        .import _dun_chests, _dun_cx, _dun_cy, _dun_index, _depth, _looted
-        .import _ow_mt0, _ow_chq, _loot_table, _town_index
         .import st_names_put, st_names_cells, names_in, ow_font
-        .export _st_tchests, _chest_bit, _st_food
+        .export _st_food
         .importzp ptr1, ptr2
 
 G_COUNT   = $CE35 + 86          ; the game block's party_count (engine.c
@@ -55,8 +45,6 @@ G_QUIET   = $CE35 + 138
 G_FOOD    = $CE35 + 201
 OWG_HIDE  = 8
 OWB_LOAD  = 8
-NUM_DUNGEONS = 3                ; (q4k/game.h)
-DUN_CASTLE  = 19                ; (q4k/game.h)
 MAPROWS   = 22                  ; smooth.s's: the map with the window ...
 ALLROWS   = 25                  ; ... and without
 NPC_LIM   = $DC - 15 + 1        ; smooth.s's NPC_YMAX + 1
@@ -72,14 +60,7 @@ TEXT      = $4000 + 22 * 40     ; the window's first row, in screen A ...
 TEXTB     = TEXT + $0400        ; ... and B
 TEXTC     = $D800 + 22 * 40     ; and its colour
 FONT      = $A0                 ; the text's characters (smooth.s)
-WORLD     = $B000
 CHARS     = $4800
-BIAS      = 32                  ; squares (engine.h)
-AREA_DUNGEON = 3
-T_CHEST   = $70                 ; tiles.h's T_CHEST (engine.c checks)
-T_MONSTER = $8E                 ; and T_MONSTER
-T_CHESTOPEN = $95               ; the dungeon's and castle's sets' own
-T_KEEPBOB = $94
 
         .segment "OWLO"
 
@@ -96,15 +77,6 @@ dbuf:   .res  5
 nlead:  .byte 0
 sx:     .byte 0
 q:      .byte 0
-_chest_bit: .byte 0
-isl_base: .byte 21, 38, 9       ; a sea cave's levels 1-3: 21-22, 38-39, 9-11
-          .byte 23              ; and the castle's dungeon's (DUN_CASTLE_BIT)
-bitn:   .byte 0
-cnt:    .byte 0
-mx:     .byte 0
-DUN_LOOT  = 36                  ; game.h's: the castle's chests' bits from
-NUM_LOOT  = 2                   ; here (loot_data.h; engine.c checks)
-LOOT_SIZE = 6
 
 ; --- The status --------------------------------------------------------------
 
@@ -498,235 +470,6 @@ _st_draw:
         rts
 
 member: .byte   0, ACTOR, 2 * ACTOR, 3 * ACTOR
-
-; --- Chests ------------------------------------------------------------------
-
-; ptr1 at the hero's square in WORLD: (hy - BIAS) * 64 + hx - BIAS.
-under:  lda     #0
-        sta     ptr1
-        lda     _hy
-        sec
-        sbc     #BIAS
-        lsr     a
-        ror     ptr1
-        lsr     a
-        ror     ptr1
-        clc
-        adc     #>WORLD
-        sta     ptr1+1
-        lda     _hx
-        sec
-        sbc     #BIAS
-        ora     ptr1
-        sta     ptr1
-        ldy     #0
-        lda     (ptr1),y        ; (what is there: A, with Y 0)
-        rts
-
-; void st_look(void): L (the overlay's), and then a dungeon's chest on the
-; hero's square, emptied now or before, is drawn open: the square redrawn
-; on the hidden screen and flipped to, as a town's roofs are (town.c's
-; roof_check()).
-_st_look:
-        jsr     _ov_look
-        lda     _area           ; (a place: the castle's chests too)
-        beq     no
-        jsr     under
-        cmp     #T_CHEST
-        bne     no
-        lda     #T_CHESTOPEN
-        sta     (ptr1),y
-        lda     _hx             ; its four characters on the screen
-        asl     a
-        sec
-        sbc     _sm_ox
-        sta     _sm_box_c0
-        tax
-        inx
-        stx     _sm_box_c1
-        lda     _hy
-        asl     a
-        sec
-        sbc     _sm_oy
-        sta     _sm_box_r0
-        tax
-        inx
-        stx     _sm_box_r1
-        jsr     _sm_redraw_box
-        lda     #$FF
-        sta     _pre_dir
-        jsr     _sm_npcs
-        lda     #1
-        jsr     _sm_commit
-        jsr     _next_frame
-        lda     _sm_frame
-        sta     _frame
-no:     rts
-
-; void st_arrived(void): the end of a step: a chest not yet taken (drawn
-; shut) is opened.
-_st_arrived:
-        lda     _area
-        beq     no
-        jsr     under
-        cmp     #T_CHEST
-        bne     no
-        beq     _st_look        ; (always)
-
-; The WORLD square (A, Y) drawn open, if it shows a chest and looted[]'s
-; bit bitn is set. (A chest under a roof shows the roof, and is left.)
-mark:   sta     mx
-        lda     bitn
-        and     #7
-        tax
-        lda     bits,x
-        sta     sx
-        lda     bitn
-        lsr     a
-        lsr     a
-        lsr     a
-        tax
-        lda     _looted,x
-        and     sx
-        beq     @no
-        lda     #0
-        sta     ptr1
-        tya
-        lsr     a
-        ror     ptr1
-        lsr     a
-        ror     ptr1
-        clc
-        adc     #>WORLD
-        sta     ptr1+1
-        lda     mx
-        ora     ptr1
-        sta     ptr1
-        ldy     #0
-        lda     (ptr1),y
-        cmp     #T_CHEST
-        bne     @no
-        lda     #T_CHESTOPEN
-        sta     (ptr1),y
-@no:    rts
-
-; void st_chests(void): a dungeon level just built into WORLD: the chests
-; taken before, by their looted[] bits as d_look() counts them, drawn open.
-; chest_bit, for d_look(), the bit of the level's first: (dun_index *
-; MAX_DEEP + depth - 1) * 3, or a sea cave's, from isl_base: bits a level
-; that no dungeon uses (islmark.s), the last level's first the chest at its
-; end (q4k/isles.h's ISL_END_BIT); the castle's dungeon's one chest is bit
-; DUN_CASTLE_BIT, after them.
-_st_chests:
-        lda     _dun_index
-        cmp     #NUM_DUNGEONS
-        bcs     @cave
-        asl     a
-        asl     a
-        adc     _depth          ; (C clear)
-        sbc     #0              ; (C clear: - 1)
-        sta     bitn
-        asl     a
-        adc     bitn
-        bcc     @set            ; (always)
-@cave:  ldx     _depth
-        cmp     #DUN_CASTLE     ; (one level: its chest's bit after them)
-        bne     @isl
-        ldx     #4
-@isl:   lda     isl_base-1,x
-@set:   sta     _chest_bit
-        sta     bitn
-        lda     #0
-        sta     cnt
-@chest: ldx     cnt
-        cpx     _dun_chests
-        bcs     @done
-        ldy     _dun_cy,x
-        lda     _dun_cx,x
-        jsr     mark
-        inc     bitn
-        inc     cnt
-        bne     @chest          ; (always)
-@done:  rts
-
-; void st_tchests(void): the castle's (or a town's) WORLD after its roofs
-; (town.c's put_roofs(), which puts back what a roof covered as local[]
-; has it): its chests taken before, by loot_table's bits, drawn open.
-_st_tchests:
-        lda     #DUN_LOOT
-        sta     bitn
-        lda     #0
-        sta     cnt
-@entry: ldx     cnt
-        lda     _loot_table,x   ; map, x, y
-        cmp     _town_index
-        bne     @next
-        ldy     _loot_table+2,x
-        lda     _loot_table+1,x
-        jsr     mark
-@next:  inc     bitn
-        lda     cnt
-        clc
-        adc     #LOOT_SIZE
-        sta     cnt
-        cmp     #NUM_LOOT * LOOT_SIZE
-        bne     @entry
-        rts
-
-        .segment "HICODE"
-bits:   .byte   1, 2, 4, 8, 16, 32, 64, 128
-        .segment "OWLO"
-
-; --- The keeper idles --------------------------------------------------------
-
-; The zero page pointer at X to CHARS + 8 * the character of metatile A's
-; quarter q.
-chptr:  clc
-        adc     q
-        tay
-        lda     _ow_chq,y
-        sta     0,x
-        lda     #>(CHARS / 8)   ; ($0900 + c) * 8 = CHARS + c * 8
-        sta     1,x
-        asl     0,x
-        rol     1,x
-        asl     0,x
-        rol     1,x
-        asl     0,x
-        rol     1,x
-        rts
-
-; void st_bob(void): in a dungeon, the keeper's four characters and
-; keeperbob's change places in the character set (where the two share one,
-; it changes places with itself).
-_st_bob:
-        lda     _area
-        cmp     #AREA_DUNGEON
-        bne     @out
-        lda     #0
-        sta     q
-@quarter:
-        lda     _ow_mt0 + T_MONSTER - $60
-        ldx     #ptr1
-        jsr     chptr
-        lda     _ow_mt0 + T_KEEPBOB - $60
-        ldx     #ptr2
-        jsr     chptr
-        ldy     #7
-:       lda     (ptr1),y
-        tax
-        lda     (ptr2),y
-        sta     (ptr1),y
-        txa
-        sta     (ptr2),y
-        dey
-        bpl     :-
-        lda     q
-        clc
-        adc     #32
-        sta     q
-        bpl     @quarter        ; 0, 32, 64, 96
-@out:   rts
 
 ; Sprite 0's pointer on the KERNAL's screen, which this file loads over
 ; while the disk icon is showing: the icon's block (ow_disk.s's DISK_BLOCK).

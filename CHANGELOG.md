@@ -100,11 +100,20 @@ classic game's.
   dungeon (a save does not keep it). A dungeon's monsters are on its map,
   where they were left, and come for the party once they see it: one that
   reaches you, or that you walk into, is a fight, and one you cannot see is
-  not shown. Walk into a keeper to fight it.
+  not shown. In the Hollow Crown, the Drowned Stair, Blackpit and the sea
+  caves they go about in bands of one kind (across the sea, now and then
+  the land's own), bigger as the party grows stronger, every one of them
+  on the map: a band shows when it comes into sight, comes for you
+  a square at each of your steps, and the fight begins as soon as all of
+  it is close, or when you walk into one of them. That fight, and a
+  keeper's (walk into it), is fought on the dungeon's own floor round you,
+  everyone starting where they stood, and the crawl goes on from where the
+  fight left each of them.
 - The first time the party meets each keeper -- the gaoler, the Drowned
   King, the Pit Warden -- or Maldrath, they talk before the fight. A topic
   can end a talk once it is answered, as each of theirs does, and the fight
-  follows that or RUN/STOP.
+  follows that or RUN/STOP. A keeper met before does not wait to be walked
+  into: it comes at you as soon as you are close and in its sight.
 - Maldrath is "it" to everyone now, as in the story at the start: the
   people of Keldmarch no longer call the dragon "he".
 - The lines under the map show each member's health (green over half,
@@ -170,15 +179,19 @@ classic game's.
   bought or dropped goes to whoever it would be better for, and you are
   asked who when that is more than one of you; what they had goes on to
   whoever it would be better for in turn.
-- In a fight everyone stands on the field, fanned out, and takes a turn,
+- In a fight everyone stands on the field (15 squares by 9, seen aslant as
+  the towns and dungeons are, the boulders, bushes and puddles scattered on
+  it in different places every time, and anyone behind one of them hidden
+  by it), fanned out, and takes a turn,
   walking and striking eight ways; monsters go for whoever they can reach
   soonest. `P` is a draught for whoever's turn it is, and `I` (the party
   screen) and `?` (the help screen) work as on the map, the fight carrying
   on where it was when you come back to it; in a fight the party screen
   changes nobody's place and prepares no spells. A member who falls
   gets up after a fight that is won or fled; the fight is lost only when
-  everyone falls. Fleeing takes the whole party: each walks out of a side's
-  gap on their own turn, and the fight is fled when the last one is out.
+  everyone falls. Fleeing takes the whole party: each walks off a side
+  where it is open on their own turn, and the fight is fled when the last
+  one is out.
   Sand and swamp are slow going. A monster that comes alone is tougher for
   each of the party past the first. Under the field each member's name is
   shown under their health, yellow with a `>` for whoever's turn it is,
@@ -221,6 +234,8 @@ classic game's.
 - `make` builds the disk and `make run` plays it in VICE (`make run-reu`
   with a 512K REU, `make run-ntsc-reu` the same on an NTSC machine); `make
   playtown TOWN=id` starts a saved game inside one town, for trying it out,
+  `make playdeep DUN=crown` (or `stair`, `pit`) at the top of a dungeon,
+  either with `PARTY=2` to `4` for a party instead of a lone warrior,
   and `tools/worldmap.py` draws a seed's whole world to scale. Under `make
   -j` a generator that writes several sources runs once, not once for each
   of them at the same time. A test that cannot run because the build did
@@ -240,7 +255,9 @@ classic game's.
   people talk, and its shop and inn trade, as before, and Garrett still
   keeps an unarmed party in. The party screen, help, a draught, the music
   and saving and loading work there as anywhere, and the party steps on
-  the diagonals too, and its people shift their feet as they stand. The towns
+  the diagonals too, and its people shift their feet as they stand. Back
+  from a talk, a shop, an inn or a screen, each of the party is where they
+  stood. The towns
   the game makes -- each land's, the islands', home's ports -- are drawn
   the same way: each is one of sixteen layouts in `assets/towns.txt`,
   dealt anew each game and for the editing, and keeps its own ground
@@ -256,6 +273,21 @@ classic game's.
   draws them from
   `assets/iso.txt` (and, with `--scene`, a dungeon and a fight the same
   way, as pictures; `docs/isotown.md`).
+- The dungeons -- the Hollow Crown, the Drowned Stair, Blackpit, the
+  sea caves and the castle's own -- are drawn the same way, each level painted as it is built:
+  the rock standing up round the rooms and corridors, the stairs and chests
+  on the floor, the party walking it as in a town, smoothly and aslant,
+  with the rock in front of them hiding their feet. What the party has not
+  seen is dark, as before: they see round them, along the corridors, the
+  whole width of one and its walls, and the whole of a room as they come
+  into it, and what they have seen stays seen. A chest opens as you step
+  onto it and stays there, open, once emptied (the castle's, once the
+  Sigil is yours); a keeper stands where the way down would be, hidden in
+  the dark until seen. Up out of the castle's dungeon is onto the
+  castle's stair. For now `L` does not look about there.
+- Dungeon levels, the sea caves' and the castle's too, have bigger rooms
+  (5 to 10 squares across and 4 to 7 deep) and corridors three squares
+  wide, so the rock in front of them hides less.
 - Known issue: on an emulated 1581 (VICE's true drive emulation), about
   one walk into a town in twelve hangs on a black screen as owiso loads
   (`docs/isotown.md`, "Known issues"). A real 1581 may do the same. The

@@ -17,7 +17,8 @@
 ; 8-bit LFSR the caller stirs with the clock) and 3 for each other member
 ; beside it (a king's move), so they keep apart. If no square will do (as
 ; when the hero goes through a door, and his roof is not theirs), it takes
-; the trail: of the same squares but under any roof, the nearest the
+; the trail: of the same squares but under any roof, the nearest (both
+; ways summed: it may be some way off, back from a fight) the
 ; square the one ahead of it has just left (ox, oy: where the party was
 ; before the step), as single file had it. If none at all, it stays.
 ; Returns how: 0 about the hero, 1 on the trail (the caller has it take a
@@ -151,6 +152,9 @@ _follow:
         lda _oy-1,x
         sta ay
         jsr cheb
+        lda tmp1                ; (both ways summed: by king's moves, a
+        clc                     ; corner on the way has squares as near
+        adc tmp2                ; either side, and they would stay at it)
         jmp @cost
 @near:  ldx #0                  ; within two of the hero
         jsr chebx
@@ -278,7 +282,7 @@ someone:
         rts
 
 ; A = king's moves from (px, py) to member X's square (chebx, X kept) or
-; to (ax, ay) (cheb)
+; to (ax, ay) (cheb); tmp2 and tmp1 how far each way
 chebx:  lda _wx,x
         sta ax
         lda _wy,x
@@ -296,7 +300,8 @@ cheb:   lda px
         bcs :+
         eor #$FF
         adc #1
-:       cmp tmp2
+:       sta tmp1
+        cmp tmp2
         bcs :+
         lda tmp2
 :       rts

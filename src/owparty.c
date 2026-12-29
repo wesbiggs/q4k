@@ -13,7 +13,7 @@
  * (screendump.py --splash quick), makes a lone warrior outside Millford
  * without asking.
  *
- * The engine's I loads it too, with OWB_PARTY: the party screen
+ * I (the engine's, owiso's or owdeep's) loads it too, with OWB_PARTY: the party screen
  * (src/lib/ow_plook.c), on the same bitmap as the making, with the
  * engine's music carried on (src/lib/ow_play.s) as owtown carries it on,
  * and the game block read before and written back after. So does I in a
@@ -72,9 +72,10 @@ int main(void)
         if (OW_ASIDE) {         /* back to the fight (owtown) */
             OWB->mode = OWB_FIGHT;
         }
-        /* (no drive: no wait) back to the engine, or to the fight */
-        owt_nowait = ow_cached(OW_ASIDE ? "owtown" : "ow-data");
-        owt_music_off();        /* paused, for the engine to carry on with */
+        /* (no drive: no wait) back to where they are, or to the fight */
+        owt_nowait = ow_cached(OW_ASIDE ? (const char *)"owtown"
+                                          : ow_home());
+        owt_music_off();        /* paused, for the next to carry on with */
         clrscr();
         pg_close();
         owg_out();

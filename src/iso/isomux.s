@@ -5,13 +5,13 @@
 ; split (the engine's, src/ow/smooth.s's "The text window").
 ;
 ; The corners. The map's four are rounded off as the engine's are
-; (src/ow/smooth.s, "The viewport's corners", and the fight's): black
+; (src/ow/smooth.s, "The viewport's corners"): black
 ; outside a quarter circle of three squares' radius. Real sprites 0 and 1,
 ; hi-res, black, doubled both ways, in front of everyone, are the top two
 ; from the top of the frame, and the bottom two from line LINE_CNR (an
 ; event of its own, sched()), to the end of SPLITLINE: the split leaves
 ; them on. Their blocks are at CORNERS, after the party's figures
-; (tools/mkiso.py draws them from src/fight/corners.s). Their DMA costs a
+; (tools/mkiso.py draws them from src/iso/corners.s). Their DMA costs a
 ; step on NTSC some 10,000 cycles, which follow.s's quicker sums paid for.
 ;
 ; The people. owiso.c's are up to sixteen sprites, each with its own

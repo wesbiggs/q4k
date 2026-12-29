@@ -107,6 +107,19 @@ typedef struct {
    is the fight's own few lines of help and I nothing. */
 #define FH_ASIDE     1
 #define FH_BACK      2
+/* A placed fight (FH_PLACED): fought where the party met the foe, on the
+   caller's squares, not the field's (owtown's, from owdeep: ow.h's
+   OW_PLACED). The caller has written the field's rock and floor over its
+   classes and flags (FI_WALL, FI_FLOOR) once it was loaded, and everyone's
+   square to FIGHT_PLACE once the module was: nothing is scattered, the
+   party and the foes start where they stood, and any open square at
+   either side is a way out, not only the middle row's. */
+#define FH_PLACED    4
+#define FIGHT_PLACE  ((unsigned char *)0x58EC)  /* x[10], y[10]: the party's
+                                                   four, then the foes' six
+                                                   (head.s's FPLACE) */
+/* Where the party stood as a fight ended: x[4], y[4] (head.s checks). */
+#define FIGHT_STOOD  ((unsigned char *)0x58A6)
 #define FIGHT_KEEP   240
 
 #define FIGHT        ((Fight *)(FIGHT_BASE + 3))
@@ -118,9 +131,20 @@ typedef struct {
 
 /* --- inside the module ---------------------------------------------------- */
 
-/* A field is 20 squares by 9, a square 2x2 characters. */
-#define FW           20
+/* A field is 15 squares by 9, drawn in the oblique view (as owiso draws a
+   town: docs/isotown.md): a square's ground is two characters wide and one
+   tall, each row back a character further right, and what stands up (a
+   bush, a boulder, a wall) stands a row. The picture is 10 rows of 39
+   characters from row F_OY, column F_OX, black round it; src/fight/paint.s
+   paints it from the field's squares, and a sprite on square (x,y) is at
+   F_X0 + 16x - 8y, F_Y0 + 8y (tools/mkfields.py's sprite_at()). */
+#define FW           15
 #define FH           9
+#define F_OY         4
+#define F_OX         1
+#define F_X0         (24 + 8 * F_OX + 8 * (FH - 1) + 4)
+#define F_Y0         (50 + 8 * F_OY - 2)
+#define F_GW         (FW + 4)   /* the class grid's rows: x from -2 to 16 */
 
 #define F_SCREEN     ((unsigned char *)0x4000)
 #define F_INFO       ((unsigned char *)0x4400)
@@ -132,13 +156,21 @@ typedef struct {
 #define FI_HY        4
 #define FI_MX        5          /* and the monster */
 #define FI_MY        6
-#define FI_ROCK      7          /* a boulder's four characters */
+#define FI_ROCK      7          /* a boulder's class */
+#define FI_WALL      8          /* the field's wall's (#), 0 if none, */
+#define FI_FLOOR     9          /* and the ground's under the leader */
 #define FI_NCHARS    11
 #define FI_NSCAT     12         /* how many kinds of scatter, 0-3 ... */
-#define FI_SCAT      13         /* ... five bytes each: four characters and
-                                   the flag of the square it makes */
-#define FI_COLOUR    32         /* each character's colour RAM value, 128 */
-#define FI_FLAGS     160        /* each square: FF_* */
+#define FI_SCAT      13         /* ... two bytes each: its class and the
+                                   flag of the square it makes */
+#define FI_COLOUR    32         /* each character's colour RAM value, 88 */
+#define FI_FLAGS     120        /* each square: FF_* */
+#define FI_GRID      256        /* each square's class, what it looks like
+                                   (0 beyond the field): F_GW by 11, from
+                                   (-2,-1); then paint.s's own (FI_MASKS on,
+                                   tools/mkfields.py) */
+#define f_class(x, y) (F_INFO[FI_GRID + (unsigned char)(((y) + 1) * F_GW \
+                                                         + (x) + 2)])
 
 #define FF_OPEN      0
 #define FF_WATER     1          /* nothing walks on it; a shot crosses it */
@@ -158,7 +190,9 @@ typedef struct {
 #define SPR_BOLT     0x59
 #define SPR_CURSOR   0x5A
 #define SPR_HIT      0x5B
-#define SPR_CORNER   0x5C       /* $5700-$57FF: the rounded corners (corners.s) */
+/* $5700-$57FF, and $4640-$47FF once the field is painted (its table is
+   there till then): where paint.s copies a sprite with what stands in
+   front of it cut out of it, for the plan to show (mux.s). */
 
 /* The multiplexer (src/fight/mux.s): sixteen sprites to ask for, eight to
    show them with. One is on while its vs_y is not 0. */
@@ -177,7 +211,12 @@ void mx_colour(void);   /* colour RAM for the field, from its facts */
 void mx_start(void);    /* take the screen and the interrupt */
 void mx_stop(void);     /* and give them back */
 void mx_plan(void);     /* show the sprites as they are now, from the next
-                           frame */
+                           frame, cut where something stands in front */
 void mx_wait(void);     /* until the next frame */
+
+/* The painter (src/fight/paint.s). */
+extern unsigned char fp_skip;   /* the monster's sprites from V_FOE that are
+                                   never cut: a big one's top two */
+void fp_paint(void);    /* the field's picture, from its classes */
 
 #endif /* Q4K_FIGHT_H */

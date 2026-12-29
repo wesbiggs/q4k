@@ -39,6 +39,12 @@
 #define AREA_DUNGEON 3
 
 #define OWG_GATE     0xFF       /* x: at the town's own gate, not a square */
+#define OWG_FELL     0xFE       /* x, area AREA_HOME: just out of a sea
+                                   cave by owdeep, which falls in as the
+                                   engine starts (engine.c's take_block()) */
+#define OWG_STAIR    0xFD       /* x, area AREA_CASTLE: up from the castle's
+                                   dungeon by owdeep, onto the castle's
+                                   stair (engine.c's into_town()) */
 
 #define OWG_CALM     4          /* quiet: no wandering monsters (the tests'
                                    quick start and the disk's save) */
@@ -82,15 +88,14 @@ typedef struct {
                                            and a fight; from the name at
                                            first (ow_party.c), and then the
                                            party screen's to change */
-    /* The dungeon's monsters (src/ow/dungeon.c): OWG_FOES a level, placed
+    /* The dungeon's monsters (src/owiso.c, ISO_DEEP): OWG_FOES a level, placed
        the first time a level is seen after the way in from the world (a
        bit a level in foe_made, cleared on the way in) and kept, where they
        have chased the party to, until then. Each is two bytes: a, its x
        (0: none, as there was no room; a level's column 0 is wall) and the low
        two bits of its kind above it; b, its y and the kind's high three
        bits (OWG_FOE_KIND). A kind is an index into wanderers[], or 16 +
-       one into natives[] (bestiary.c), or OWG_FOE_DEAD: killed, and the
-       dungeon shows a bloodstain where it was. */
+       one into natives[] (bestiary.c), or OWG_FOE_DEAD: killed. */
     unsigned char foe_made;
     unsigned char foe_a[MAX_DEEP * OWG_FOES];
     unsigned char foe_b[MAX_DEEP * OWG_FOES];
@@ -144,7 +149,7 @@ typedef struct {
 
 #define G ((OwGame *)OWG_ADDR)
 
-/* What the party has seen of the dungeon they are in (src/ow/dungeon.c's
+/* What the party has seen of the dungeon they are in (src/iso/deep.s's
    fog): a bit a square, DUN_W / 8 bytes a row, a level after another, in
    the RAM under the KERNAL past the music's room ($E800-$FBFF), which
    every program of the open world leaves alone. Written straight through

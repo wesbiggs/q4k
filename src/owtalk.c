@@ -2,7 +2,7 @@
 /*
  * Quest for the King -- the open world's conversations.
  *
- * When the hero walks into a townsperson the engine (src/ow/engine.c)
+ * When the hero walks into a townsperson owiso (src/owiso.c)
  * leaves for this program with OWB_TALK and the person in OWB->npc
  * (q4k/ow.h): the offline talk (src/lib/talk.c, which reads each person's
  * lines from the disk) and what it hands over (src/lib/gift.c), which moves
@@ -13,8 +13,8 @@
  *
  * The music the engine was playing carries on here where it paused
  * (src/lib/ow_play.s). The game comes from the game block (q4k/owgame.h)
- * and goes back to it, and then the engine is loaded back (ow_back()) and
- * carries on, in the same town, where the hero stood. The game's own
+ * and goes back to it, and then owiso is loaded back (ow_back()) and
+ * carries on, in the same town, where the party stood. The game's own
  * variables and what talk.c and gift.c use of game.c's are
  * src/ow/owstand.c's, as owtown's are.
  */
@@ -42,6 +42,12 @@ void owt_music_on(void);
 void owt_music_off(void);
 extern unsigned char owt_nowait;    /* the pause need not wait for VICE */
 
+/* In the charset's spare glyphs (CLAUDE.md), as MAIN is full. */
+#pragma rodata-name (push, "CHDATA1")
+static const char s_key[] = "Press a key.";
+static const char s_boot[] = "Load OPENWORLD: it builds the world.";
+#pragma rodata-name (pop)
+
 /* A line said on a screen of its own: what a person handed over when
    there was nothing to read of theirs. Any key goes on. */
 static void note_screen(const char *s)
@@ -50,7 +56,7 @@ static void note_screen(const char *s)
     textcolor(COLOR_YELLOW);
     cputsxy(1, 10, s);
     textcolor(COLOR_GRAY2);
-    cputsxy(1, 12, "Press a key.");
+    cputsxy(1, 12, s_key);
     cgetc();
 }
 
@@ -75,7 +81,7 @@ int main(void)
 {
     memcpy(_PICCODE_RUN__, _PICCODE_LOAD__, (unsigned int)_PICCODE_SIZE__);
     if (OWB->mode != OWB_TALK) {
-        cputs("Load OPENWORLD: it builds the world.");
+        cputs(s_boot);
         for (;;) {
         }
     }
@@ -99,13 +105,13 @@ int main(void)
     land = G->land;
     owt_music_on();
     talk(OWB->npc);
-    owt_nowait = ow_cached("ow-data");  /* (no drive: no wait) */
-    owt_music_off();            /* paused, for the engine to carry on with */
+    owt_nowait = ow_cached(ow_home());  /* (no drive: no wait) */
+    owt_music_off();            /* paused, for owiso to carry on with */
     if (quest_stage != G->quest_stage) {
         OW_NEWTASK = 1;         /* the quest moved on: the engine says so */
     }
     owg_out();
-    ow_back(0);                 /* the engine, which carries on from the
-                                   game block (owgame.h) */
+    ow_back(0);                 /* owiso, which carries on from the game
+                                   block (owgame.h) */
     return 0;
 }

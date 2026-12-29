@@ -1,21 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * Open world: what the engine's three parts share.
+ * Open world: what the engine's parts share.
  *
  * The engine is a core (engine.c and smooth.s: the main loop, the scrolling,
- * the music, what every area does) and three overlays that take turns in
- * one slot of memory (cfg/c64-openworld.cfg's SLOT): the world's (world.c:
- * the overworld, the ships and the continents), the town's (town.c: towns
- * and the castle, their roofs and their people, and who to talk to: the
- * conversation itself is a program of its own, src/owtalk.c) and the
- * dungeon's (dungeon.c, with the dungeon generator and its monsters). Stepping into a town or
- * a dungeon loads its overlay over the world's, and its way out loads the
- * world's back; what each keeps in BSS stays put while another is in, so
- * the overworld comes back as it was left.
+ * the music) and an overlay, the world's (world.c: the overworld, the ships
+ * and the continents), in a slot of memory (cfg/c64-openworld.cfg's SLOT)
+ * that the core's start-up code has first: the overlay is a file of its
+ * own, loaded over that once it is done. A town or a dungeon is a program
+ * of its own, over the engine (engine.c's into_town(), into_dungeon()).
  *
- * The core reaches an overlay only through the jump table at the start of
- * the slot (ovl.s), and an overlay may call the core and itself, nothing
- * else: tools/owslots.py checks that after every link.
+ * The core reaches the overlay only through the jump table at the start of
+ * the slot (ovl.s), whose addresses do not move when it does, since it is
+ * not there while the start-up is: tools/owslots.py checks that after every
+ * link.
  */
 
 #ifndef OW_ENGINE_H
@@ -51,8 +48,6 @@ void __fastcall__ sm_commit(unsigned char flip);
 void __fastcall__ sm_sprite(unsigned char frame);
 void __fastcall__ sm_tileset(const unsigned char *set);
 void __fastcall__ sm_blank(unsigned char on);
-void __fastcall__ sm_reu_keep(unsigned char out);
-extern unsigned char sm_offtile;
 extern unsigned char sm_npc_n, sm_npc_x[7], sm_npc_y[7];
 extern unsigned char sm_tunic;          /* the hero's colour, on foot */
 extern unsigned char sm_skin;           /* and their skin's (sprite 7) */
@@ -65,14 +60,11 @@ extern signed char sm_npc_ox[7], sm_npc_oy[7];   /* pixels off the square */
 extern unsigned char sm_npc_ptr[7], sm_npc_col[7];
 extern unsigned char sm_sproff;         /* nonzero: no sprites at all */
 extern unsigned char sm_mxwant;  /* the last plan left someone out */
-extern unsigned char sm_mxdirty; /* a picture or colour changed */
 void sm_npcs(void);
-void sm_redraw_box(void);
 void sm_shores_rect(void);
 void sm_stack(void);
 extern unsigned char sm_sh_x0, sm_sh_y0, sm_sh_x1, sm_sh_y1;
 extern unsigned char sm_box_c0, sm_box_c1, sm_box_r0, sm_box_r1;
-extern unsigned char sm_torus;
 /* The text window: two lines under the map (smooth.s). sm_say() moves the
    bottom one up and writes s (PETSCII, up to 40) under it in sm_ink (0-7),
    taking the window from the party's status (stlow.s) until the next step;
@@ -102,16 +94,13 @@ void ow_tune_pause(void);
 void ow_tune_stop(void);
 extern unsigned char ow_tune_on;
 
-/* The tile sets' files (t.overworld ..., tools/mkoverworld.py --sets),
-   which tileset() loads into SHORE for sm_tileset(); and (src/lib/ow_data.s)
-   which tiles can be walked onto. */
-extern const char ts_overworld[], ts_town[], ts_castle[], ts_dungeon[];
+/* Which tiles can be walked onto (src/lib/ow_data.s). */
 extern const unsigned char ow_pass[64];
 
 /* --- The core (engine.c) ------------------------------------------------ */
 
 /* AREA_HOME ... are owgame.h's. */
-extern unsigned char area, area_w, area_h;
+extern unsigned char area;
 
 /* Eight ways, a square at a time: sprite.h's four, then the diagonals. */
 #define DIR_DL 4
@@ -139,7 +128,6 @@ extern unsigned char enc_always;    /* tests: 1 every roll a fight, and 1
                                        OWG_CALM; 3 every roll at sea; 4
                                        a roaming monster on every roll */
 extern unsigned int  steps;
-extern unsigned char whole, switch_time, roof_time;
 
 /* Where the hero went into a place from, in the world; the ships, and the
    one the hero is in (1 + its index, or 0). The core's, because a talk
@@ -152,10 +140,10 @@ extern unsigned int  ship_x[SHIPS];
 extern unsigned char ship_y[SHIPS];
 extern unsigned char boat;
 
-/* Which town to go into (TOWN_*), set before asking for the town's
-   overlay; and, coming back from a talk, where the hero stood in it. */
-extern unsigned char town_index, resuming, resume_x, resume_y;
-extern unsigned char dun_index;         /* the dungeon to go into, or in */
+/* Into town `index` (TOWN_*) or dungeon `index`, its program over the
+   engine. Neither returns. */
+void __fastcall__ into_town(unsigned char index);
+void __fastcall__ into_dungeon(unsigned char index);
 
 /* The world overlay's: the hero's square in the world, on the overworld. */
 extern unsigned int  wx;
@@ -183,27 +171,14 @@ unsigned char __fastcall__ isl_mark(unsigned char c);  /* (islmark.s's) */
 void isl_gone(void);            /* the last cell isl_mark() named, fallen
                                    in, and its chests' bits cleared */
 extern unsigned char isl_fell;  /* and set by it, for the world to say */
-extern unsigned char chest_bit; /* the looted[] bit of the level's first
-                                   chest (stlow.s's st_chests()) */
 
-/* L, the overlays' (ov_look), when nothing is found: the dead may rise
-   from `ground` (NONE: never, as in a town). It does not return from a
-   fight. What they find, and the looted[] bits they take, are said by
-   place.h's loot_found() and take_bit(), in the town's and the dungeon's
-   overlays. */
+/* +, the overlay's (ov_look), when nothing is found: the dead may rise
+   from `ground`. It does not return from a fight. */
 void __fastcall__ look_nothing(unsigned char ground);
 extern unsigned char grave_odds;
 /* A way that is shut: the refusal's sound, and why, in cyan (sm_ink is
    0-7 only: light grey would be a multicolour character). */
 void __fastcall__ refuse(const char *why);
-/* The place just gone into, from the world (not back from another
-   program): its overlay's ov_enter() sets it, and the core says "Entering
-   NAME." once the window is up (say_entering()), unless it is hidden. */
-extern const char *entering;
-void say_entering(void);
-/* Home's ports' towns' names (game.h's TOWN_PORT), Kingsport first: the
-   world overlay's (world.c, in HICODE), which the town's says too. */
-extern const char *const port_name[NUM_HOME_PORTS];
 /* "You have a new task!", if a talk or a fight moved the quest on
    (OW_NEWTASK in q4k/ow.h), once. */
 void say_new_task(void);
@@ -211,21 +186,10 @@ void say_new_task(void);
 void next_frame(void);
 void play_for(unsigned char scene);
 unsigned char tile_at(unsigned char x, unsigned char y);
-unsigned char passable(unsigned char x, unsigned char y);
 unsigned char hero_frame(unsigned char d, unsigned char st);
 void place_camera(void);
-void leave_area(void);
-void __fastcall__ tileset(const char *set);
+void tileset(void);
 void __fastcall__ show_area(unsigned char x, unsigned char y);
-
-/* The overlays: which one is wanted next, and which is in the slot. An
-   overlay asks for the other by setting ov_want and returning; the core
-   loads it when control is back with it and calls its ov_enter(). */
-#define OV_NONE  0
-#define OV_WORLD 1
-#define OV_TOWN  2
-#define OV_DUNGEON 3
-extern unsigned char ov_want;
 
 /* --- The jump table at the start of the slot (ovl.s) -------------------- */
 
@@ -235,14 +199,13 @@ void ov_arrived(void);          /* a step has ended: hx, hy are past it */
 void __fastcall__ ov_bump(unsigned char d);  /* a step that could not be */
 void ov_after(void);            /* the frame after a step (after != 0) */
 void ov_idle(void);             /* what is left of a frame (every frame) */
-void ov_look(void);             /* L: what is on the hero's square */
+void ov_look(void);             /* + : what is on the hero's square */
 unsigned char __fastcall__ ov_use(unsigned char k);
-                                /* + or -, or fire (OVU_FIRE): in, down the
-                                   stairs or up them, nonzero if it did
-                                   (else + loots: st_look()); and L's look
+                                /* + or -, or fire (OVU_FIRE): in (it does
+                                   not return), or nonzero if refused
+                                   (else + digs: ov_look()); and L's look
                                    about the map, the OVU_* below */
 #define OVU_FIRE 1
-#define OVU_LOOK 2              /* L: start looking (or say why not) */
 #define OVU_STEP 3              /* the view has moved a square */
 #define OVU_HOME 4              /* SPACE: the view back on the party */
 #define OVU_END  5              /* RUN/STOP: that, and the look done */
@@ -263,11 +226,6 @@ void st_step(void);             /* a step begins: the status back */
 void st_toggle(void);           /* SPACE */
 void st_save(void);             /* F1, asked first */
 void st_load(void);             /* F3, asked first */
-void st_look(void);             /* L, and a chest drawn open */
-void st_arrived(void);          /* a step ends: a chest is opened */
-void st_chests(void);           /* a dungeon level built: the open ones */
-void st_tchests(void);          /* a place's roofs put on or off: the same */
-void st_bob(void);              /* the keeper idles */
 void st_food(void);             /* the food eaten: its number again */
 void hunger(void);              /* (engine.c) a step on the overworld: a
                                    meal due, or hunger */

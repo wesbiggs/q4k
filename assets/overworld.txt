@@ -11,11 +11,9 @@
 #   c  the character's own colour, from colour RAM: 0-7 only
 #
 # palette  bg mc1 mc2           the three shared colours
-# offmap <tile>                 what lies beyond the map's edges
 # fallback <tile>               what a tile with no art here is drawn as
 # include <file>                another file's lines, here
-# (This is one of the tile sets; the places' are *_tiles.txt, which use the
-# same format. A tile's art may use - for the pixel of the tile it stands
+# (A tile's art may use - for the pixel of the tile it stands
 # on: tile <name> <colour> on <tile>.)
 # tile <name> <colour> [<colour> <colour> <colour>]
 #     <name> is a tile of assets/tiles.txt; a second block with the same name
@@ -44,7 +42,6 @@
 # rotates their rows a pixel at a time.
 
 palette green lightgreen blue
-offmap water
 fallback grass
 spritecolors black lightred
 
@@ -593,7 +590,7 @@ cccc ...c .... ca..
 # own colour.
 
 # The people in towns and the castle: sprites 1-7, a robe in a colour of
-# their own (town.c gives each one), idling between two frames as the hero
+# their own (owiso.c gives each one), idling between two frames as the hero
 # does (bob: the second is this sunk a row, tools/figures.py), lit from
 # the top left as the figures are.
 sprite villager bob lit
