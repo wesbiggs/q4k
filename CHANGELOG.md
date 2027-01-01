@@ -122,13 +122,14 @@ classic game's.
   pictures. Anything said takes them until the next step; `SPACE` hides
   them for a bigger map.
 - The party carries food: 20 rations at the start, up to 99, shown by an
-  apple beside the gold and on the party screen (`I`). Every 20 steps on
-  the overworld (at sea and on the isles too, not in a town or a dungeon)
-  the party eats one; at 5 left "The party is low on rations.", and at none
-  "The party is out of food.", after which every 20 steps cost each of the
-  party a hit point (never the last one). An inn sells rations at 5 marks
-  each. A saved game from before food will not load as it is:
-  `tools/owsaveconv.py` brings it up to date, with 20 rations.
+  apple beside the gold and on the party screen (`I`). Every 40 steps on
+  the overworld (at sea and on the isles too, not in a town or a dungeon,
+  nor moving the view with `L`) the party eats one; at 5 left "The party is
+  low on rations.", and at none "The party is out of food.", after which
+  every 40 steps cost each of the party a hit point (never the last one).
+  An inn sells rations at 5 marks each. A saved game from before food will
+  not load as it is: `tools/owsaveconv.py` brings it up to date, with 20
+  rations.
 - A save that fails (`F1` on a full disk, or a drive that says no) keeps
   the last one: the game is written to `OW-TEMP` and takes `OW-SAVE`'s
   place only once the drive says it is written. The same for the save a

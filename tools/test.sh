@@ -639,14 +639,14 @@ u_ow_late() {
 }
 
 # Hunger (engine.c's hunger()): out of food, a meal due at the first step,
-# Alaric at 2 health, and openworld-late's walk of 44 steps, in which three
-# meals are missed (steps 1, 21 and 41): the first costs him a point, the
-# others nothing, since hunger never takes the last (1 0 3: health, food,
+# Alaric at 2 health, and openworld-late's walk of 44 steps, in which two
+# meals are missed (steps 1 and 41, OWG_MEAL 40 apart): the first costs him
+# a point, the second nothing, since hunger never takes the last (1 0 3: health, food,
 # and the steps toward the next meal).
 u_ow_starve() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke still=1 \
-        --poke party+201=0 --poke party+202=19 --poke party+2=2 \
+        --poke party+201=0 --poke party+202=39 --poke party+2=2 \
         --keys $LATE_WALK --settle 40 --until-peek steps:2=44 \
         --peek party+2 --peek party+201 --peek party+202 \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
@@ -880,22 +880,27 @@ u_ow_cache() {
 # L, looking about the map (src/ow/look.s): forty squares east over the
 # overworld (more than the window has room to lag, so it is filled again),
 # SPACE back, three west, RUN/STOP, and a step east: the party took that one
-# step and no other, and the map is the one a plain step east shows.
+# step and no other, and the map is the one a plain step east shows. No time
+# passed in the look, so the party ate nothing in it: from 10 rations and no
+# meal due, the one step leaves 10 and a step toward the next (engine.c's
+# hunger(), which counted the view's steps once).
 u_ow_look() {
     ow="dist/openworld.prg --disk dist/openworld.d81 --fastdisk --splash quick
         --lbl build/ow-cpu.lbl --poke still=1 --poke wf_sync=1"
     east=$(printf 'd%.0s' $(seq 40))
-    a=$(tools/screendump.py $ow --keys "jjl${east} aaa\x03jjjjjjjjjjd" \
+    a=$(tools/screendump.py $ow --poke party+201=10 --poke party+202=0 \
+        --keys "jjl${east} aaa\x03jjjjjjjjjjd" \
         --settle 30 --until-peek steps=1 --peek steps --peek wx:2 --peek looking \
+        --peek party+201 --peek party+202 \
         2>&1 | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
     m1=$(tools/screendump.py $ow --keys "jjl${east} aaa\x03jjjjjjjjjjd" \
         --settle 30 --until-peek steps=1 2>/dev/null | sed -n '/^ *0 |/,/^ *21 |/p')
     m2=$(tools/screendump.py $ow --keys "jjd" --settle 20 --until-peek steps=1 \
         2>/dev/null | sed -n '/^ *0 |/,/^ *21 |/p')
-    if [ "$a" = "1 148 0 " ] && [ "$m1" = "$m2" ] && [ -n "$m1" ]; then
+    if [ "$a" = "1 148 0 10 1 " ] && [ "$m1" = "$m2" ] && [ -n "$m1" ]; then
         result PASS openworld-look
     else
-        result FAIL openworld-look "steps, wx, looking: ${a:-?}; map the same: $([ "$m1" = "$m2" ] && echo yes || echo no)"
+        result FAIL openworld-look "steps, wx, looking, food, meal: ${a:-?} (not 1 148 0 10 1); map the same: $([ "$m1" = "$m2" ] && echo yes || echo no)"
     fi
 }
 

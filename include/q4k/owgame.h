@@ -121,7 +121,7 @@ typedef struct {
 #define OWG_FOOD_MAX   99
 #define OWG_FOOD_START 20
 #define OWG_FOOD_LOW   5        /* "The party is low on rations." */
-#define OWG_MEAL       20
+#define OWG_MEAL       40
 
 /* The purse and the draughts never wrap: gold stops at 65535 (an add that
    carries out is the most there is), draughts at OWG_POTIONS_MAX, which

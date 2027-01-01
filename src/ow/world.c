@@ -946,8 +946,11 @@ static void show_ships(void)
 /* The frame after a step: what it brings into the window, the ships in
    view, which continent to have ready, every fourth step (it is 33
    squares off when it changes: see kept), and the party's food (engine.c's
-   hunger()). Not in the frame the step ended: on NTSC neither has time to
-   spare. */
+   hunger()) if the step was the party's: `walked`, not `looking`, since L
+   can begin or end in the frame between a step and this. Not in the frame
+   the step ended: on NTSC neither has time to spare. */
+static unsigned char walked;    /* step_world(): the step was the party's */
+
 void w_after(void)
 {
     stream(dirdx[after - 1], dirdy[after - 1]);
@@ -959,7 +962,10 @@ void w_after(void)
     if (!(steps & 3)) {
         seek();
     }
-    hunger();                   /* (the core's: a meal every so often) */
+    if (walked) {               /* (the core's: a meal every so often) */
+        walked = 0;
+        hunger();
+    }
 }
 
 /* --- The overworld --------------------------------------------------------- */
@@ -1036,6 +1042,7 @@ static void step_world(void)
     static unsigned char ashore;
 
     view_step();
+    walked = 1;                 /* (w_after(): a meal is a step nearer) */
     /* The land underfoot, which what wanders out is chosen by (a land's
        natives, ow_fight.c) and a save keeps: the cell's, or as it was out
        on the open sea, where nothing wanders. */
