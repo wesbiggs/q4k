@@ -1048,6 +1048,55 @@ u_ow_villager() {
     fi
 }
 
+# A sign walked into says the name of the place it stands outside, as that
+# place's screen heads it (owiso.c's sign()). Millford, from the quick
+# start: its inn's (The Plough and Harrow) and its forge's, Garrett's,
+# which sells nothing (The Smithy, the weapon sign's). Home's made town,
+# seed 7 (made7): its inn's, the name made from the seed and the land
+# (The Last Lantern), the same as the inn's own screen heads it (row 0),
+# and its item shop's, which sells magic there (The Magic Shop). An
+# island's made town (made0), its land the island's: the inn's (The
+# Wayfarer), and the inn's screen again.
+u_ow_signs() {
+    tmp=$(mktemp -d)
+    for t in gen:7 made0:7; do
+        tools/mkowsave.py "$tmp/${t%%:*}.prg" "${t#*:}" --town "${t%%:*}" >/dev/null
+        cp dist/openworld.d81 "$tmp/${t%%:*}.d81"
+        c1541 -attach "$tmp/${t%%:*}.d81" -delete ow-save \
+            -write "$tmp/${t%%:*}.prg" ow-save >/dev/null 2>&1
+    done
+    # row ROW of the screen, the party walked by KEYS: from the quick start
+    # (no DISK), or from a save in a town (DISK), typed once it stands, the
+    # machine let run till TEXT shows (or 40 seconds)
+    said() {
+        if [ -z "${4:-}" ]; then
+            out=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 \
+                --fastdisk --splash quick --lbl build/ow-cpu.lbl --poke still=1 \
+                --keys "da+$2" --stage 2 --settle 40 --until "$3" \
+                --timeout 180 2>/dev/null) || true
+        else
+            out=$(tools/screendump.py dist/openworld.prg --disk "$4" --fastdisk \
+                --splash f3 --lbl build/ow-cpu.lbl --stage 2 --then "2:$2" \
+                --settle 40 --until "$3" --timeout 180 2>/dev/null) || true
+        fi
+        printf '%s\n' "$out" | sed -n "s/^ *$1 |\(.*\)|$/\1/p" | sed 's/^ *//; s/ *$//'
+    }
+    got=$(said 22 wwwwwdddd "Plough and Harrow")
+    got="$got/$(said 22 wwwwwwwwwwwwaaaaaaaaw "The Smithy")"
+    got="$got/$(said 22 wwwaaaaaaaa "Last Lantern" "$tmp/gen.d81")"
+    got="$got/$(said 0 wwwaaaaaaaawww "Last Lantern" "$tmp/gen.d81")"
+    got="$got/$(said 22 wwwwwwwwwwwdw "Magic Shop" "$tmp/gen.d81")"
+    got="$got/$(said 22 wwdddwa "Wayfarer" "$tmp/made0.d81")"
+    got="$got/$(said 0 wwdddwawww "Wayfarer" "$tmp/made0.d81")"
+    rm -rf "$tmp"
+    want="The Plough and Harrow/The Smithy/The Last Lantern/The Last Lantern/The Magic Shop/The Wayfarer/The Wayfarer"
+    if [ "$got" = "$want" ]; then
+        result PASS openworld-signs
+    else
+        result FAIL openworld-signs "said: ${got:-?}; not $want"
+    fi
+}
+
 # run_unit <name>: one unit, whatever it needs missing is a SKIP.
 # The oblique view's dungeons are painted on the C64 from a table of a
 # character's three nearest squares (tools/mkdeep.py): random levels painted
@@ -1073,7 +1122,7 @@ run_unit() {
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-band|openworld-keeper-met|openworld-keeper-talk|openworld-cache|openworld-roads|\
         openworld-music|openworld-portrait|openworld-ways|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-villager|openworld-roam|openworld-roam-out|\
-        openworld-deep-stairs|openworld-deep-save)
+        openworld-deep-stairs|openworld-deep-save|openworld-signs)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
                 openworld-save) u_ow_save ;;
@@ -1108,6 +1157,7 @@ run_unit() {
                 openworld-cave) u_ow_cave ;;
                 openworld-gaol) u_ow_gaol ;;
                 openworld-villager) u_ow_villager ;;
+                openworld-signs) u_ow_signs ;;
                 openworld-roam) u_ow_roam ;;
                 openworld-roam-out) u_ow_roam_out ;;
             esac ;;
@@ -1126,7 +1176,7 @@ all_units() {
     echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-music openworld-portrait openworld-ways openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-villager openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
+    echo openworld-music openworld-portrait openworld-ways openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-villager openworld-signs openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv deep-painter
 }
 

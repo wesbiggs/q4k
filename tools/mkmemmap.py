@@ -402,9 +402,9 @@ def blocks():
              [0x4000, 0x7F3F, "talkbitmap", "video",
               "Bitmap ($6000) and its colours ($4000) the talk is shown on "
               "(scrbm.s); in the file, what is done with first: the font "
-              "image and charset_install, actor's and town_data's tables, "
-              "the title's Puyallup (nametext.s), the portrait's code "
-              "(copied up)"],
+              "image and charset_install, actor's and the people's tables "
+              "(town_npcs.c), the title's Puyallup (nametext.s), the "
+              "portrait's code (copied up)"],
              [od[0], od[1], "owdatastale", "stale",
               "OW-DATA, as the engine left it (reloaded on the way back)"],
          ] + talk_top + top},

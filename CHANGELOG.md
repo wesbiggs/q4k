@@ -89,7 +89,9 @@ classic game's.
 - Places are entered with `+`, not `>`: stepping onto a town, the castle or
   a dungeon says its name, and `+` (or the stick's button) goes in. In a
   town a building you are not in shows only its roof, which comes off as
-  you step in at the door, and you walk out at any edge. On a dungeon's
+  you step in at the door, and you walk out at any edge. Walking into the
+  sign outside a shop or an inn says the place's name, as its own screen
+  heads it ("The Plough and Harrow", "The Armourer"). On a dungeon's
   stairs `+` goes down and `-` up (the button, whichever they are); up from
   the first level is out. A chest opens when you stand on it, and looks
   open once it is looted. Anywhere else `+` searches where you stand and

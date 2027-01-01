@@ -86,10 +86,10 @@ LIBOBJ   := $(filter-out $(BUILD)/lib/dungeon.o $(BUILD)/lib/sfx.o,$(LIBOBJ))
 # The segments the modules of the screens of text (owtown, owtalk) and the
 # towns' tables are compiled into: names the game's engines once had, which
 # the open world's cfgs place. Their variables stay in BSS and DATA.
-ENG_MAP   := town_data town_gen loot_data
+ENG_MAP   := town_data town_npcs town_gen loot_data
 ENG_FIGHT := bestiary
 ENG_TALK  := talk talkscr inn gift
-ENG_SHOP  := shop help ow_tmap
+ENG_SHOP  := shop shop_name help ow_tmap
 ENGMODS   := $(ENG_MAP) $(ENG_FIGHT) $(ENG_TALK) $(ENG_SHOP)
 
 $(foreach e,MAP FIGHT TALK SHOP,$(foreach m,$(ENG_$(e)),$(eval $(BUILD)/lib/$(m).o: CFLAGS += --code-name $(e)CODE --rodata-name $(e)DATA)))
@@ -120,7 +120,7 @@ $(BUILD)/lib/ow_cache.o $(BUILD)/lib/ow_cinit.o $(BUILD)/lib/ow_run.o: include/q
 # an asset and the next make regenerates whatever depended on it.
 
 GEN_TILES := include/q4k/tiles.h include/q4k/tiles.inc src/lib/tiles_data.c
-GEN_TOWN  := include/q4k/town_data.h src/lib/town_data.c
+GEN_TOWN  := include/q4k/town_data.h src/lib/town_data.c src/lib/town_npcs.c
 GEN_NAMES := include/q4k/names_data.h
 GEN_FONT  := src/lib/font_data.c
 GEN_CVT   := assets/q4k-serif.cvt
