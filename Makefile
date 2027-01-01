@@ -554,7 +554,7 @@ OWCACHE_FILES := $(DIST)/ow-data.prg=ow-data $(DIST)/ow-isl.prg=ow-isles \
     $(DIST)/owdeep.prg=owdeep $(DIST)/owdeep.hi=owdeep.hi $(DIST)/owdeep.lo=owdeep.lo --glob '$(BUILD)/iso/[ow].*' \
     $(DIST)/fight.prg=fight $(DIST)/seafight.prg=seafight --glob '$(BUILD)/music/m.*' \
     --glob '$(BUILD)/fight/disk/[fs].*' $(DIST)/owparty.prg=owparty \
-    --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[01]' \
+    --glob '$(BUILD)/talk/[0-9]' --glob '$(BUILD)/talk/1[016]' \
     $(foreach t,12 13 14 15,--uncached $(t)) --uncached owseed --uncached owintro \
     $(foreach e,cpu reu,$(foreach o,rl rh,--uncached ow-$(e).$(o)))
 OWCACHE_DEPS := $(DIST)/ow-data.prg $(DIST)/ow-isl.prg $(DIST)/ow-roads.prg $(DIST)/ow-icon.prg $(OWENG) $(OWOVL) $(DIST)/owtown.prg $(DIST)/owtalk.prg \

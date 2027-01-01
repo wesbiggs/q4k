@@ -14,3 +14,7 @@ topic * #road | The road  | Which way are you headed?
 topic * if !road | Who are you | Nobody you need to know.
 topic * if road  | Who are you | The one who told you about the road.
 topic * ends | Goodbye     | Safe travels.
+topic * gossip | Gossip   |
+> rumour 0-5 | The early days were quiet.
+> rumour 3-12 | Things are livelier now.
+> rumour *    | The well water tastes of iron.

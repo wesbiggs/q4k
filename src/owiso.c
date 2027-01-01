@@ -63,7 +63,7 @@
  * way, then for those they step onto (service()). The party face the way
  * they last stepped (turn(): from behind going north, from the side going
  * east or west), in figures of their own (assets/isofigs.txt, unpacked at
- * $7900, FIGS); the villagers always face the front. While the party
+ * $7900, FIGS); the villagers always face the front (and talk: talk_to()). While the party
  * stands, everyone shifts their feet between the two frames of their
  * shape every sixteen jiffies (fidget()), as in the engine, but for one
  * of the party seen from the side; as it walks, the party strides, in the
@@ -163,6 +163,7 @@
 #include <q4k/game.h>
 #include <q4k/ow.h>
 #include <q4k/battle.h>
+#include <q4k/dialog.h>
 #include <q4k/owgame.h>
 #include <q4k/owsave.h>
 #include <q4k/tiles.h>
@@ -1309,7 +1310,9 @@ static void stood(unsigned char x, unsigned char y)
 }
 
 /* A step into person n (of the town's: ISO_PARTY on): a conversation
-   (owtalk), a shop or an inn (owtown); a villager is a wall. Back from
+   (owtalk), a shop or an inn (owtown). A villager talks too, in owtalk
+   (TALK_VILLAGER), told which of the town's people they are (OWB->arg, their
+   place in ents[]), which owtalk.c makes their name of. Back from
    it, ow_back() brings this program again with the party where it stood
    (OWB_BACK, stood()). While it loads, the loader's icon
    is the person, doubled, flashing in their colour (q4k/ow.h). */
@@ -1892,9 +1895,13 @@ static void talk_to(unsigned char n)
     case ENT_NPC:  OWB->mode = OWB_TALK; next = owtalk; break;
     case ENT_SHOP: OWB->mode = OWB_SHOP; break;
     case ENT_INN:  OWB->mode = OWB_INN;  break;
-    default:       return;
+    default:       OWB->mode = OWB_TALK; next = owtalk; break;
     }
     OWB->npc = OWB->arg = e->param;
+    if (e->kind == ENT_VILLAGER) {
+        OWB->npc = TALK_VILLAGER;
+        OWB->arg = who[n];
+    }
     if (e->kind == ENT_SHOP) {          /* home's made town sells magic */
         if (made) {
             if (town == TOWN_PROC) {
@@ -2948,7 +2955,7 @@ int main(void)
             for (i = ISO_PARTY; i < npeople; ++i) {
                 if (wx[i] == nx) {
                     if (wy[i] == ny) {
-                        talk_to(i);     /* (returns for a villager) */
+                        talk_to(i);
                     }
                 }
             }
