@@ -227,6 +227,14 @@ lowercase set (`$D018 = $17`), which `conio` expects: `$41-$5A` are `A-Z`,
 **A `.byte $2C` skip hides two bytes only.** Before a three-byte
 instruction it runs the last byte; use a jump.
 
+**A bad line can hide the 1581's answer to a byte sent with EOI** (a
+file name's last byte, a save's last byte): it holds DATA low for only
+60 microseconds, the KERNAL looks every 27, and a bad line stops the CPU
+for 40 or more, after which the C64 and the drive wait on each other for
+ever. With DEN off there are no bad lines: `ow_run.s`'s loader keeps the
+screen blank until the file comes in (`quiet`, `pirq`). Saves and the
+bootstrap's loads, with the screen on, are still exposed.
+
 **Disk access needs MEMSIZ (`$0283`) raised to `$CF00` first**, or SAVE
 writes nothing and LOAD walks into the weeds, silently.
 

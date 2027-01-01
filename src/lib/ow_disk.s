@@ -183,6 +183,8 @@ _ow_disk_irq:
 @off:   jsr     disk_off
         jmp     $EA31
 
+        .assert _ow_disk_irq = $CFC5, error, "ow_run.s chains to the disk's interrupt at $CFC5"
+
 disk_n:    .byte 0
 disk_left: .byte 0
 
