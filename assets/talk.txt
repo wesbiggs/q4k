@@ -24,7 +24,18 @@
 # pressed, without the player choosing to leave. A line that starts with
 # white space carries on the one before it. Plain ASCII only, and keep a
 # line under about 200 characters: the transcript holds twelve rows. Give no
-# directions -- the land is made fresh every game.
+# directions of your own -- the land is made fresh every game -- but a line
+# may say which way a place lies, from the town the talk is in, with {NAME}:
+#
+#   {millford} {castle} {crown} {lair}    home's places (the Hollow Crown,
+#                                         Maldrath's lair)
+#   {kingsport} {fairweather} {fishcote} {cliffhaven}   its ports
+#   {wardlow} {stair} {ashcombe} {blackpit}   the places across the sea
+#
+# which becomes "close by", "just to the west", "to the northeast", "far to
+# the south", "across the sea to the east" or "far across the sea to the
+# north" (src/ow/talkway.c). It counts as 35 characters against the 200, the
+# longest it can be. The keepers and Maldrath may not use it.
 #
 # Branches. A line that starts with > is under the topic above it with one
 # > fewer: once that topic is asked, its answer is said and the lines under
@@ -77,8 +88,8 @@ topic 9 give | Reforge it | Hold the bellows. Steady. There: Emberstone,
               Silver Tear, Dragon's Heart, and the old steel between them. It
               is done. That is Dragonbane.
 topic 0-1   | The letter  | Sealed with the king's own seal. He wrote to
-              strangers all over Keldmarch and told them to meet here. A king
-              does not write to farmers for nothing. Go and see what he wants.
+              strangers all over Keldmarch and told them to meet here. Go and
+              see what he wants. His castle lies {castle}.
 topic 4-8   | Dragonbane  | The blade that can banish Maldrath, broken long
               ago. Three binding stones held it together. Bring me all three
               and this anvil will do the rest.
@@ -123,7 +134,7 @@ greet 1-4   | Off to see the king, eh? I saw a king once. Not this one; his
 greet 5-10  | You came back. Good. Sit down, I have a story about coming back.
 greet 11-12 | I marched against him and lost. You went against him and won. Let
               an old man shake your hand.
-topic 0-10  | The army    | I marched south once, with the second army. I
+topic 0-10  | The army    | I marched {lair} once, with the second army. I
               carried messages. I am the part of it that came back, and I came
               back because I ran.
 topic 11-12 | The army    | Five hundred went with me and none came home but
@@ -136,8 +147,8 @@ topic 0-10  | Maldrath    | Steel does not bite it. I saw a good sword go
               across its neck and come away notched. The old books say it can
               only be banished.
 topic 0-4   | The king    | Matheson is a fair man and a tired one. Nineteen
-              years on the throne, and three of them with a dragon on the
-              roof.
+              years on the throne, and three with a dragon on the roof. His
+              castle is {castle}.
 topic *     | Old days    | When I was a boy Millford had two forges and no
               dragon. Now it has one forge and a dragon. That is progress.
 
@@ -178,8 +189,8 @@ greet 3 give | You came back up, and with my Sigil. My guards will hear of it,
 greet 4     | You have the Sigil. The Hollow Crown is in our own country. Bring
               me back a stone, not a tale.
 greet 5-9 give | One stone more than any army brought home. Keep going. My
-              own ship waits at the port nearest this castle; it sails for you
-              now, wherever the stones are.
+              own ship waits at Kingsport, {kingsport}; it sails for you now,
+              wherever the stones are.
 greet 10    | Dragonbane. I did not think to see it whole in my lifetime. Go,
               and come back.
 greet 11 give | Stand. Maldrath is banished and Keldmarch is free, and the crown
@@ -196,19 +207,32 @@ topic 0-3   | The dungeon | My gaoler murdered every prisoner in the cells
 topic 4-10  | The stones  | The Emberstone in the Hollow Crown, the Silver
               Tear in the Drowned Stair, the Dragon's Heart in Blackpit. Each
               place is sealed, and each seal answers to its own token.
-topic 4-10  | The ship    | One ship is left to the crown, at the port
-              nearest this castle. Bring me the Emberstone and it is yours to
-              sail, to every land across the water.
+topic 4-10  | The ship    | One ship is left to the crown, at Kingsport,
+              {kingsport}. Bring me the Emberstone and it is yours to sail, to
+              every land across the water.
 topic 4-10  | The keepers | The Gaoler holds the Crown, the Drowned King the
               Stair, the Pit Warden Blackpit. None of them will let you run.
 topic 4-9   | The blade   | Three stones, then Garrett's anvil, then the
               blade. That is the whole of it.
 topic 0-10  | Maldrath    | It came over the mountains three winters ago. Its
-              lair is high in a burnt hollow. Everyone knows roughly where.
-              Nobody goes.
+              lair is high in a burnt hollow, {lair}. Everyone knows roughly
+              where. Nobody goes.
 topic 11-12 | The kingdom | The fields first, then the walls, then the songs.
               My daughter has started on the songs already. Keldmarch will
               mend.
+topic 3-10  | The way     | My riders have been everywhere a horse can go,
+              and my captains everywhere a ship can. Ask.
+> topic 3-10 | Hollow Crown | The Hollow Crown lies {crown}, in our own
+              country. The Sigil opens it.
+> topic 5-10 | Wardlow     | Wardlow lies {wardlow}. Vane keeps the library
+              there, and the key to the Drowned Stair.
+> topic 5-10 | Drowned Stair | The Drowned Stair lies {stair}. It floods twice
+              a day; ask in Wardlow when.
+> topic 5-10 | Ashcombe    | Ashcombe lies {ashcombe}, a charcoal town in the
+              forest. Mother Ash keeps the key to Blackpit.
+> topic 5-10 | Blackpit    | Blackpit lies {blackpit}. Nobody my riders asked
+              would go nearer than a mile.
+> back      | Back
 
 [npc steward]  Steward Merrit, Castle Matheson
 greet 0-1   | His majesty will see you. I advise you to be brief. You are the
@@ -234,7 +258,7 @@ topic *     | Princess    | Her highness is kept safe in her tower. Her
               do not discuss it.
 topic 0-4   | The ship    | The crown has one ship left, and its captain sails
               on the crown's business only. Until there is business he sits in
-              port and complains about the food.
+              Kingsport, {kingsport}, and complains about the food.
 
 [npc brann]  Old Brann, Wardlow
 greet 0-10  | Southerner. You will want the library, and the library will want
@@ -268,13 +292,16 @@ topic 5 give | The dry hour | So the fishers call it the bone tide. Forty
 topic 0-4   | Tidal Key   | I keep it, and I will hand it to someone who has
               brought the Emberstone out of a deep place. Not before. A key is
               a responsibility.
-topic 4-10  | The Stair   | It floods twice a day. That is not a legend, it is
-              a tide table. Its keeper is called the Drowned King, which is a
-              title, not a pedigree.
+topic 4-10  | The Stair   | It lies {stair}, and it floods twice a day.
+              That is a tide table, not a legend. Its keeper is called the
+              Drowned King, which is a title, not a pedigree.
 topic 0-10  | Maldrath    | Banished, not slain. It cannot be killed, only sent
               away, and only with Dragonbane. Everyone gets this wrong.
 topic 11-12 | Maldrath    | Banished. I have written it down, with the date
               and the tide. Somebody will get it wrong anyway.
+topic 7-10  | Ashcombe    | Mother Ash of Ashcombe keeps the key to Blackpit,
+              and she will want the Silver Tear for it. Ashcombe lies
+              {ashcombe}.
 topic *     | The library | The last library in Keldmarch, and I its last
               keeper. Most of it is tide tables. The rest is arguments about
               tide tables.
@@ -293,9 +320,9 @@ greet 11-12 | The dragon is gone, they say. Blackpit is still there. Some
 topic 7 give | Ashen Key  | The Silver Tear buys the Ashen Key. It does not buy
               my blessing. Take it. Blackpit should stay shut, and you will
               open it anyway.
-topic 0-10  | Blackpit    | I do not burn within a mile of it. Its keeper is
-              the Pit Warden, and the forest round it is thick with things
-              that bite. Carry draughts.
+topic 0-10  | Blackpit    | It lies {blackpit}, and I would not burn within
+              a mile of it. Its keeper is the Pit Warden, and the forest round
+              it is thick with things that bite. Carry draughts.
 topic 0-10  | Charcoal    | Two of my stacks went out overnight. Soaked
               through, in a dry week. Something is wet that should not be.
 topic 11-12 | Charcoal    | My stacks burn true again. Whatever was soaking

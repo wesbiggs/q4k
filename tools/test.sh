@@ -277,6 +277,33 @@ u_ow_portrait() {
     fi
 }
 
+# Which way a place lies (src/ow/talkway.c): Garrett, asked about the
+# letter, says where the castle is from Millford. His portrait's words are
+# only in the bitmap, so this reads his lines in owtalk's talk buffer
+# (build/owtalk.lbl's _talk, TALK_SIZE of it), where the way was written as
+# they loaded: the quick start's land has the castle 40 squares east of
+# Millford and 14 south, so "far to the east", and the line goes on after
+# it, so the rest of the file moved to make room.
+u_ow_ways() {
+    talk=$(sed -n 's/^al 00\(....\) \._talk$/\1/p' build/owtalk.lbl)
+    size=$(sed -n 's/^TALK_SIZE := \(.*\)/\1/p' Makefile)
+    got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
+        --reucache --cpu-engine --splash quick --lbl build/ow-cpu.lbl \
+        --poke wf_sync=1 --poke quest_stage=0 --poke still=1 \
+        --keys 'da+wwwwwwwwwwwwaaawaaaawwwwakkkkkkkkkkkkkkkkkkkk2' --settle 30 \
+        --until-peek '$4061=16' --until-peek '$4089=208' \
+        --peek "\$$talk:$((size))" 2>&1 >/dev/null \
+        | sed -n 's/.* = - (\$\([0-9A-F]*\)).*/\1/p' \
+        | python3 -c 'import sys
+b = bytes.fromhex(sys.stdin.read().strip())[::-1]  # (printed last byte first)
+print(b.split(b"\0")[[i for i, t in enumerate(b.split(b"\0"))
+      if t.startswith(b"Sealed")][0]].decode("ascii")[-40:])' 2>/dev/null)
+    case $got in
+        *"His castle lies far to the east.") result PASS openworld-ways ;;
+        *) result FAIL openworld-ways "Garrett's letter line ends ${got:-?}" ;;
+    esac
+}
+
 # P: Alaric, hurt to 5, drinks the quick start's one draught (12 back,
 # its floor) and the second P finds none.
 u_ow_quaff() {
@@ -1045,7 +1072,7 @@ run_unit() {
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-band|openworld-keeper-met|openworld-keeper-talk|openworld-cache|openworld-roads|\
-        openworld-music|openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-villager|openworld-roam|openworld-roam-out|\
+        openworld-music|openworld-portrait|openworld-ways|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-villager|openworld-roam|openworld-roam-out|\
         openworld-deep-stairs|openworld-deep-save)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -1073,6 +1100,7 @@ run_unit() {
                 openworld-roads) u_ow_roads ;;
                 openworld-music) u_ow_music ;;
                 openworld-portrait) u_ow_portrait ;;
+                openworld-ways) u_ow_ways ;;
                 openworld-seafight) u_ow_seafight ;;
                 openworld-board) u_ow_board ;;
                 openworld-look) u_ow_look ;;
@@ -1098,7 +1126,7 @@ all_units() {
     echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-music openworld-portrait openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-villager openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
+    echo openworld-music openworld-portrait openworld-ways openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-villager openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv deep-painter
 }
 

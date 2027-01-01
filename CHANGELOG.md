@@ -121,6 +121,13 @@ classic game's.
   until the quest moves on, and another from their neighbour.
 - Maldrath is "it" to everyone now, as in the story at the start: the
   people of Keldmarch no longer call the dragon "he".
+- People say which way places lie, worked out from where they are in each
+  world: Garrett and Old Tam where the castle is from Millford, the king
+  and his steward where Kingsport and Maldrath's lair are, Vane where the
+  Drowned Stair and Ashcombe are, and Mother Ash where Blackpit is ("far
+  to the west", "across the sea to the southeast"). The king has a new
+  topic, The way, for the Hollow Crown and the four places across the sea.
+  Old Tam no longer says his army marched south whatever the map shows.
 - The lines under the map show each member's health (green over half,
   yellow down to a quarter, red under it) and a wizard's magic, with their
   name under them, and the party's draughts, arrows and gold by their

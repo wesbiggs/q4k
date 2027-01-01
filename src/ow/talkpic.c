@@ -41,6 +41,10 @@
 #include <q4k/talkscr.h>
 #include <q4k/text.h>
 
+/* talkway.c: which way the places a person names lie, written into their
+   lines (in HIGH, so before the portrait or the bitmap is up). */
+void tw_fill(void);
+
 /* picshow.s */
 unsigned char __fastcall__ pic_show(const void *v2i);
 void pic_end(void);
@@ -180,6 +184,8 @@ void ts_open(const char *n)
 void ts_ready(unsigned char npc)
 {
     static char file[5];
+
+    tw_fill();                  /* the ways to places, while HIGH is there */
 
     if (npc > 15 || !(PICS & (1u << npc))) {
         tsc_open(who);                  /* no file to look for */

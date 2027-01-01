@@ -36,6 +36,14 @@ and a 0xFF where the next flags would be. Every file must fit in ROOM bytes,
 the talk's buffer (TALK_SIZE in the Makefile): anything longer would load
 over whatever follows the talk's engine.
 
+A person's text may name where a place lies, as {crown} and the like
+(PLACES below): each is packed as one byte, 1 + its index in PLACES, which
+owtalk writes out where it lies from the town the talk is in, in the buffer
+itself, before anything is said (src/ow/talkway.c). So a file that has any
+must still fit once each has become the longest way there can be (WAY_MAX
+letters, "far across the sea to the northwest"), and so must the line it is
+in. The keepers and Maldrath (owtown's talk) and the inns' rumours have none.
+
     tools/mktalk.py --check FILE
 
 reads FILE as it reads assets/talk.txt, checks every section and packs it,
@@ -62,6 +70,13 @@ MAX_NUMBERED = 64    # a condition's topic number is six bits
 MAX_LABEL = 16       # two columns of 20: digit, space, label, gap
 MAX_TEXT = 200       # about six rows of the transcript's twelve
 PROC_INN = "wayside" # every inn town_gen makes; inn.c's proc_inn_id
+# The places a line can say the way to, {NAME}: the order is
+# src/ow/talkway.c's (home's four places, isle.h's order; its four ports,
+# Kingsport first; then the four continents' story places, by slot).
+PLACES = ["millford", "castle", "crown", "lair",
+          "kingsport", "fairweather", "fishcote", "cliffhaven",
+          "wardlow", "stair", "ashcombe", "blackpit"]
+WAY_MAX = len("far across the sea to the northwest")
 
 GREET, TOPIC, KIDS, BACK, HOME, GOSSIP, ENDS, GIVE, END = \
     0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x40, 0x80, 0xFF
@@ -115,14 +130,39 @@ def stages(spec, where):
     return lo, hi
 
 
+def ways(text, where):
+    """The places a text names the way to, {NAME}, in order."""
+    found = re.findall(r"\{(\w*)\}", text)
+    for name in found:
+        if name not in PLACES:
+            die(where, "{%s} is no place (%s)" % (name, ", ".join(PLACES)))
+    rest = re.sub(r"\{\w*\}", "", text)
+    if "{" in rest or "}" in rest:
+        die(where, "a brace that names no place")
+    return found
+
+
 def check_text(text, where, limit):
     if not text:
         die(where, "nothing said")
     bad = [c for c in text if not " " <= c <= "~"]
     if bad:
         die(where, "not plain ASCII: %r" % "".join(bad))
-    if len(text) > limit:
-        die(where, "%d characters, the most is %d" % (len(text), limit))
+    n = ways(text, where)
+    size = len(re.sub(r"\{\w*\}", "", text)) + WAY_MAX * len(n)
+    if size > limit:
+        die(where, "%d characters%s, the most is %d"
+            % (size, " with the longest ways" if n else "", limit))
+
+
+def encode(text):
+    """A text as the file has it: each {NAME} one byte."""
+    return re.sub(r"\{(\w+)\}", lambda m: chr(1 + PLACES.index(m.group(1))),
+                  text).encode("ascii")
+
+
+def way_count(entries):
+    return sum(len(ways(e.text, e.where)) for e in entries if e.text)
 
 
 class Entry:
@@ -355,8 +395,10 @@ def pack(entries):
                 n, until = e.cond
                 num = [t for t in entries if t.name == n][0].num
                 out.append(num | (NOT if until else 0))
+            if ways(e.label, e.where):
+                die(e.where, "a label names no way")
             out += e.label.encode("ascii") + b"\0"
-        out += (e.text or "").encode("ascii") + b"\0"
+        out += encode(e.text or "") + b"\0"
     out.append(END)
     return out
 
@@ -365,7 +407,7 @@ def check_only(path):
     """--check: every section of a file like talk.txt checked and packed."""
     for npc, entries in parse_talk(path).items():
         check(entries, npc, False)
-        size = len(pack(entries)) - 2
+        size = len(pack(entries)) - 2 + way_count(entries) * (WAY_MAX - 1)
         print("talk %-8s %4d bytes" % (npc, size))
 
 
@@ -389,6 +431,9 @@ def main():
     files = {nums[n]: (npcs[n], n, False) for n in people}
     inns = parse_hints()
     for i, hints in inns.items():
+        if way_count(hints):
+            die(HINTS, "a rumour names a way, but owtown, where the inns "
+                "are, has no room to work one out")
         files[count + i] = (hints, "inn %d" % i, True)
     first = count + len(inns)
     m = re.search(r"#define\s+TALK_FOES\s+(\d+)", open(DIALOG_H).read())
@@ -399,6 +444,9 @@ def main():
             die(TALK, "has no [npc %s]" % n)
         if any(e.flags & GIVE for e in npcs[n]):
             die(n, "gives, but a fight follows its talk (owtown.c's no_gift)")
+        if way_count(npcs[n]):
+            die(n, "names a way, but owtown, where it talks, has no room to "
+                "work one out")
         files[first + i] = (npcs[n], n, False)
     m = re.search(r"#define\s+TALK_VILLAGER\s+(\d+)", open(DIALOG_H).read())
     if not m or int(m.group(1)) != first + len(FOES):
@@ -413,9 +461,11 @@ def main():
     for num, (entries, name, rumours) in sorted(files.items()):
         check(entries, name, rumours)
         data = pack(entries)
-        size = len(data) - 2
+        size = len(data) - 2 + way_count(entries) * (WAY_MAX - 1)
         if size > room:
-            die(name, "%d bytes, the buffer holds %d" % (size, room))
+            die(name, "%d bytes%s, the buffer holds %d"
+                % (size, " with the longest ways" if way_count(entries)
+                   else "", room))
         with open(os.path.join(outdir, str(num)), "wb") as f:
             f.write(data)
         print("talk %-3s %-7s %4d bytes (%d free)" % (num, name, size, room - size))
