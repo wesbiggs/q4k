@@ -48,8 +48,8 @@ classic game's.
   been seen while the party stays put and no time passes, `SPACE` brings
   the view back to the party, and RUN/STOP or `L` ends the look.
 - Monsters roam the land where you can see them, as a dungeon's do: they
-  turn up at the edge of what each step brings into view, or anywhere on
-  the screen as the party comes out of a place, up to four at a time, and
+  turn up at the edge of what each step brings into view, or at the
+  screen's edges as the party comes out of a place, up to four at a time, and
   come for the party. One that reaches you, or that you walk into, is a
   fight. They come less often on a road, and never out of cloud.
 - Every land is ringed by shallows, where nothing troubles a ship. Out on
