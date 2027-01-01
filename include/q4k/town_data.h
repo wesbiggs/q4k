@@ -44,6 +44,7 @@ typedef struct {
 
 /* town_data.c */
 extern const char *const   town_names[NUM_TOWNS];
+/* town_npcs.c, a module apart: only owtalk names people. */
 extern const char *const   npc_ids[9];
 extern const char *const   npc_names[9];
 /* The id is what the dialogue daemon knows the inn by. */

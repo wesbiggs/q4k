@@ -15,6 +15,10 @@ unsigned int potion_price(void);
 
 void shop_open(unsigned char kind);
 
+/* Each kind's name, as its screen's title and its sign have it
+   (src/lib/shop_name.c). */
+extern const char *const shop_names[5];
+
 /* After a fight won against something that carries arms: now and then it
    leaves a blade, mail or a bow, of the tiers this land's shops sell (one
    in gear_odds: the roll is ow_fight.c's), and whoever in the party it

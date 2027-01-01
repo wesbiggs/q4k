@@ -38,6 +38,8 @@
  * each drawn into w.N: deal() picks it from the seed and the town, the
  * same all game, and town_name() names it. Home's is
  * one with an item shop, which there sells magic (talk_to()).
+ * A sign outside a shop or an inn, walked into, says the place's name, as
+ * owtown heads its screen (sign()).
  *
  * Roofs come off as you go in: only the building you step into. For each building mkiso.py draws the town again with that one open
  * (its roof off, its walls cut down to a level, so its floor shows), and
@@ -175,6 +177,7 @@
 #include <q4k/fight.h>
 #include <q4k/music.h>
 #include <q4k/names_data.h>
+#include <q4k/shop.h>
 #include "iso/iso_data.h"
 #ifdef ISO_DEEP
 #include <q4k/dungeon.h>
@@ -1886,6 +1889,67 @@ static void crowd(void)
 #pragma rodata-name (pop)
 #pragma code-name (pop)
 #else
+/* What a shop of kind k sells here: home's made town's item shop sells
+   magic. (In MAIN: HIGH is nearly full.) */
+#pragma code-name (push, "CODE")
+static unsigned char shop_kind(unsigned char k)
+{
+    if (k == SHOP_ITEM) {
+        if (made) {
+            if (town == TOWN_PROC) {
+                if (G->land == ISLE_HOME) {
+                    return SHOP_MAGIC;
+                }
+            }
+        }
+    }
+    return k;
+}
+#pragma code-name (pop)
+
+/* A sign walked into, at (x, y): the name of the place it stands outside,
+   said as that place's screen heads it (owtown's shop.c, and its main()
+   for an inn: the town's own, or a made town's by the seed and the land,
+   as town_gen_inn() has it). The kind is the sign's (sign_shop[] by
+   T_SIGN* - T_SIGNINN); a town with an inn's sign has one inn, the first
+   ENT_INN of its people. Millford's forge is Garrett's, who talks and
+   sells nothing, but its sign is a smith's: The Smithy. */
+#pragma rodata-name (push, "CODE")     /* (in MAIN: HIGH is nearly full) */
+static const unsigned char sign_shop[] = {
+    0, SHOP_WEAPON, SHOP_ARMOUR, SHOP_BOW, SHOP_ITEM, SHOP_MAGIC
+};
+static const char *const gen_inns[INN_COUNT] = INN_NAMES;
+#pragma rodata-name (pop)
+
+static void sign(unsigned char x, unsigned char y)
+{
+    unsigned char k = tile_at(x, y) - T_SIGNINN;
+    const TownEnt *e = ents;
+    const char *s;
+
+    if (k > T_SIGNMAGIC - T_SIGNINN) {
+        return;
+    }
+    if (k) {
+        s = shop_names[shop_kind(sign_shop[k])];
+    } else {
+        while (e->kind != ENT_INN) {
+            ++e;
+        }
+        k = e->param;
+        if (k < NUM_INNS) {
+            s = inn_names[k];
+        } else {
+            k = G->land;
+            if (town > TOWN_PROC) {     /* an island's, or a port's */
+                k = town - (TOWN_PROC + 1) + ISL_LAND;
+            }
+            s = gen_inns[(G->seed + INN_STRIDE * k) & (INN_COUNT - 1)];
+        }
+    }
+    say(s, COLOR_YELLOW);
+}
+
 static void talk_to(unsigned char n)
 {
     const TownEnt *e = ents + who[n];
@@ -1902,16 +1966,8 @@ static void talk_to(unsigned char n)
         OWB->npc = TALK_VILLAGER;
         OWB->arg = who[n];
     }
-    if (e->kind == ENT_SHOP) {          /* home's made town sells magic */
-        if (made) {
-            if (town == TOWN_PROC) {
-                if (G->land == ISLE_HOME) {
-                    if (e->param == SHOP_ITEM) {
-                        OWB->arg = SHOP_MAGIC;
-                    }
-                }
-            }
-        }
+    if (e->kind == ENT_SHOP) {
+        OWB->arg = shop_kind(e->param);
     }
     OW_ICON_SRC = (unsigned int)(FIGS + 64 * ISO_FIGS * shape[n]);
     OW_ICON_COL = wcol[n];
@@ -2959,6 +3015,9 @@ int main(void)
                     }
                 }
             }
+#ifndef ISO_DEEP
+            sign(nx, ny);               /* (a sign: whose it is) */
+#endif
             continue;
         }
 #ifndef ISO_DEEP

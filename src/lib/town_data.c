@@ -9,49 +9,16 @@ const char *const town_names[NUM_TOWNS] = {
     "Ashcombe",
 };
 
-/* The people's and the inns' ids and names, for owtown and owtalk. */
+/* The inns' ids and names, for owtown (and owiso's signs). */
 #pragma rodata-name (push, "TALKDATA")
-static const char id_coyle[] = "coyle";
-static const char id_smith[] = "smith";
-static const char id_tam[] = "tam";
-static const char id_princess[] = "princess";
-static const char id_king[] = "king";
-static const char id_steward[] = "steward";
-static const char id_brann[] = "brann";
-static const char id_vane[] = "vane";
-static const char id_ash[] = "ash";
 static const char id_plough[] = "plough";
 static const char id_lantern[] = "lantern";
-
-const char *const npc_ids[9] = {
-    id_coyle,
-    id_smith,
-    id_tam,
-    id_princess,
-    id_king,
-    id_steward,
-    id_brann,
-    id_vane,
-    id_ash,
-};
 
 const char *const inn_ids[NUM_INNS] = {
     id_plough,
     id_lantern,
 };
 #pragma rodata-name (pop)
-
-const char *const npc_names[9] = {
-    "Mistress Coyle",
-    "Garrett the Smith",
-    "Old Tam",
-    "Princess Elewyn",
-    "King Matheson",
-    "Steward Merrit",
-    "Old Brann",
-    "Loremaster Vane",
-    "Mother Ash",
-};
 
 const char *const inn_names[NUM_INNS] = {
     "The Plough and Harrow",
