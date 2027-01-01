@@ -15,6 +15,7 @@
 ; bootstrap copies it there once, and no program loaded over it reaches it.
 DISK_ON  = $CF14
 DISK_OFF = $CF17
+DISK_IRQ = $CFC5                ; its interrupt (ow_disk.s asserts it)
 
 SETLFS  = $FFBA
 SETNAM  = $FFBD
@@ -125,17 +126,25 @@ fail:   inc     $D020           ; (no disk: try again until there is)
 ; ($03 from GETIN), which this does not touch.
 nostop: lda     #1              ; Z clear: not pressed
         rts
+; The disk icon's interrupt while a load from the drive waits for its file
+; (quiet, below): the screen on once the file comes in.
+pirq:   lda     $AF
+        beq     :+
+        lda     #$5B            ; as ow_disk.s has it
+        sta     $D011
+:       jmp     DISK_IRQ
         .reloc
 stub_end:
 
         .assert stub_end - stub_src <= DISK_SPR - STUB, error, "the loader runs into the disk's sprite"
 
-; The cache's part. cpre: a program in the REU fetched and started.
+; The cache's part. cpre: a program in the REU fetched and started, or
+; (quiet) the screen made ready for a load from the drive.
 cstub_src:
         .org    CSTUB
 cpre:   lda     cmode
         lsr     a
-        bcc     back
+        bcc     quiet
         lda     #FETCH
         ldx     #0
         jsr     cgo
@@ -169,6 +178,30 @@ cgo:    sei
         sta     $DF01
         cli
 back:   rts
+
+; A load from the drive: the screen blank until the file itself comes in.
+; LOAD sends the name's last byte with EOI, and the 1581 answers that by
+; holding DATA low for only 60 microseconds; the KERNAL looks for it every
+; 27, and a bad line stops the CPU for 40 or more, so with the screen on
+; (the icon's, ow_disk.s's $5B) it can miss it, and then the C64 and the
+; drive each wait for the other for ever (the emulated 1581 did about one
+; load into a town in eight). With DEN off there are no bad lines. The
+; disk icon's interrupt comes through pirq, which turns the screen on once
+; the load address is in ($AF, cleared here, no file loads below $0100),
+; so the icon shows for the rest of the load, and goes on to the icon's
+; (DISK_IRQ); DISK_OFF puts back the KERNAL's. (pirq is in the tape
+; buffer's part: this one has no room.)
+quiet:  sei
+        lda     #<pirq
+        sta     $0314
+        lda     #>pirq
+        sta     $0315
+        lda     #$4B            ; ow_disk.s's $5B, DEN off
+        sta     $D011
+        lda     #0
+        sta     $AF
+        cli
+        rts
 namelen: .byte  0               ; (the name here: the tape buffer is full)
 name:   .res    16
 cmode:  .byte   0               ; 0 load, 1 fetch, 2 load and stash

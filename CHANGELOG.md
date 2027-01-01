@@ -85,7 +85,9 @@ classic game's.
   happening: a floppy for a load, a twenty-sided die rolling while the
   world is built (and before a fight with whatever the dice bring), and the
   monster a dungeon fight is with, or the person a talk, a shop or an inn
-  is with, flashing in their colour.
+  is with, flashing in their colour. Going from one part of the game to
+  another, the screen stays black until the drive starts sending the file,
+  and the icon shows from then on.
 - Places are entered with `+`, not `>`: stepping onto a town, the castle or
   a dungeon says its name, and `+` (or the stick's button) goes in. In a
   town a building you are not in shows only its roof, which comes off as
