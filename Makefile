@@ -594,8 +594,15 @@ $(DIST)/owtown.prg $(DIST)/owtalk.prg $(DIST)/isletest.prg: $(DIST)/%.prg: $(BUI
 # NAME-p.v2i (NTSC and PAL), NAME a person's id in towns.txt; the disk has
 # it as v.NUMBERn and v.NUMBERp, NUMBER their NPC_* in town_data.h, which
 # tools/mktowns.py numbers in the order the maps meet them.
-EXTRA_owtalk := $(BUILD)/ow/talkpic.o $(BUILD)/ow/picshow.o $(BUILD)/ow/nametext.o
+EXTRA_owtalk := $(BUILD)/ow/talkpic.o $(BUILD)/ow/talkway.o $(BUILD)/ow/picshow.o $(BUILD)/ow/nametext.o
 $(DIST)/owtalk.prg: $(EXTRA_owtalk)
+# Which way a place lies, written into a person's lines as they load
+# (src/ow/talkway.c, in HIGH: its own pragmas).
+$(BUILD)/ow/talkway.o: src/ow/talkway.c
+	@mkdir -p $(dir $@)
+	cc65 $(CFLAGS) --create-full-dep $(@:.o=.d) --dep-target $@ -o $(@:.o=.s) $<
+	ca65 -t c64 -o $@ $(@:.o=.s)
+-include $(BUILD)/ow/talkway.d
 $(BUILD)/ow/talkpic.o: src/ow/talkpic.c include/q4k/town_data.h Makefile
 	@mkdir -p $(dir $@)
 	pics=0; for p in $(PORTRAITS); do n=$(call NPC_NUM,$$p); \

@@ -6,7 +6,9 @@
 ; keeps its reply in the core instead (line.c), because the title screen asks
 ; the host before any engine is loaded, so it does not link this.
 
-        .export _talk
+        .export _talk, _talk_end
 
         .segment "TALKBSS"
 _talk:  .res TALK_SIZE
+_talk_end:                      ; (owtalk's ways, src/ow/talkway.c, go no
+                                ; further)
