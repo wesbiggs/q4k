@@ -9,15 +9,19 @@ OUTDIR/9 .. OUTDIR/11, the rumours of each inn (inn_ids[] in town_data.c, then
 every inn the town generator makes), and from TALK_FOES (q4k/dialog.h) on,
 what the keepers and Maldrath say the first time the party meets them
 (FOES, in the order of the dungeons and then Maldrath: owtown.c's meet();
-they give nothing). The Makefile puts them on the open world's d81 under
+they give nothing), and then TALK_VILLAGER, what any villager without a
+name of their own says ([npc villager]; src/owtalk.c gives them a name).
+The Makefile puts them on the open world's d81 under
 those names, and src/lib/talk.c loads one into the talk's buffer
 (src/lib/talkbuf.s) when it is needed. Each is a PRG whose load address is
 ignored, then entries of
 
     flags            0 a greeting or a rumour, 1 a topic; | 0x02: it has
                      topics under it, | 0x04: back, | 0x08: home (a label
-                     and an empty text), | 0x40: ends (the talk is over once
-                     it is said), | 0x80: give
+                     and an empty text), | 0x10: gossip (its answer is one
+                     of the topics under it, never a menu: each a rumour,
+                     with an empty label), | 0x40: ends (the talk is over
+                     once it is said), | 0x80: give
     lo << 4 | hi     the quest stages it fits, inclusive
     parent           topics only: the number of the topic it is under (the
                      topics are numbered from 0 in the file's order), or
@@ -59,8 +63,9 @@ MAX_LABEL = 16       # two columns of 20: digit, space, label, gap
 MAX_TEXT = 200       # about six rows of the transcript's twelve
 PROC_INN = "wayside" # every inn town_gen makes; inn.c's proc_inn_id
 
-GREET, TOPIC, KIDS, BACK, HOME, ENDS, GIVE, END = \
-    0x00, 0x01, 0x02, 0x04, 0x08, 0x40, 0x80, 0xFF
+GREET, TOPIC, KIDS, BACK, HOME, GOSSIP, ENDS, GIVE, END = \
+    0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x40, 0x80, 0xFF
+VILLAGER = "villager" # [npc villager]: every villager, file TALK_VILLAGER
 NONE, NOT = 0xFF, 0x80
 
 
@@ -135,6 +140,10 @@ class Entry:
     def is_topic(self):
         return bool(self.flags & TOPIC)
 
+    def is_rumour(self):
+        """A rumour under a gossip topic: never in a menu."""
+        return self.parent is not None and bool(self.parent.flags & GOSSIP)
+
 
 def parse_talk(path=TALK):
     """{npc: [Entry]}, each section's topics numbered, parented and their
@@ -169,18 +178,19 @@ def parse_talk(path=TALK):
         fields = [f.strip() for f in line.split("|")]
         head = fields[0].split()
         kind = head[0] if head else ""
-        if kind not in ("greet", "topic", "back", "home"):
-            die(where, "expected greet, topic, back or home")
+        if kind not in ("greet", "topic", "back", "home", "rumour"):
+            die(where, "expected greet, topic, rumour, back or home")
         rest = head[1:]
         spec = "*"
         if rest and re.fullmatch(r"\*|\d+(-\d+)?", rest[0]):
             spec = rest.pop(0)
-        elif kind in ("greet", "topic"):
+        elif kind in ("greet", "topic", "rumour"):
             die(where, "%s needs its STAGES" % kind)
         marks, name, cond = [], None, None
         while rest:
             word = rest.pop(0)
-            if word in ("give", "ends") and kind == "topic" and word not in marks:
+            if word in ("give", "ends", "gossip") and kind == "topic" \
+                    and word not in marks:
                 marks.append(word)
             elif word == "give" and kind == "greet" and word not in marks:
                 marks.append(word)
@@ -193,9 +203,10 @@ def parse_talk(path=TALK):
                 cond = (word.lstrip("!"), word.startswith("!"))
             else:
                 die(where, "expected greet STAGES [give] | TEXT, "
-                    "topic STAGES [give] [ends] [#NAME] [if [!]NAME] "
-                    "| LABEL | TEXT, or back|home [STAGES] [if [!]NAME] | LABEL")
-        want = {"greet": 2, "topic": 3, "back": 2, "home": 2}[kind]
+                    "topic STAGES [give] [ends] [gossip] [#NAME] [if [!]NAME] "
+                    "| LABEL | TEXT, rumour STAGES | TEXT, "
+                    "or back|home [STAGES] [if [!]NAME] | LABEL")
+        want = {"greet": 2, "topic": 3, "back": 2, "home": 2, "rumour": 2}[kind]
         if len(fields) != want:
             die(where, "%s takes %d fields" % (kind, want))
         lo, hi = stages(spec, where)
@@ -204,6 +215,13 @@ def parse_talk(path=TALK):
                 die(where, "a greeting is said before any topic: no >")
             e = Entry(GREET | (GIVE if marks else 0), lo, hi, None,
                       fields[1], where)
+        elif kind == "rumour":
+            if not depth or depth > len(under) \
+                    or not under[depth - 1].flags & GOSSIP:
+                die(where, "a rumour goes under a gossip topic, one > down")
+            e = Entry(TOPIC, lo, hi, "", fields[1], where, depth)
+            del under[depth:]
+            e.parent = under[depth - 1]
         else:
             if depth > MAX_DEPTH:
                 die(where, "%d deep, the most is %d" % (depth, MAX_DEPTH))
@@ -214,8 +232,15 @@ def parse_talk(path=TALK):
             flags = TOPIC
             if kind == "topic":
                 flags |= (GIVE if "give" in marks else 0) \
-                    | (ENDS if "ends" in marks else 0)
+                    | (ENDS if "ends" in marks else 0) \
+                    | (GOSSIP if "gossip" in marks else 0)
+                if "gossip" in marks and depth == MAX_DEPTH:
+                    die(where, "a gossip topic's rumours would be %d deep"
+                        % (depth + 1))
                 text = fields[2]
+                if "gossip" in marks and text:
+                    die(where, "a gossip topic answers with a rumour, "
+                        "so its text is empty")
             else:
                 flags |= BACK if kind == "back" else HOME
                 text = None
@@ -224,6 +249,8 @@ def parse_talk(path=TALK):
             del under[depth:]
             if depth:
                 e.parent = under[depth - 1]
+                if e.parent.flags & GOSSIP:
+                    die(where, "only rumours go under a gossip topic")
                 e.parent.flags |= KIDS
             if kind == "topic":
                 under.append(e)
@@ -282,9 +309,9 @@ def exclusive(a, b):
 
 def check(entries, name, rumours):
     for e in entries:
-        if e.text is not None:
+        if e.text is not None and not e.flags & GOSSIP:
             check_text(e.text, e.where, MAX_TEXT)
-        if e.label is not None:
+        if e.label is not None and not e.is_rumour():
             check_text(e.label, e.where, MAX_LABEL)
     for s in range(LAST_STAGE + 1):
         fit = [e for e in entries if e.lo <= s <= e.hi]
@@ -293,7 +320,10 @@ def check(entries, name, rumours):
                 % ("say" if rumours else "greet with", s))
         menus = {}
         for e in fit:
-            if e.is_topic():
+            if e.flags & GOSSIP and not any(
+                    r.parent is e for r in fit if r.is_rumour()):
+                die(e.where, "no rumour under it fits stage %d" % s)
+            if e.is_topic() and not e.is_rumour():
                 menus.setdefault(e.parent, []).append(e)
         for parent, topics in menus.items():
             where = "the top" if parent is None else parent.where
@@ -352,7 +382,7 @@ def main():
     npcs = parse_talk()
     nums = npc_numbers()
     count = len(nums)
-    people = sorted(n for n in npcs if n not in FOES)
+    people = sorted(n for n in npcs if n not in FOES and n != VILLAGER)
     if people != sorted(nums):
         die(TALK, "has npcs %s, the towns have %s"
             % (", ".join(people), ", ".join(sorted(nums))))
@@ -370,6 +400,15 @@ def main():
         if any(e.flags & GIVE for e in npcs[n]):
             die(n, "gives, but a fight follows its talk (owtown.c's no_gift)")
         files[first + i] = (npcs[n], n, False)
+    m = re.search(r"#define\s+TALK_VILLAGER\s+(\d+)", open(DIALOG_H).read())
+    if not m or int(m.group(1)) != first + len(FOES):
+        die(DIALOG_H, "TALK_VILLAGER should be %d, after the foes"
+            % (first + len(FOES)))
+    if VILLAGER not in npcs:
+        die(TALK, "has no [npc %s]" % VILLAGER)
+    if any(e.flags & GIVE for e in npcs[VILLAGER]):
+        die(VILLAGER, "gives, and owtalk.c's gift knows no villager")
+    files[first + len(FOES)] = (npcs[VILLAGER], VILLAGER, False)
 
     for num, (entries, name, rumours) in sorted(files.items()):
         check(entries, name, rumours)

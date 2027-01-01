@@ -14,7 +14,11 @@
  * a level or to the top. A topic may be shown only once another has been
  * asked, or only until then (a bit a topic, for this talk alone: nothing of
  * it is kept after). Which entries fit is src/lib/talkwalk.s's, and
- * tools/mktalk.py has the file's layout.
+ * tools/mktalk.py has the file's layout. A gossip topic's answer is one of
+ * the topics under it, which are never a menu: the rumours that fit the
+ * stage, one picked by OWB->arg (talkwalk.s's tk_rumour()), a villager's
+ * seed (owtalk.c), so that the same person tells the same one until the
+ * quest moves on.
  */
 
 #include <cbm.h>
@@ -29,6 +33,7 @@
 #include <q4k/inn.h>
 #include <q4k/game.h>
 #include <q4k/music.h>
+#include <q4k/ow.h>
 #include <q4k/panel.h>
 #include <q4k/savegame.h>
 #include <q4k/talkscr.h>
@@ -45,6 +50,7 @@
 #define T_KIDS   0x02   /* topics under it: the menu after its answer */
 #define T_BACK   0x04   /* up a level: a label, no text */
 #define T_HOME   0x08   /* to the top */
+#define T_GOSSIP 0x10   /* its answer a rumour from under it */
 #define T_ENDS   0x40   /* the talk is over once it is said */
 #define T_GIVE   0x80
 #define T_END    0xFF
@@ -71,6 +77,7 @@ unsigned char *__fastcall__ tk_topic(unsigned char n);
 void tk_reset(void);
 void tk_mark(void);
 void tk_into(void);
+unsigned char *__fastcall__ tk_rumour(unsigned char seed);
 extern unsigned char tk_found;      /* how many tk_greet()/tk_topic() passed */
 extern unsigned char tk_deep;       /* how far down the branches */
 
@@ -213,6 +220,9 @@ unsigned char dialog_talk(unsigned char npc, const char *name,
             tk_mark();
             str_asc(str_lit(seg, "> "), (char *)e + 4);
             ts_ask(seg);
+            if (f & T_GOSSIP) {
+                e = tk_rumour(OWB->arg);
+            }
             say(e);
             if (f & T_KIDS) {
                 tk_into();

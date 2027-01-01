@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include <q4k/actor.h>
+#include <q4k/heronames.h>
 #include <q4k/game.h>
 #include <q4k/ow.h>
 #include <q4k/owfig.h>
@@ -62,32 +63,16 @@
 #define KEY_RETURN 0x0D
 #define KEY_DEL    0x14
 
-/* The party's names, picked for them: the title screen's. */
-static const char *const names[] = {
-    "Aldwin",  "Bramwell", "Caelan",  "Doran",   "Elowen",
-    "Faelan",  "Gareth",   "Halvard", "Isolde",  "Jorund",
-    "Kestrel", "Lirael",   "Maelis",  "Neriah",  "Orrin",
-    "Perrin",  "Quenby",   "Rowena",  "Sigrun",  "Talwyn",
-    "Ulric",   "Vesper",   "Wystan",  "Zephyr",
-};
+/* The party's names, picked for them: the title screen's
+   (q4k/heronames.h, which has them), and the pronouns each name comes with
+   (PRON_*, actor.h), which the page's P changes. */
+#define HERO_NAME(n, p) n,
+static const char *const names[] = { HERO_NAMES };
+#undef HERO_NAME
+#define HERO_NAME(n, p) p,
+static const unsigned char name_pron[] = { HERO_NAMES };
+#undef HERO_NAME
 #define NUM_NAMES (sizeof(names) / sizeof(names[0]))
-
-/* ... and the pronouns each name comes with (PRON_*, actor.h), which the
-   page's P changes: the old forms of the names, he or she, and they for
-   the ones that are words or are either. */
-#define T PRON_THEY
-#define M PRON_HE
-#define F PRON_SHE
-static const unsigned char name_pron[NUM_NAMES] = {
-    M, M, M, M, F,              /* Aldwin .. Elowen   */
-    M, M, M, F, M,              /* Faelan .. Jorund   */
-    T, F, F, F, M,              /* Kestrel .. Orrin   */
-    M, F, F, F, T,              /* Perrin .. Talwyn   */
-    M, T, M, T,                 /* Ulric .. Zephyr    */
-};
-#undef T
-#undef M
-#undef F
 
 /* A member's pronouns in a sentence: object and possessive. */
 static const char *const p_obj[4]  = { "them", "him", "her", "it" };

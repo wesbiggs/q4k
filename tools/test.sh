@@ -996,6 +996,31 @@ u_ow_gaol() {
     fi
 }
 
+# A villager talks (owiso.c's talk_to(), owtalk.c's speaker(),
+# assets/talk.txt's [npc villager]): a save in the made town that layout 0
+# is dealt, at quest stage 4, in the house below its first villager, one
+# step up into them. Their name is the same every time (seed 7's town,
+# their place among its people), and so is their greeting, the game's turn
+# being the save's: Ulric, and the Gossip topic.
+u_ow_villager() {
+    tmp=$(mktemp -d)
+    tools/mkowsave.py "$tmp/v.prg" 7 --town made0 --at 8,4 --quest 4,0xBF
+    cp dist/openworld.d81 "$tmp/v.d81"
+    c1541 -attach "$tmp/v.d81" -delete ow-save -write "$tmp/v.prg" ow-save \
+        >/dev/null 2>&1
+    got=$(tools/screendump.py dist/openworld.prg --fastdisk --splash f3 \
+        --lbl build/ow-cpu.lbl --disk "$tmp/v.d81" --settle 60 \
+        --keys jjjjjjjjw --until Gossip 2>/dev/null \
+        | sed -n 's/^  0 |\([A-Za-z]*\) .*/\1/p; s/^ 17 |1 \([A-Za-z]*\) .*/\1/p' \
+        | tr '\n' ' ')
+    rm -rf "$tmp"
+    if [ "$got" = "Ulric Gossip " ]; then
+        result PASS openworld-villager
+    else
+        result FAIL openworld-villager "name, topic: ${got:-?}; not Ulric Gossip"
+    fi
+}
+
 # run_unit <name>: one unit, whatever it needs missing is a SKIP.
 # The oblique view's dungeons are painted on the C64 from a table of a
 # character's three nearest squares (tools/mkdeep.py): random levels painted
@@ -1020,7 +1045,7 @@ run_unit() {
         owarena-arrow-ul) u_arrow ;;
         openworld-save|openworld-save-full|openworld-quaff|openworld-recolour|openworld-colour|openworld-fight|openworld-aside|\
         openworld-spoils|openworld-dig|openworld-dig-full|openworld-late|openworld-fall|openworld-starve|openworld-foes|openworld-keeper|openworld-band|openworld-keeper-met|openworld-keeper-talk|openworld-cache|openworld-roads|\
-        openworld-music|openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-roam|openworld-roam-out|\
+        openworld-music|openworld-portrait|openworld-seafight|openworld-board|openworld-look|openworld-isle|openworld-cave|openworld-gaol|openworld-villager|openworld-roam|openworld-roam-out|\
         openworld-deep-stairs|openworld-deep-save)
             [ -f dist/openworld.d81 ] || { result SKIP "$1" "no dist/openworld.d81"; return; }
             case $1 in
@@ -1054,6 +1079,7 @@ run_unit() {
                 openworld-isle) u_ow_isle ;;
                 openworld-cave) u_ow_cave ;;
                 openworld-gaol) u_ow_gaol ;;
+                openworld-villager) u_ow_villager ;;
                 openworld-roam) u_ow_roam ;;
                 openworld-roam-out) u_ow_roam_out ;;
             esac ;;
@@ -1072,7 +1098,7 @@ all_units() {
     echo openworld-save openworld-save-full openworld-late checkisle openworld-foes openworld-aside openworld-fight openworld-fall \
         openworld-seafight openworld-roam openworld-roam-out openworld-spoils openworld-recolour
     for g in tests/golden/*.txt; do basename "$g" .txt; done
-    echo openworld-music openworld-portrait openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
+    echo openworld-music openworld-portrait openworld-board openworld-look openworld-isle openworld-cave openworld-gaol openworld-villager openworld-quaff openworld-dig openworld-dig-full openworld-starve openworld-keeper-talk openworld-keeper openworld-keeper-met openworld-band openworld-deep-stairs openworld-deep-save openworld-colour openworld-cache \
         openworld-roads owarena-arrow-ul checkmap saveconv deep-painter
 }
 

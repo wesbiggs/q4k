@@ -28,6 +28,16 @@
    them, past the people's and the inns' (tools/mktalk.py checks it). */
 #define TALK_FOES       12
 
+/* What any villager without a name of their own says, after the foes
+   (owtalk.c names them: owiso.c hands over which of the town's people they
+   are in OWB->arg). A topic marked gossip (tools/mktalk.py) answers with one
+   of the rumours under it that fit the stage, picked by OWB->arg
+   (src/lib/talkwalk.s's tk_rumour()), which owtalk.c makes a villager's
+   seed: the same villager, the same rumour. (OWB->arg, as owtown's BSS has
+   not a byte to spare.) Not a person of town_data.h's: no portrait, and gift.c
+   gives them nothing. */
+#define TALK_VILLAGER   16
+
 /* Talk to NPC number `npc` (NPC_* in town_data.h), headed `name`, until the
    player leaves (RUN/STOP) or the NPC ends it, down whatever branches the
    file has (talk.c, talkwalk.s).

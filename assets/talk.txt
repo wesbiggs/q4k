@@ -8,8 +8,9 @@
 #
 #   [npc ID]  Name, for the reader only (ID is towns.txt's)
 #   greet STAGES [give] | what they say when you walk up
-#   topic STAGES [give] [ends] [#NAME] [if [!]NAME] | Menu label | what
-#                they say when you ask
+#   topic STAGES [give] [ends] [gossip] [#NAME] [if [!]NAME] | Menu label |
+#                what they say when you ask
+#   rumour STAGES | what a gossip topic may answer (below)
 #   back [STAGES] [if [!]NAME] | Menu label      up one level
 #   home [STAGES] [if [!]NAME] | Menu label      back to the first topics
 #
@@ -39,6 +40,17 @@
 #   > topic *     | South    | Warm, and full of thieves.
 #   > back        | Back
 #   topic * if road | Thanks | Mind the passes.
+#
+# Gossip. A topic marked `gossip` answers with one of the rumours under it
+# (each `> rumour STAGES | text`, one > further down) that fit the stage,
+# not with a text of its own, and the rumours are never a menu. Which one is
+# picked by the talk's seed (src/lib/talk.c's dialog_seed): a villager's is
+# who they are and the stage, so each tells the same rumour until the quest
+# moves on. At every stage the topic fits, at least one rumour must.
+#
+# [npc villager] is what every villager without a name of their own says,
+# in every town: src/owtalk.c gives each a name from the party's (the same
+# one each time), and owiso.c says who is who.
 #
 # tests/talk/branches.txt has every form, and `make` checks it.
 
@@ -290,6 +302,63 @@ topic 11-12 | Charcoal    | My stacks burn true again. Whatever was soaking
               them has stopped. I do not ask why.
 topic *     | Ashcombe    | Timber and charcoal, and forest on every side. We
               keep to ourselves. The forest keeps to itself. Mostly.
+
+[npc villager]  Any villager without a name of their own, in any town
+greet 0-10  | Mind the mud, stranger. It has rained every day since the dragon
+              came, or it feels that way.
+greet 0-10  | Good day to you. Stay off the forest paths after dark, if you
+              value your skin.
+greet 0-3   | You are the one the king wrote to? Word travels faster than the
+              king's riders, and it is cheaper.
+greet 4-10  | You have the look of someone on the king's business. Good luck
+              to you. I mean it.
+greet 11-12 | You! The one who sent the dragon packing! Let me shake your hand
+              before the whole town wants to.
+topic *  gossip | Gossip  |
+> rumour 0-1  | Two armies marched against Maldrath. My neighbour's boy went
+                with the second. We do not talk about the second.
+> rumour 0-1  | They say the king sent letters to strangers all over Keldmarch.
+                Whoever answers must be brave or a fool. I have not decided
+                which you are.
+> rumour 0-2  | The castle cells have been shut since the gaoler went strange.
+                Nobody will say what he did down there, and I do not ask.
+> rumour 2-3  | The king's guards will not go below the castle. They say the
+                gaoler's keys still rattle down there at night.
+> rumour 2-3  | Word is the king lost his own Sigil in the old cells. Fancy
+                losing a thing like that in your own cellar.
+> rumour 4    | The Hollow Crown is the deepest hole in Keldmarch. The gaoler
+                fled there, and nobody has been fool enough to follow him.
+> rumour 4    | Three stones to mend a broken blade, and a dragon at the end of
+                it. I would want more than a hundred gold for that.
+> rumour 5-6  | The Wardlow fishers have a word for the hour the Drowned Stair
+                runs dry. They will tell it to anyone but the loremaster.
+> rumour 5-6  | Lights at low water off the Drowned Stair, the fishers say.
+                Lanterns, on a stair nobody has walked in years.
+> rumour 5-7  | They say the Drowned King was a real king once. He sailed for
+                the isles and never came home. The old folk will not say more.
+> rumour 7-8  | Mother Ash in Ashcombe keeps a key nobody else will touch. She
+                says Blackpit should stay shut, and she is not often wrong.
+> rumour 7-8  | Something lives in Blackpit that was a person once, the charcoal
+                burners say. Half a person. They call it the Warden.
+> rumour 8-9  | The woods round Blackpit are full of beasts that fled the king's
+                armies. They have not forgotten, and they have not forgiven.
+> rumour 9    | Three stones, and only Garrett's anvil is fit for them, the
+                smiths say. Anyone else's would crack.
+> rumour 9-10 | They say Maldrath had allies: the gaoler, the drowned one and
+                the warden. All three gone now. It must be lonely up there.
+> rumour 10   | They say Maldrath fears one thing in all the world, and it has
+                just come off an anvil.
+> rumour 0-10 | Some beasts carry treasure maps. My cousin dug one up and found a
+                good pair of boots. He had hoped for gold.
+> rumour *    | The princess is kept in her tower, they say, but the kitchen
+                girls see her in the gardens at night. Old castles have more
+                ways in than doors.
+> rumour 11-12 | The birds are back in the forests. My mother cried when she
+                heard the first one.
+> rumour 11-12 | Banished, not slain, the loremaster says. I say banished is
+                plenty.
+> rumour 12   | The king has paid you, I hear. He promised a feast after the
+                first army too, mind.
 
 # The keepers and Maldrath: what each says the first time the party meets
 # them, before the fight (owtown.c's meet()), which RUN/STOP goes on to.

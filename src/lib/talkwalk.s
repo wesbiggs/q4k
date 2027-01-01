@@ -14,8 +14,13 @@
 ; stage and whose condition is met: $FF none; a topic's number (0-63) is
 ; shown once that topic has been asked in this talk, and with $80 too,
 ; until then. asked[] is a bit a topic, for this talk only.
+;
+; A gossip topic's answer is one of the topics under it (its rumours, never
+; a menu) that fit the stage: tk_rumour() picks it by the seed it is given,
+; modulo how many fit (tools/mktalk.py makes sure one does).
 
         .export _tk_greet, _tk_topic, _tk_reset, _tk_mark, _tk_into
+        .export _tk_rumour
         .export _tk_found, _tk_num, _tk_deep, _tk_path
         .import _talk, _quest_stage
         .importzp ptr1, tmp1, tmp2, tmp3, tmp4
@@ -165,6 +170,23 @@ _tk_into:
         ldx     _tk_deep
         lda     _tk_num
         sta     _tk_path,x
+        rts
+
+; unsigned char *__fastcall__ tk_rumour(unsigned char seed): the rumour
+; under tk_num, the gossip topic last found, that seed picks from those that
+; fit the stage.
+_tk_rumour:
+        pha
+        jsr     _tk_into        ; the topics under it, for a moment
+        lda     #NONE
+        jsr     _tk_topic       ; (none is the $FFth: how many fit)
+        pla
+@mod:   cmp     _tk_found       ; modulo how many
+        bcc     @pick
+        sbc     _tk_found       ; (C set: no borrow)
+        bcs     @mod
+@pick:  jsr     _tk_topic
+        dec     _tk_deep        ; back up, with A/X the rumour
         rts
 
         .segment "CHDATA2"

@@ -114,6 +114,11 @@ classic game's.
   can end a talk once it is answered, as each of theirs does, and the fight
   follows that or RUN/STOP. A keeper met before does not wait to be walked
   into: it comes at you as soon as you are close and in its sight.
+- The villagers in the towns the game makes talk too. Each has a name of
+  their own (one of those the party is offered), the same every time you
+  walk up to them, a greeting that fits where the quest stands, and Gossip:
+  a rumour about the quest as it is now, the same one from the same person
+  until the quest moves on, and another from their neighbour.
 - Maldrath is "it" to everyone now, as in the story at the start: the
   people of Keldmarch no longer call the dragon "he".
 - The lines under the map show each member's health (green over half,
