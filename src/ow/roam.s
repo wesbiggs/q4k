@@ -18,8 +18,8 @@
 ;
 ;   R_ENTER   back on the overworld, the screen off: the monsters kept if
 ;             this is the square a fight with one of them started on, else
-;             none, and then a roll for every square on the screen but the
-;             hero's and those beside it (the R_SHOW after it shows them)
+;             none, and then a roll on each of the screen's four edges, one
+;             in, as a step's is (the R_SHOW after it shows them)
 ;   R_CLEAR   into a town or a dungeon: none
 ;   R_ROLL    the end of a step that can meet one (as the old roll had it:
 ;             not onto a place, nor in a ship off the deep sea): the turn
@@ -276,60 +276,17 @@ enter:  jsr     init
         bpl     @k
         jsr     reset
         bne     @done           ; (always)
-@new:   jsr     clear
-        jsr     screen
+@new:   jsr     clear           ; a roll on each of the screen's four
+        jsr     calm            ; edges, one in
+        bcs     @done
+        lda     #3
+        sta     e
+@e:     lda     e
+        jsr     edge
+        dec     e
+        bpl     @e
 @done:  inc     changed         ; (shown by the R_SHOW after it)
         rts
-
-; R_ENTER's rolls: every square of the screen, 20 by 11 (220), 73 on each
-; time from anywhere, so that with four the most those it finds first are
-; anywhere on it (ax across, ay down); not the hero's, nor beside it.
-screen: jsr     calm
-        bcs     @rts
-        jsr     _rand
-        and     #7
-        sta     ax
-        sta     ay
-        lda     #220
-        sta     e
-@sq:    lda     ax              ; not the hero's square, nor beside it: a
-        sec                     ; step first, at least
-        sbc     #8
-        cmp     #3
-        bcs     @far
-        lda     ay
-        sbc     #3              ; (carry clear: 4)
-        cmp     #3
-        bcc     @next
-@far:   lda     _hx             ; 9 to the left to 10 right, 5 up and down
-        clc
-        adc     ax
-        sbc     #8              ; (carry clear: 9)
-        sta     cx
-        lda     _hy
-        clc
-        adc     ay
-        sbc     #4
-        sta     cy
-        jsr     spawn
-@next:  lda     ax              ; 73: 13 across and 3 down, mod 20 by 11
-        clc
-        adc     #13
-        cmp     #20
-        bcc     :+
-        sbc     #20
-        inc     ay
-:       sta     ax
-        lda     ay
-        clc
-        adc     #3
-        cmp     #11
-        bcc     :+
-        sbc     #11
-:       sta     ay
-        dec     e
-        bne     @sq
-@rts:   rts
 
 ; --- R_SHOW: the monsters after the people there are --------------------
 

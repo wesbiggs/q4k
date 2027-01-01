@@ -456,23 +456,22 @@ u_ow_roam() {
     fi
 }
 
-# Out of a town onto the overworld (roam.s's R_ENTER): a roll for every
-# square on the screen but the hero's and those beside it, so with
-# enc_always=4 (every roll one) Alaric walks out of Millford (at 19,92)
-# to four monsters about, the most there may be, the first at 12,90,
-# inside the screen's edges, where the old rolls never put one. (The
-# engine is loaded again out of the town, owiso, its rand() from the top;
-# enc_always, in page 2, lasts.)
+# Out of a town onto the overworld (roam.s's R_ENTER): a roll on each of
+# the screen's four edges, one in, so with enc_always=4 (every roll one)
+# Alaric walks out of Millford (at 19,92) to four monsters about, one on
+# each edge, the first on the right's (28,87). (The engine is loaded again
+# out of the town, owiso, its rand() from the top; enc_always, in page 2,
+# lasts.)
 u_ow_roam_out() {
     got=$(tools/screendump.py dist/openworld.prg --disk dist/openworld.d81 --fastdisk \
         --splash quick --lbl build/ow-cpu.lbl --poke enc_always=4 --poke wf_sync=1 \
         --keys "da+ddsds" --settle 30 --until-peek area=0 --until-peek sm_npc_n=4 \
         --peek area --peek sm_npc_n --peek sm_npc_x --peek sm_npc_y \
         2>&1 >/dev/null | sed -n 's/.*@ .* = \([0-9]*\) .*/\1/p' | tr '\n' ' ')
-    if [ "$got" = "0 4 12 90 " ]; then
+    if [ "$got" = "0 4 28 87 " ]; then
         result PASS openworld-roam-out
     else
-        result FAIL openworld-roam-out "area, people, the first one's square: ${got:-?}; not 0 4 12 90"
+        result FAIL openworld-roam-out "area, people, the first one's square: ${got:-?}; not 0 4 28 87"
     fi
 }
 
